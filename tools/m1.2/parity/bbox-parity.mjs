@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 export const BBOX_SCHEMA_VERSION = 1;
 
-const LANDMARK_PREFIXES = ['region:', 'control:', 'popup:'];
+const LANDMARK_PREFIXES = ['region:', 'control:', 'popup:', 'dialog:'];
 
 function num(value, fallback = 0) {
   const parsed = Number(value);
@@ -60,6 +60,7 @@ function normalizeBox(raw, viewportRect) {
     rect,
     clippedRect,
     visible,
+    explicitlyHidden: raw?.visible === false,
     interactive: Boolean(raw?.interactive),
     zLayer,
     source: raw?.source && typeof raw.source === 'object' ? { ...raw.source } : {},
@@ -230,8 +231,55 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
   const visibleBoxes = snapshot.boxes.filter(box => box.visible);
   const { width: vw, height: vh } = snapshot.viewport;
 
+  // Universal collapsed-element and empty-icon checks (including boxes whose rect shrunk to 0/1px).
+  for (const box of snapshot.boxes) {
+    if (box.explicitlyHidden) continue;
+    const r = box.rect;
+    const isCollapsed = r.width <= 1 || r.height <= 1;
+    if (!isCollapsed) continue;
+    if (box.role === 'img' || box.role === 'icon' || box.key.startsWith('icon:')) {
+      violations.push({
+        kind: 'empty-icon',
+        severity: 'FAIL',
+        key: box.key,
+        role: box.role,
+        label: box.label,
+        zLayer: box.zLayer,
+        rect: r,
+        message: `${box.key || box.label || box.role} rendered as empty icon (${r.width}x${r.height})`,
+      });
+    } else if (/^(region|control|button|tab|slot|icon|dialog|popup):/.test(box.key)) {
+      violations.push({
+        kind: 'collapsed-element',
+        severity: 'FAIL',
+        key: box.key,
+        role: box.role,
+        label: box.label,
+        zLayer: box.zLayer,
+        rect: r,
+        message: `${box.key || box.label || box.role} collapsed to ${r.width}x${r.height}`,
+      });
+    }
+  }
+
   for (const box of visibleBoxes) {
     const r = box.rect;
+    if (
+      (box.role === 'text' || box.role === 'heading' || box.key.startsWith('region:sidebar.document')) &&
+      box.normalizedLabel.length >= 6 &&
+      r.width > 0 && r.width < 24 && r.height > r.width * 4
+    ) {
+      violations.push({
+        kind: 'vertical-text-collapse',
+        severity: 'FAIL',
+        key: box.key,
+        role: box.role,
+        label: box.label,
+        zLayer: box.zLayer,
+        rect: r,
+        message: `${box.key || box.label || box.role} collapsed vertically (${r.width}x${r.height})`,
+      });
+    }
     if (!box.source?.scrollableChild) {
       if (r.x < -tol || r.y < -tol || r.right > vw + tol || r.bottom > vh + tol) {
         violations.push({
@@ -290,6 +338,34 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
     }
   }
 
+  // Same-layer button-vs-text overlap check (catches close × buttons overlapping tab titles).
+  const buttons = visibleBoxes.filter(box => box.role === 'button');
+  const textBoxes = visibleBoxes.filter(box => box.role === 'text' || box.role === 'heading' || box.role === 'tab-label');
+  for (const btn of buttons) {
+    for (const txt of textBoxes) {
+      if (btn.zLayer !== txt.zLayer) continue;
+      if (btn.key && txt.key && btn.key === txt.key) continue;
+      const inter = intersectRects(btn.rect, txt.rect);
+      if (inter.width <= 1.0 || inter.height <= 1.0 || inter.area <= 4) continue;
+      if (
+        txt.role === 'tab-label' &&
+        isContainmentPair(btn.rect, txt.rect, inter.area) &&
+        btn.normalizedLabel &&
+        txt.normalizedLabel &&
+        btn.normalizedLabel.includes(txt.normalizedLabel)
+      ) continue;
+      violations.push({
+        kind: 'text-overlap',
+        severity: 'FAIL',
+        key: btn.key || btn.role,
+        otherKey: txt.key || txt.role,
+        zLayer: btn.zLayer,
+        rect: inter,
+        message: `${btn.key || btn.label || btn.role} overlaps text ${txt.key || txt.label || txt.role} in ${btn.zLayer} layer`,
+      });
+    }
+  }
+
   // Whole-window landmark invariants.
   const byKey = new Map();
   for (const box of visibleBoxes) {
@@ -316,6 +392,7 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
   const titlebar = first('region:titlebar');
   const main = first('region:main');
   const sidebar = first('region:sidebar');
+  const sidebarRight = first('region:sidebar.right');
   const transcript = first('region:transcript');
   const composer = first('region:composer');
   const sendButton = first('control:composer.send');
@@ -349,6 +426,16 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
       otherKey: 'region:main',
       rect: sidebar.rect,
       message: `region:sidebar right (${sidebar.rect.right}) overlaps region:main x (${main.rect.x})`,
+    });
+  }
+  if (main && sidebarRight && main.rect.right > sidebarRight.rect.x + 1) {
+    violations.push({
+      kind: 'landmark-invariant',
+      severity: 'FAIL',
+      key: 'region:main',
+      otherKey: 'region:sidebar.right',
+      rect: intersectRects(main.rect, sidebarRight.rect),
+      message: `region:main right (${main.rect.right}) overlaps region:sidebar.right x (${sidebarRight.rect.x})`,
     });
   }
   if (transcript && composer && transcript.rect.bottom > composer.rect.y + 1) {

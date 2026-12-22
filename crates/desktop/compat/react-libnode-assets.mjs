@@ -1,19 +1,31 @@
 import { randomUUID } from 'node:crypto';
-import { runInNewContext } from 'node:vm';
+import { runInNewContext, Script } from 'node:vm';
 
-export { randomUUID, runInNewContext };
+export { randomUUID, runInNewContext, Script };
 export const platform = 'win32';
 export const inspectDesktopArchive = (archive, visit) => visit(archive);
 export const verifyRelease = archive => {
   if (archive !== lockedArchive) throw new Error('Unexpected Desktop archive');
 };
+const textCache = new Map();
+const base64Cache = new Map();
 export const lockedArchive = {
-  readText: (path, digest = '') => __dshrNativeRead(path, digest),
+  readText: (path, digest = '') => {
+    const key = path + '\0' + digest;
+    if (textCache.has(key)) return textCache.get(key);
+    const value = __dshrNativeRead(path, digest);
+    textCache.set(key, value);
+    return value;
+  },
   readBytes: path => Buffer.from(__dshrNativeAsset(path, ''), 'base64'),
 };
 export const verifiedBase64 = (archive, name, digest) => {
   verifyRelease(archive);
-  return __dshrNativeAsset(name, digest);
+  const key = name + '\0' + (digest ?? '');
+  if (base64Cache.has(key)) return base64Cache.get(key);
+  const value = __dshrNativeAsset(name, digest);
+  base64Cache.set(key, value);
+  return value;
 };
 export async function readShortcuts(document) {
   if (document?.failed) throw new Error('Unreadable shortcut document');

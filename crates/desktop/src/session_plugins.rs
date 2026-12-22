@@ -1,5 +1,5 @@
-use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
-use rok_ui::prelude::{ActiveTheme, Button};
+use gpui::{AnyWindowHandle, App, Context, Entity, WeakEntity, div, prelude::*, px};
+use rok_ui::prelude::ActiveTheme;
 
 use super::{Conversation, TurnScope};
 use crate::compatibility_host::PluginsPage;
@@ -167,14 +167,7 @@ impl Conversation {
         let Some(scope) = self.selected_scope() else {
             return false;
         };
-        if !self.can_open_session_plugins()
-            || self.workspace_state.flags(&scope.1).archived
-            || (!self.turn_started
-                && !self
-                    .sessions
-                    .iter()
-                    .any(|s| s.id == scope.1 && s.workspace == scope.0))
-        {
+        if !self.can_open_session_plugins() || self.workspace_state.flags(&scope.1).archived {
             return false;
         }
         if !self
@@ -209,19 +202,24 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
-        if self.embedded_plugin_page.is_none()
-            && let Some(panel) = self.child_sidebar(cx)
-        {
-            return Some(panel);
-        }
-        if self.embedded_plugin_page.is_none()
-            && let Some(review) = self.document_panel(cx)
-        {
-            return Some(review);
-        }
+    pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<gpui::AnyElement> {
         if self.embedded_plugin_page.is_none() {
-            return self.workspace_view(cx);
+            let panel = self.react_right_sidebar(cx)?;
+            #[cfg(any(test, feature = "render-probe"))]
+            {
+                return Some(super::bbox_probe::wrap(
+                    panel,
+                    "region:sidebar.right",
+                    "region",
+                    "Right Sidebar",
+                    false,
+                    "base",
+                ));
+            }
+            #[cfg(not(any(test, feature = "render-probe")))]
+            {
+                return Some(panel.into_any_element());
+            }
         }
         if self.embedded_plugin_page == Some(PluginsPage::Settings) {
             return None;
@@ -242,25 +240,6 @@ impl Conversation {
                 .border_l_1()
                 .border_color(colors.border)
                 .bg(colors.background)
-                .when(
-                    self.embedded_plugin_page
-                        .is_some_and(|page| page != PluginsPage::Manager),
-                    |panel| {
-                        panel.child(
-                            div().flex().justify_end().p_1().child(
-                                // DSH-ADAPT[plugin-back] 非管理页的“返回会话”与轨迹返回按钮共用次要文字色。
-                                Button::new("dismiss-plugin-panel")
-                                    .ghost()
-                                    .small()
-                                    .text_color(colors.muted_foreground)
-                                    .label("返回会话")
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.dismiss_plugin_panel(cx)),
-                                    ),
-                            ),
-                        )
-                    },
-                )
                 .child(
                     div()
                         .flex_1()
@@ -270,7 +249,8 @@ impl Conversation {
                         .flex()
                         .flex_col()
                         .children(self.react_main_panel(cx)),
-                ),
+                )
+                .into_any_element(),
         )
     }
 
@@ -280,26 +260,12 @@ impl Conversation {
         }
         let overlay = div().id("desktop-settings-overlay");
         let content = div()
+            .id("core-settings-panel")
             .size_full()
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::rgba(0x00000055))
-            .p_4()
-            .child(
-                div()
-                    .id("core-settings-panel")
-                    .occlude()
-                    .size_full()
-                    .max_w(px(880.))
-                    .max_h(px(640.))
-                    .rounded_xl()
-                    .overflow_hidden()
-                    .bg(cx.theme().colors.background)
-                    .text_sm()
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .children(self.react_settings_panel(cx)),
-            );
+            .children(self.react_settings_panel(cx));
         Some(
             rok_ui::components::interaction::trap_focus(overlay, &self.settings_focus)
                 .track_focus(&self.settings_focus)
@@ -314,14 +280,6 @@ impl Conversation {
                         }
                     }
                 }))
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    cx.listener(|this, _, window, cx| {
-                        if !this.close_hosted_desktop_settings(cx) {
-                            window.focus(this.composer.read(cx).focus_handle_ref());
-                        }
-                    }),
-                )
                 .child(content),
         )
     }

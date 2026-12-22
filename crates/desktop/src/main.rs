@@ -44,10 +44,9 @@ mod web_compat;
 mod workspace_state;
 
 use gpui::{
-    App, Application, Bounds, Context, Entity, SharedString, Subscription, TitlebarOptions, Window,
-    WindowBounds, WindowOptions, div, prelude::*, px, size,
+    App, Application, Bounds, SharedString, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
-use rok_ui::prelude::{ActiveTheme, AppRoot, Assets, Button, InputEvent, InputState, Textarea};
+use rok_ui::prelude::Assets;
 
 struct DesktopAssets;
 const HOSTED_ICON_ASSET_PREFIX: &str = "dsh/input-icon/";
@@ -62,74 +61,6 @@ impl gpui::AssetSource for DesktopAssets {
 
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
         Assets.list(path)
-    }
-}
-
-struct Desktop {
-    composer: Entity<InputState>,
-    committed: Option<SharedString>,
-    _submit: Subscription,
-}
-
-impl Desktop {
-    fn new(cx: &mut Context<Self>) -> Self {
-        let composer = cx.new(|cx| {
-            InputState::new(cx)
-                .with_multiline(true)
-                .with_placeholder("输入文本以验证组字、候选和提交")
-        });
-        let submit = cx.subscribe(&composer, |this, _, event, cx| {
-            if matches!(event, InputEvent::Submitted(_)) {
-                this.submit(cx);
-            }
-        });
-        Self {
-            composer,
-            committed: None,
-            _submit: submit,
-        }
-    }
-
-    fn submit(&mut self, cx: &mut Context<Self>) {
-        let text = self.composer.read(cx).text().clone();
-        if text.trim().is_empty() {
-            return;
-        }
-        self.committed = Some(text);
-        self.composer.update(cx, |input, cx| input.set_text("", cx));
-        cx.notify();
-    }
-}
-
-impl Render for Desktop {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = &cx.theme().colors;
-        AppRoot::new().child(
-            div()
-                .size_full()
-                .bg(colors.background)
-                .text_color(colors.foreground)
-                .flex()
-                .flex_col()
-                .gap_3()
-                .p_6()
-                .child(div().text_lg().child("会话输入验证"))
-                .child(
-                    div()
-                        .id("committed-text")
-                        .flex_1()
-                        .overflow_y_scroll()
-                        .children(self.committed.iter().cloned()),
-                )
-                .child(Textarea::new(&self.composer))
-                .child(
-                    div().flex().justify_end().child(
-                        Button::new("submit-composer")
-                            .label("提交文本")
-                            .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
-                    ),
-                ),
-        )
     }
 }
 
@@ -174,8 +105,17 @@ fn main() -> std::process::ExitCode {
             probe_exit(libnode_cef_probe::run(reverse))
         }
         Some("--internal-node-worker") => {
+            let mut rest: Vec<String> = args.map(|a| a.to_string_lossy().into_owned()).collect();
             let mut worker_args = vec!["dshr-node".to_owned()];
-            worker_args.extend(args.map(|a| a.to_string_lossy().into_owned()));
+            if rest.first().is_some_and(|a| a == "--dshr-asar-preload") {
+                rest.remove(0);
+                use base64::Engine as _;
+                let encoded = base64::engine::general_purpose::STANDARD
+                    .encode(dshr_plugin_host::ASAR_VFS_SOURCE.as_bytes());
+                worker_args.push("--import".to_owned());
+                worker_args.push(format!("data:text/javascript;base64,{encoded}"));
+            }
+            worker_args.extend(rest);
             let code = dshr_embedded_node::run_node_worker(&worker_args);
             ExitCode::from(u8::try_from(code).unwrap_or(1))
         }
@@ -190,10 +130,6 @@ fn main() -> std::process::ExitCode {
             ExitCode::SUCCESS
         }
         _ if desktop_profile || first.is_none() => probe_exit(desktop_instance::run()),
-        Some("--input-probe") => {
-            run_desktop(None);
-            ExitCode::SUCCESS
-        }
         _ => dshr_agent_core::run_cli(),
     }
 }
@@ -239,15 +175,15 @@ fn desktop_application() -> Application {
     application
 }
 
-fn run_desktop(#[cfg(windows)] primary: Option<desktop_instance::WindowKey>) {
+#[cfg(windows)]
+fn run_desktop(primary: desktop_instance::WindowKey) {
     desktop_application()
         .with_assets(DesktopAssets)
         .run(move |app: &mut App| {
             rok_ui::init(app);
-            #[cfg(windows)]
             conversation::bind_composer_keys(app);
             let window_size = size(px(1280.), px(820.));
-            #[cfg(all(windows, feature = "render-probe"))]
+            #[cfg(feature = "render-probe")]
             let window_size = if std::env::var_os("DSHR_RENDER_PROBE_CONFIG").is_some() {
                 size(px(1600.), px(1000.))
             } else {
@@ -264,20 +200,13 @@ fn run_desktop(#[cfg(windows)] primary: Option<desktop_instance::WindowKey>) {
                 }),
                 ..WindowOptions::default()
             };
-            #[cfg(windows)]
-            if let Some(primary) = primary {
-                app.open_window(options, move |window, app| {
-                    let view = conversation::Conversation::open(window, app);
-                    desktop_instance::publish(window, &primary)
-                        .expect("publish primary desktop window");
-                    view
-                })
-                .expect("open DSHR conversation window");
-                app.activate(true);
-                return;
-            }
-            app.open_window(options, |_, app| app.new(Desktop::new))
-                .expect("open DSHR desktop window");
+            app.open_window(options, move |window, app| {
+                let view = conversation::Conversation::open(window, app);
+                desktop_instance::publish(window, &primary)
+                    .expect("publish primary desktop window");
+                view
+            })
+            .expect("open DSHR conversation window");
             app.activate(true);
         });
 }

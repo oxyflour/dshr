@@ -11,6 +11,10 @@ pub(in crate::conversation) fn open_syntax()
     embedded::open("syntax")
 }
 
+pub(in crate::conversation) fn prewarm_ui_runtime() {
+    embedded::prewarm_ui_runtime();
+}
+
 // D-07.2: every built-in Client uses the same Rust-owned runtime.
 pub(in crate::conversation) enum ReactClient {
     Approval,

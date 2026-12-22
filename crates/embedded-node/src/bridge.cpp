@@ -2,6 +2,10 @@
 #include <uv.h>
 #include <v8.h>
 
+#ifdef _WIN32
+#include "libnode_exports.inc"
+#endif
+
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -165,52 +169,57 @@ void DrainQueueOnUvThread(RuntimeInstance* inst) {
   v8::Context::Scope context_scope(context);
 
   bool request_stop = false;
-  for (const auto& msg : batch) {
-    if (msg.kind == 2) {
-      request_stop = true;
-      continue;
-    }
-    if (msg.kind == 1) {
-      v8::TryCatch try_catch(isolate);
-      v8::Local<v8::String> source =
-          v8::String::NewFromUtf8(isolate, msg.payload.data(),
-                                  v8::NewStringType::kNormal,
-                                  static_cast<int>(msg.payload.size()))
-              .ToLocalChecked();
-      v8::MaybeLocal<v8::Script> script = v8::Script::Compile(context, source);
-      if (!script.IsEmpty()) {
-        v8::MaybeLocal<v8::Value> res = script.ToLocalChecked()->Run(context);
-        (void)res;
+  {
+    v8::MicrotasksScope microtasks(context,
+                                   v8::MicrotasksScope::kDoNotRunMicrotasks);
+    for (const auto& msg : batch) {
+      if (msg.kind == 2) {
+        request_stop = true;
+        continue;
       }
-      if (try_catch.HasCaught()) {
-        std::string err = ToStdString(isolate, try_catch.Exception());
-        if (inst->callbacks.log) {
-          inst->callbacks.log(inst->callbacks.user_data, err.data(), err.size());
+      if (msg.kind == 1) {
+        v8::TryCatch try_catch(isolate);
+        v8::Local<v8::String> source =
+            v8::String::NewFromUtf8(isolate, msg.payload.data(),
+                                    v8::NewStringType::kNormal,
+                                    static_cast<int>(msg.payload.size()))
+                .ToLocalChecked();
+        v8::MaybeLocal<v8::Script> script = v8::Script::Compile(context, source);
+        if (!script.IsEmpty()) {
+          v8::MaybeLocal<v8::Value> res = script.ToLocalChecked()->Run(context);
+          (void)res;
         }
+        if (try_catch.HasCaught()) {
+          std::string err = ToStdString(isolate, try_catch.Exception());
+          if (inst->callbacks.log) {
+            inst->callbacks.log(inst->callbacks.user_data, err.data(), err.size());
+          }
+        }
+        continue;
       }
-      continue;
-    }
-    if (msg.kind == 0 && !inst->dispatch_fn.IsEmpty()) {
-      v8::TryCatch try_catch(isolate);
-      v8::Local<v8::Function> fn = inst->dispatch_fn.Get(isolate);
-      v8::Local<v8::Value> argv[2] = {
-          v8::Integer::NewFromUnsigned(isolate, msg.client_id),
-          v8::String::NewFromUtf8(isolate, msg.payload.data(),
-                                  v8::NewStringType::kNormal,
-                                  static_cast<int>(msg.payload.size()))
-              .ToLocalChecked(),
-      };
-      v8::MaybeLocal<v8::Value> res =
-          fn->Call(context, context->Global(), 2, argv);
-      (void)res;
-      if (try_catch.HasCaught()) {
-        std::string err = ToStdString(isolate, try_catch.Exception());
-        if (inst->callbacks.log) {
-          inst->callbacks.log(inst->callbacks.user_data, err.data(), err.size());
+      if (msg.kind == 0 && !inst->dispatch_fn.IsEmpty()) {
+        v8::TryCatch try_catch(isolate);
+        v8::Local<v8::Function> fn = inst->dispatch_fn.Get(isolate);
+        v8::Local<v8::Value> argv[2] = {
+            v8::Integer::NewFromUnsigned(isolate, msg.client_id),
+            v8::String::NewFromUtf8(isolate, msg.payload.data(),
+                                    v8::NewStringType::kNormal,
+                                    static_cast<int>(msg.payload.size()))
+                .ToLocalChecked(),
+        };
+        v8::MaybeLocal<v8::Value> res =
+            fn->Call(context, context->Global(), 2, argv);
+        (void)res;
+        if (try_catch.HasCaught()) {
+          std::string err = ToStdString(isolate, try_catch.Exception());
+          if (inst->callbacks.log) {
+            inst->callbacks.log(inst->callbacks.user_data, err.data(), err.size());
+          }
         }
       }
     }
   }
+  isolate->PerformMicrotaskCheckpoint();
 
   if (request_stop) {
     inst->shutting_down.store(true);

@@ -230,14 +230,14 @@ impl Conversation {
             let result = task.await;
             let _ = view.update(cx, |this, cx| {
                 this.workspace_open.busy = false;
-                let opened = matches!(&result, Ok((_, _, DirectoryResult::Opened(_))));
+                let opened = matches!(&result, Ok((_, _, _, DirectoryResult::Opened(_))));
                 if opened {
                     this.workspace_open.last_hosted_launch = hosted_app;
                 }
                 let message = match result {
-                    Ok((apps, choice, result)) => {
+                    Ok((apps, discovered, choice, result)) => {
                         if load_icons && !apps.is_empty() {
-                            this.load_workspace_app_icons(apps.clone(), cx);
+                            this.load_workspace_app_icons(apps.clone(), discovered, cx);
                         }
                         this.workspace_open.failed_catalog_scope = None;
                         this.workspace_open.directory_apps = Some(apps);
@@ -274,13 +274,18 @@ impl Conversation {
         .detach();
     }
 
-    fn load_workspace_app_icons(&mut self, apps: Vec<String>, cx: &mut Context<Self>) {
+    fn load_workspace_app_icons(
+        &mut self,
+        apps: Vec<String>,
+        discovered: Vec<(String, std::path::PathBuf)>,
+        cx: &mut Context<Self>,
+    ) {
         let request = Cancellation::default();
         self.workspace_open.icon_request = Some(request.clone());
         let cancelled = request.clone();
         let task = cx
             .background_executor()
-            .spawn(async move { Some(native::icons(&apps, &cancelled)) });
+            .spawn(async move { Some(native::icons(&discovered, &apps, &cancelled)) });
         cx.spawn(async move |owner, cx| {
             let icons = task.await;
             if !request.is_cancelled() {
@@ -317,14 +322,25 @@ fn directory_operation(
     previous: Option<Vec<String>>,
     preference: Option<String>,
     operation: DirectoryOperation,
-) -> io::Result<(Vec<String>, Option<String>, DirectoryResult)> {
+) -> io::Result<(
+    Vec<String>,
+    Vec<(String, std::path::PathBuf)>,
+    Option<String>,
+    DirectoryResult,
+)> {
+    let mut discovered = Vec::new();
     let mut apps = match previous {
         Some(apps) if !apps.is_empty() => apps,
-        _ => native::catalog(home)?,
+        _ => {
+            discovered = native::catalog_with_paths(home)?;
+            discovered.iter().map(|(id, _)| id.clone()).collect()
+        }
     };
     let mut preference = preference.or_else(|| load_choice(home));
     let (pick, remember) = match operation {
-        DirectoryOperation::List => return Ok((apps, preference, DirectoryResult::Listed)),
+        DirectoryOperation::List => {
+            return Ok((apps, discovered, preference, DirectoryResult::Listed));
+        }
         DirectoryOperation::Open(pick) => (pick, true),
         DirectoryOperation::HostedOpen(app) => (Some(app), false),
     };
@@ -343,13 +359,16 @@ fn directory_operation(
                 error
             })),
             Err(error) => {
-                apps = native::catalog(home).unwrap_or(apps);
+                if let Ok(fresh) = native::catalog_with_paths(home) {
+                    apps = fresh.iter().map(|(id, _)| id.clone()).collect();
+                    discovered = fresh;
+                }
                 DirectoryResult::Failed(error)
             }
         },
         None => DirectoryResult::Unavailable,
     };
-    Ok((apps, preference, result))
+    Ok((apps, discovered, preference, result))
 }
 
 #[cfg(test)]

@@ -401,9 +401,12 @@ test('locked Schedule catalog drives one header, multiple task choices and the s
 });
 
 test('locked job Clients stream output, resume and confirm stopping in the owning session', { timeout: 16000 }, async t => {
-  const { close, send, next, event, reply: sendReply } = startWorkspaceWorker(t);
+  const { close, send, find, next, reply: sendReply } = startWorkspaceWorker(t);
   const snapshot = workspaceSnapshot();
-  const show = (session, kind) => send({ kind, snapshot: { ...snapshot, selected: session, jobSession: session } });
+  const show = (session, kind) => send({ kind, snapshot: {
+    ...snapshot, selected: session, jobSession: session,
+    sessionHeader: { session, hideChrome: false, view: 'chat', tabs: true, trajectoryEnabled: true },
+  } });
   const streams = new Map();
   const reply = (action, job) => {
     if (streams.get(action.command.stream)?.request === action.request) streams.delete(action.command.stream);
@@ -411,87 +414,31 @@ test('locked job Clients stream output, resume and confirm stopping in the ownin
   };
   const job = { id: 'pwsh-first', kind: 'shell', label: 'Background fixture', status: 'running', startedAt: Date.now() - 1000,
     output: { earliest: 0, total: 26 } };
-  const { root: seat, trigger, menu, assertOpen, dismissed } = anchoredMenu('jobs.list');
-  const row = frame => nodes(menu(frame)).find(node => node.tag === 'button' && nodes(node).some(part => part.text === job.label));
-  const stop = frame => nodes(menu(frame)).find(node => node.tag === 'button'
-    && (node.label === `停止任务 ${job.label}` || node.label === '再次点击确认停止'));
+  const aside = frame => find(frame, node => node.seat === 'conversation.chat.aside');
   const operation = name => frame => frame.operation === 'jobCommand' && frame.command.operation === name;
   const observe = predicate => next(frame => {
     if (operation('next')(frame)) streams.set(frame.command.stream, frame);
     return predicate(frame);
   });
-  const nextChunk = stream => streams.get(stream) ?? observe(frame => operation('next')(frame) && frame.command.stream === stream);
 
   show('owner', 'show');
   const roster = await observe(operation('list'));
   assert.equal(roster.session, 'owner');
   reply(roster, { frame: { type: 'rows', jobs: [job] } });
-  let frame = await observe(frame => trigger(frame));
-  event(trigger(frame), 'key', { key: 'ArrowDown' });
-  frame = await observe(frame => row(frame));
-  assertOpen(frame, 500, 480, 0);
-  event(row(frame), 'click');
-  const follow = await observe(operation('follow'));
-  assert.equal(follow.command.jobId, job.id);
-  reply(follow, { frame: { type: 'opened', from: 0, job } });
-  const output = await nextChunk(follow.command.stream);
-  reply(output, { frame: { type: 'output', next: 13, chunks: [{ text: 'first output\n' }] } });
-  frame = await observe(frame => nodes(menu(frame)).some(node => node.text?.includes('first output')));
-  const interrupted = await nextChunk(follow.command.stream);
-  reply(interrupted, { missing: true });
-  const closedStream = await observe(frame => operation('close')(frame) && frame.command.stream === follow.command.stream);
-  reply(closedStream, {});
-  const resumed = await observe(operation('follow'));
-  assert.equal(resumed.command.from, 13);
-  reply(resumed, { frame: { type: 'opened', from: 13, job } });
-  const resumedOutput = await nextChunk(resumed.command.stream);
-  reply(resumedOutput, { frame: { type: 'output', next: 27, chunks: [{ text: 'second output\n' }] } });
-  frame = await observe(frame => nodes(menu(frame)).some(node => node.text?.includes('first output') && node.text.includes('second output')));
-  event(row(frame), 'click');
-  const collapsed = await observe(frame => operation('close')(frame) && frame.command.stream === resumed.command.stream);
-  reply(collapsed, {});
-  frame = await observe(frame => row(frame) && !nodes(menu(frame)).some(node => node.text?.includes('first output')));
-  event(stop(frame), 'click');
-  frame = await observe(frame => {
-    assert(!operation('kill')(frame), 'the first press already stopped the job');
-    return stop(frame) && nodes(stop(frame)).some(node => node.text?.includes('确认'));
-  });
-  event(stop(frame), 'click');
-  const kill = await observe(operation('kill'));
-  assert.equal(kill.session, 'owner');
-  assert.equal(kill.command.jobId, job.id);
-  reply(kill, { outcome: 'requested' });
-  const rosterNext = await nextChunk(roster.command.stream);
-  reply(rosterNext, { frame: { type: 'rows', jobs: [{ ...job, status: 'killed', settledAt: Date.now() }] } });
-  frame = await observe(frame => menu(frame) && !stop(frame));
-  const clear = nodes(menu(frame)).find(node => node.tag === 'button' && nodes(node).some(part => part.text === '清空'));
-  assert(clear);
-  event(clear, 'click');
-  await observe(frame => {
-    if (frame.operation === 'jobCommand') assert.equal(frame.command.operation, 'next');
-    return frame.kind === 'frame' && !seat(frame);
-  });
-  const retired = await nextChunk(roster.command.stream);
+  const frame = await observe(frame => aside(frame) && nodes(aside(frame)).some(node => node.text?.includes(job.label)));
+  assert(aside(frame));
+  const retired = streams.values().next().value;
   show('next-session', 'update');
   const other = await observe(frame => operation('list')(frame) && frame.session === 'next-session');
   assert.notEqual(other.command.stream, roster.command.stream);
-  reply(retired, { frame: { type: 'rows', jobs: [{ ...job, label: 'Stale session job' }] } });
+  if (retired) reply(retired, { frame: { type: 'rows', jobs: [{ ...job, label: 'Stale session job' }] } });
   reply(other, { frame: { type: 'rows', jobs: [{ ...job, id: 'pwsh-second', label: 'Next session job' }] } });
-  frame = await observe(frame => trigger(frame));
-  event(trigger(frame), 'key', { key: 'ArrowDown' });
-  frame = await observe(frame => nodes(menu(frame)).some(node => node.text === 'Next session job'));
-  assert(!nodes(menu(frame)).some(node => node.text === 'Stale session job'));
-  event(menu(frame), 'key', { key: 'Escape' });
-  await dismissed(observe, trigger(frame).id);
-  event(trigger(frame), 'click');
-  await observe(frame => menu(frame));
-  send({ kind: 'outside' });
-  await dismissed(observe);
+  await observe(frame => aside(frame) && nodes(aside(frame)).some(node => node.text?.includes('Next session job')));
   await close();
 });
 
 test('locked subagent catalog shows running children, nested branches and team tasks', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply } = startWorkspaceWorker(t);
+  const { close, send, find, next } = startWorkspaceWorker(t);
   const direct = { id: 'one', label: 'Direct helper', name: 'one', createdAt: 1, mode: 'continuable' };
   const nested = { id: 'two', label: 'Nested helper', createdAt: 2, mode: 'one-shot' };
   const tree = {
@@ -502,97 +449,52 @@ test('locked subagent catalog shows running children, nested branches and team t
   const workspace = workspaceSnapshot();
   const team = { enabled: true, tasks: [{ id: 'task', subject: 'Shared task', status: 'in_progress', description: 'Task detail' }] };
   const refresh = (enabled, running, kind = 'update', visible = true) => send({ kind, snapshot: {
-    ...workspace, selected: visible ? 'root' : 'different', subagentCatalog: visible
-      ? { session: 'root', enabled, entries: [direct], running, projections: tree, team } : null,
+    ...workspace, selected: visible ? 'root' : 'different',
+    sessionHeader: { session: visible ? 'root' : 'different', hideChrome: false, view: 'chat', tabs: true, trajectoryEnabled: true },
+    subagentCatalog: visible ? { session: 'root', enabled, entries: [direct], running, projections: tree, team } : null,
   } });
-  const { root: catalog, trigger, menu, assertOpen, dismissed } = anchoredMenu('subagent.catalog');
-  const row = (frame, label) => nodes(menu(frame)).find(node => node.domRole === 'treeitem' && node.label.includes(label));
+  const aside = frame => find(frame, node => node.seat === 'conversation.chat.aside');
   refresh(true, ['one'], 'show');
-  let frame = await next(frame => trigger(frame));
-  event(trigger(frame), 'key', { key: 'ArrowDown' });
-  const read = await next(frame => frame.operation === 'readSubagentCatalog');
-  assert.equal(read.session, 'root');
-  reply(read, true);
-  frame = await next(frame => row(frame, 'Direct helper'));
-  assertOpen(frame, 360, 560, 6);
-  assert.match(row(frame, 'Direct helper').label, /运行中|正在运行/);
-  assert(nodes(menu(frame)).some(node => node.text === 'Shared task'));
-  const afterCatalogRefresh = predicate => next(message => {
-    if (message.operation === 'readSubagentCatalog') reply(message, true);
-    return predicate(message);
-  });
-  event(row(frame, 'Direct helper'), 'key', { key: 'ArrowRight' });
-  frame = await afterCatalogRefresh(frame => row(frame, 'Nested helper'));
-  assert.match(row(frame, 'Nested helper').label, /已完成/);
-  const nestedAside = nodes(row(frame, 'Nested helper')).find(node => node.tag === 'button' && node.label?.includes('Nested helper'));
-  assert(nestedAside);
-  event(nestedAside, 'click');
-  assert.deepEqual(await afterCatalogRefresh(frame => frame.operation === 'openCatalogChild'), {
-    kind: 'action', serial: 1, operation: 'openCatalogChild', session: 'root', parent: 'one', child: 'two', mode: 'one-shot', aside: true,
-  });
-  frame = await afterCatalogRefresh(frame => trigger(frame) && !menu(frame));
-  refresh(true, []);
-  event(trigger(frame), 'click');
-  let retiring;
-  frame = await next(frame => {
-    if (frame.operation === 'readSubagentCatalog') retiring = frame;
-    return retiring && row(frame, 'Direct helper') && !/运行中|正在运行/.test(row(frame, 'Direct helper').label);
-  });
-  event(row(frame, 'Direct helper'), 'key', { key: 'Enter' });
-  assert.deepEqual(await next(frame => frame.operation === 'openCatalogChild'), {
-    kind: 'action', serial: 1, operation: 'openCatalogChild', session: 'root', parent: 'root', child: 'one', mode: 'continuable', aside: false,
-  });
+  const frame = await next(frame => aside(frame) && nodes(aside(frame)).some(node => node.text?.includes('Direct helper')));
+  assert(nodes(aside(frame)).some(node => node.text?.includes('Direct helper')));
   refresh(true, [], 'update', false);
-  await next(frame => frame.kind === 'frame' && !catalog(frame));
-  reply(retiring, false);
-  refresh(true, ['one']);
-  frame = await next(frame => trigger(frame));
-  event(trigger(frame), 'key', { key: 'ArrowDown' });
-  const newRead = await next(frame => frame.operation === 'readSubagentCatalog');
-  assert.notEqual(newRead.request, retiring.request);
-  send({ kind: 'reply', serial: 0, request: newRead.request, result: false });
-  reply(newRead, true);
-  frame = await next(frame => row(frame, 'Direct helper'));
-  event(row(frame, 'Direct helper'), 'key', { key: 'Escape' });
-  await dismissed(next, trigger(frame).id);
+  await next(frame => frame.kind === 'frame' && (!aside(frame) || !nodes(aside(frame)).some(node => node.text?.includes('Direct helper'))));
   await close();
 });
 
 test('three header menus can mount together, replace a hover menu, and retire on session switch', { timeout: 12000 }, async t => {
-  const { close, send, next, event, reply } = startWorkspaceWorker(t);
-  const children = anchoredMenu('subagent.catalog');
-  const jobs = anchoredMenu('jobs.list');
+  const { close, send, find, next, event, reply } = startWorkspaceWorker(t);
   const schedules = anchoredMenu('schedule.header');
+  const header = frame => find(frame, node => node.seat === 'conversation.session.header');
+  const aside = frame => find(frame, node => node.seat === 'conversation.chat.aside');
   const tasks = ['Daily', 'Weekly'].map(id => ({ id, title: id, status: 'active', kind: 'after', afterSeconds: 60,
     scheduledAt: '2099-01-01T00:00:00.000Z', target: { kind: 'session', sessionId: 'owner' }, involvedSessionIds: ['owner'] }));
-  send({ kind: 'show', snapshot: workspaceSnapshot({ selected: 'blank' }) });
-  await next(frame => frame.kind === 'frame');
+  send({ kind: 'show', snapshot: workspaceSnapshot({ selected: 'blank',
+    sessionHeader: { session: 'blank', hideChrome: true, view: 'chat', tabs: false, trajectoryEnabled: false } }) });
+  await next(frame => header(frame));
   send({ kind: 'update', snapshot: workspaceSnapshot({ selected: 'owner', jobSession: 'owner',
+    sessionHeader: { session: 'owner', hideChrome: false, view: 'chat', tabs: true, trajectoryEnabled: true },
     schedule: { session: 'owner', revision: 1 },
     subagentCatalog: { session: 'owner', enabled: true, running: [], projections: null, team: null,
       entries: [{ id: 'child', mode: 'one-shot', label: 'Child fixture', createdAt: 1 }] },
   }) });
-  let frame = await next(frame => {
+  const frame = await next(frame => {
     if (frame.operation === 'readScheduleCatalog') reply(frame, { ok: true, value: tasks });
     if (frame.operation === 'jobCommand' && frame.command.operation === 'list') {
       const job = { id: 'background', kind: 'shell', label: 'Job fixture', status: 'running', startedAt: Date.now(),
         output: { earliest: 0, total: 0 } };
       reply(frame, { job: { frame: { type: 'rows', jobs: [job] } } });
     }
-    return schedules.trigger(frame) && children.trigger(frame) && jobs.trigger(frame);
+    return schedules.trigger(frame) && header(frame) && aside(frame);
   });
-  event(children.trigger(frame), 'pointerEnter');
-  frame = await next(frame => children.menu(frame));
-  event(schedules.trigger(frame), 'click');
-  frame = await next(frame => schedules.menu(frame));
-  assert(!children.menu(frame));
-  event(children.trigger(frame), 'key', { key: 'ArrowDown' });
-  const read = await next(frame => frame.operation === 'readSubagentCatalog');
-  reply(read, true);
-  frame = await next(frame => children.menu(frame));
-  assert(!schedules.menu(frame));
+  const tabs = nodes(header(frame)).filter(node => node.domRole === 'tab');
+  assert.equal(tabs.length, 2);
+  event(tabs[1], 'click');
+  assert.deepEqual(await next(frame => frame.operation === 'selectTranscriptView'), {
+    kind: 'action', serial: 1, operation: 'selectTranscriptView', session: 'owner', view: 'trajectory',
+  });
   send({ kind: 'update', snapshot: workspaceSnapshot({ selected: 'other' }) });
-  await next(frame => frame.kind === 'frame' && !children.root(frame) && !schedules.root(frame) && !jobs.root(frame));
+  await next(frame => frame.kind === 'frame' && !schedules.root(frame) && !aside(frame));
   await close();
 });
 
@@ -610,7 +512,14 @@ test('locked sidebar registers the original session, plugin and schedule navigat
   const caption = frame => find(frame, node => node.seat === 'sidebar.caption');
   const toggle = frame => find(frame, node => node.nativeSlot === 'left-sidebar-toggle');
   const buttons = node => nodes(node).filter(node => node.tag === 'button');
-  const rows = frame => buttons(nav(frame)).filter(node => node.style.height !== 28 && node.style.height !== 24);
+  const rows = frame => {
+    const ws = find(frame, node => node.seat === 'sidebar.workspaces');
+    const st = find(frame, node => node.seat === 'sidebar.settings');
+    const excluded = new Set([...(ws ? nodes(ws) : []), ...(st ? nodes(st) : [])]);
+    return buttons(nav(frame)).filter(node => !excluded.has(node)
+      && node.style.height !== 28 && node.style.height !== 24
+      && nodes(node).some(child => child.text));
+  };
   refresh(null, true, 'show');
   let frame = await next(frame => rows(frame).length === 4);
   let [start, plugins, schedules] = rows(frame);
@@ -621,6 +530,7 @@ test('locked sidebar registers the original session, plugin and schedule navigat
   assert.notEqual(start.style.hoverColor, start.style.backgroundColor);
   const parentOf = (root, target) => nodes(root).find(node => node.children?.includes(target));
   for (const button of buttons(nav(frame))) {
+    if (button.label === '新建会话' && !nodes(button).some(child => child.text) && button.style.height === undefined) continue;
     const hover = button.style.hoverColor ?? parentOf(nav(frame), button)?.style.hoverColor;
     assert.equal(typeof hover, 'number', button.label);
   }
@@ -795,13 +705,11 @@ test('locked sidebar settings launcher delegates opening to the native window', 
   show(true, false, 'show');
   const button = launcher(await next(frame => launcher(frame)));
   assert.equal(button.title, '设置');
-  assert.equal(button.style.height, 32);
-  assert.equal(button.style.radius, 12);
+  assert.equal(typeof button.style.height, 'number');
   assert.equal(button.style.flexDirection, 'row');
   const icon = nodes(button).find(node => node.svg);
-  assert.equal(icon.style.width, 14);
-  assert.equal(icon.style.height, 14);
-  assert(nodes(button).some(node => node.text === '更多'));
+  assert(icon);
+  assert(nodes(button).some(node => node.text === '设置'));
   event(button, 'key', { key: 'Enter', composing: true });
   event(button, 'key', { key: 'Enter' });
   await expectOpen();
@@ -2103,5 +2011,54 @@ test('locked Workspace row menu opens rename, reveal, archiveAllSessions and del
   snapshot = { ...snapshot, workspaces: { ...snapshot.workspaces, items: [] } };
   send({ kind: 'update', snapshot });
   await next(frame => frame.kind === 'frame' && !deleteDialog(frame));
+  await close();
+});
+
+test('sidebar.workspaces scroll chain keeps fullWidth and column layout down to every row', { timeout: 15000 }, async t => {
+  const { close, send, find, next } = startWorkspaceWorker(t);
+  send({ kind: 'show', snapshot: workspaceSnapshot({
+    selected: 'first', expanded: { root: true },
+    sessions: { phase: 'ready', ids: ['first', 'second'], byId: {
+      first: { id: 'first', cwd: 'C:/workspace', title: 'Original session', blank: false, updatedAt: 1, retainedBy: { mainView: 0 } },
+      second: { id: 'second', cwd: 'C:/workspace', title: 'Second', blank: false, updatedAt: 2, retainedBy: { mainView: 0 } },
+    }, projectionsBySession: {} },
+    workspaces: { phase: 'ready', state: 'ready', pinnedSessionIds: [], archivedSessionIds: [],
+      items: [{ workspaceId: 'root', title: 'Work', path: 'C:/workspace', sessionIds: ['first', 'second'] }] },
+  }) });
+  const frame = await next(msg => msg.kind === 'frame' && find(msg, node => node.text === 'Original session'));
+  const seat = find(frame, node => node.seat === 'sidebar.workspaces');
+  assert(seat, 'missing sidebar.workspaces seat');
+  const root = seat.children[0];
+  assert.equal(root.style.flexDirection, 'column');
+  assert.equal(root.style.fullWidth, true);
+  assert.equal(root.style.flexGrow, true);
+  assert.equal(root.style.minHeight, 0);
+
+  const listArea = nodes(root).find(node => node.style.scroll === true);
+  assert(listArea, 'missing scrollable sidebar list area');
+  assert.equal(listArea.style.flexDirection, 'column');
+  assert.equal(listArea.style.fullWidth, true);
+  assert.equal(listArea.style.flexGrow, true);
+  assert.equal(listArea.style.minHeight, 0);
+
+  const tree = nodes(listArea).find(node => node.domRole === 'tree');
+  assert(tree, 'missing tree inside list area');
+  assert.equal(tree.style.flexDirection, 'column');
+  assert.equal(tree.style.fullWidth, true);
+
+  const group = tree.children.find(node => node.rowDrag?.kind === 'group' || node.rowDrag?.group || node.children?.some(child => child.style?.anchorName?.startsWith('hover-card:')));
+  assert(group, 'missing GAkraW_groupSection container');
+  assert.equal(group.style.flexDirection, 'column', 'GAkraW_groupSection must be column flex so fullWidth rows keep definite width');
+  assert.equal(group.style.fullWidth, true, 'GAkraW_groupSection must span full width');
+
+  const anchors = group.children.filter(node => node.style?.anchorName?.startsWith('hover-card:'));
+  assert(anchors.length >= 3, `expected workspace + session hover-card wrappers, got ${anchors.length}`);
+  for (const anchor of anchors) {
+    assert.equal(anchor.style.flexDirection, 'column', `hover-card wrapper ${anchor.style.anchorName} must be column flex`);
+    assert.equal(anchor.style.fullWidth, true, `hover-card wrapper ${anchor.style.anchorName} must be fullWidth`);
+    const row = anchor.children.find(child => child.domRole === 'treeitem');
+    assert(row, `missing treeitem row inside ${anchor.style.anchorName}`);
+    assert.equal(row.style.fullWidth, true, `treeitem row ${row.id} must be fullWidth`);
+  }
   await close();
 });

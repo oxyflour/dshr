@@ -236,7 +236,7 @@ pub(super) struct SidebarPreferences {
     pub(super) view: WorkspaceView,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct WorkspaceView {
     pub(super) group_by: WorkspaceGrouping,
@@ -244,7 +244,7 @@ pub(super) struct WorkspaceView {
     pub(super) session_order_by_account: BTreeMap<String, Vec<String>>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum WorkspaceGrouping {
     #[default]
@@ -253,7 +253,7 @@ pub(super) enum WorkspaceGrouping {
     Flat,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum WorkspaceOrder {
     #[default]

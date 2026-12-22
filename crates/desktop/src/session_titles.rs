@@ -1,7 +1,7 @@
 use std::io;
 
 use dshr_agent_core::SessionTitle;
-use gpui::{App, Context, Div, FontWeight, KeyBinding, div, prelude::*};
+use gpui::{App, Context, KeyBinding};
 
 use super::{Conversation, TurnScope};
 
@@ -56,13 +56,39 @@ impl Conversation {
         }
         let workspace = workspace.clone();
         let task = cx.background_executor().spawn(async move {
-            sessions
-                .into_iter()
-                .filter_map(|id| {
-                    let title = store.title(&workspace, &id).ok().flatten()?;
-                    Some((id, title))
-                })
-                .collect::<Vec<_>>()
+            if sessions.len() <= 4 {
+                return sessions
+                    .into_iter()
+                    .filter_map(|id| {
+                        let title = store.title(&workspace, &id).ok().flatten()?;
+                        Some((id, title))
+                    })
+                    .collect::<Vec<_>>();
+            }
+            let workers = sessions.len().min(4);
+            let chunk_size = sessions.len().div_ceil(workers);
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = sessions
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        let store = &store;
+                        let workspace = &workspace;
+                        scope.spawn(move || {
+                            chunk
+                                .iter()
+                                .filter_map(|id| {
+                                    let title = store.title(workspace, id).ok().flatten()?;
+                                    Some((id.clone(), title))
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .flat_map(|handle| handle.join().unwrap_or_default())
+                    .collect::<Vec<_>>()
+            })
         });
         cx.spawn(async move |view, cx| {
             let titles = task.await;
@@ -159,25 +185,5 @@ impl Conversation {
             });
         })
         .detach();
-    }
-
-    pub(super) fn session_title_row(&self, title: String, cx: &Context<Self>) -> Div {
-        let title = self.react_session_title(cx).unwrap_or_else(|| {
-            div()
-                .min_w_0()
-                .text_sm()
-                .font_weight(FontWeight::MEDIUM)
-                .whitespace_nowrap()
-                .overflow_hidden()
-                .child(title)
-                .into_any_element()
-        });
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .min_w_0()
-            .child(title)
-            .children(self.input_control_seat(super::react_input::InputControlSeat::AgentLabel, cx))
     }
 }

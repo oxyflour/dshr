@@ -413,6 +413,7 @@ export function createInputClient(host, connect) {
     const view = host.current;
     if (!view || message.serial !== view.serial) return;
     if (message.kind === 'reply') return host.dispatch(view, message);
+    if (message.kind === 'viewport') return host.dispatch(view, message);
     if (message.kind === 'track') return track(view, message);
     if (message.kind === 'controls') {
       const locked = view.controls?.locked !== message.controls.locked;

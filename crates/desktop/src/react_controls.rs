@@ -384,6 +384,10 @@ impl Conversation {
             && self.react_input.controls.trees.team_dialog.is_some()
     }
 
+    pub(in crate::conversation) fn has_agent_label(&self) -> bool {
+        self.react_input.controls.trees.agent_label.is_some()
+    }
+
     pub(in crate::conversation) fn input_control_seat(
         &self,
         seat: InputControlSeat,
@@ -392,7 +396,7 @@ impl Conversation {
         let client = &self.react_input;
         let controls = &client.controls;
         let current = client.controls_serial == client.client.serial;
-        let (node, label, width) = match seat {
+        let (node, _label, width) = match seat {
             InputControlSeat::Model => (&controls.trees.model, Some("模型"), 315.),
             InputControlSeat::Permission => (&controls.trees.permission, Some("权限"), 160.),
             InputControlSeat::AgentPreset => (&controls.trees.agent_preset, Some("模式"), 350.),
@@ -424,10 +428,10 @@ impl Conversation {
                     } else {
                         layer
                     };
-                    let placement = if matches!(seat, InputControlSeat::Model) {
-                        PortalPlacement::AboveRight
-                    } else {
-                        PortalPlacement::Above
+                    let placement = match seat {
+                        InputControlSeat::Model => PortalPlacement::AboveRight,
+                        InputControlSeat::AgentLabel => PortalPlacement::Below,
+                        _ => PortalPlacement::Above,
                     };
                     deferred(anchored_layer(bounds, layer, placement, px(4.))).with_priority(3)
                 });
@@ -439,22 +443,7 @@ impl Conversation {
                     .child(self.render_input_control(node, false, cx)),
             );
         }
-        label
-            .filter(|_| {
-                !client.ready
-                    && self.selected_scope().is_some()
-                    && (!matches!(seat, InputControlSeat::AgentPreset)
-                        || self.ui_preferences.agent_preset_client)
-            })
-            .map(|label| {
-                // DSH-ADAPT[input-placeholder] 客户端就绪前的占位标签（含“权限”）禁止收缩和换行。
-                div()
-                    .flex_none()
-                    .whitespace_nowrap()
-                    .text_sm()
-                    .text_color(cx.theme().colors.muted_foreground)
-                    .child(label)
-            })
+        None
     }
 
     pub(super) fn render_input_control(

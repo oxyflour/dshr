@@ -29,9 +29,12 @@ const pages = host.load({
   components: { ConnectionIndicator: () => null, useModalLayer: () => {} },
 });
 for (const [name, client] of pages) clients.set(name, client);
-const scenes = hostScenes(React, clients, createSlots, host.emit);
+const emitOrInvoke = (view, kind, fields) => kind === 'action'
+  ? host.invoke(view, 'workspace', 'action', fields)
+  : host.emit(view, kind, fields);
+const scenes = hostScenes(React, clients, createSlots, emitOrInvoke);
 const navigation = registerSidebarNavigation(host, createLocale(),
-  operation => host.emit(host.current, 'action', { operation }),
+  operation => host.invoke(host.current, 'workspace', 'action', { operation }),
   { descriptor: { name: 'sidebar.panellist', id: 'schedules', label: '自动化任务' }, component: () => null },
   createSnapshotStore([]));
 scenes.sidebar = () => navigation({ sidebarNavigation: { start: true, width: 250, plugins: true, schedules: true } });

@@ -85,6 +85,42 @@ pub(super) struct BboxSnapshot {
 thread_local! {
     static CAPTURE: RefCell<Option<Vec<CapturedBox>>> = const { RefCell::new(None) };
     static LAYER_DEPTH: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
+    static SCROLLABLE_DEPTH: Cell<u32> = const { Cell::new(0) };
+    static TAB_DEPTH: Cell<u32> = const { Cell::new(0) };
+}
+
+pub(super) struct ScrollableGuard;
+
+impl Drop for ScrollableGuard {
+    fn drop(&mut self) {
+        SCROLLABLE_DEPTH.with(|cell| cell.set(cell.get().saturating_sub(1)));
+    }
+}
+
+pub(super) fn enter_scrollable() -> ScrollableGuard {
+    SCROLLABLE_DEPTH.with(|cell| cell.set(cell.get() + 1));
+    ScrollableGuard
+}
+
+pub(super) fn in_scrollable() -> bool {
+    SCROLLABLE_DEPTH.with(|cell| cell.get() > 0)
+}
+
+pub(super) struct TabGuard;
+
+impl Drop for TabGuard {
+    fn drop(&mut self) {
+        TAB_DEPTH.with(|cell| cell.set(cell.get().saturating_sub(1)));
+    }
+}
+
+pub(super) fn enter_tab() -> TabGuard {
+    TAB_DEPTH.with(|cell| cell.set(cell.get() + 1));
+    TabGuard
+}
+
+pub(super) fn in_tab() -> bool {
+    TAB_DEPTH.with(|cell| cell.get() > 0)
 }
 
 pub(super) struct LayerGuard {
@@ -143,6 +179,8 @@ pub(super) fn is_active() -> bool {
 
 pub(super) fn begin_capture() {
     LAYER_DEPTH.with(|cell| cell.set((0, 0)));
+    SCROLLABLE_DEPTH.with(|cell| cell.set(0));
+    TAB_DEPTH.with(|cell| cell.set(0));
     CAPTURE.with(|cell| {
         *cell.borrow_mut() = Some(Vec::new());
     });
@@ -717,11 +755,16 @@ mod tests {
                             Err(io::Error::other(msg))
                         }
                     };
+                    let composer_card = snap
+                        .boxes
+                        .iter()
+                        .find(|b| b.key == "region:composer.card")
+                        .unwrap_or(composer);
                     check(
-                        (card.rect.width - composer.rect.width).abs() <= 2.0,
+                        (card.rect.width - composer_card.rect.width).abs() <= 2.0,
                         format!(
-                            "card width {:.1} != composer width {:.1}",
-                            card.rect.width, composer.rect.width
+                            "card width {:.1} != composer card width {:.1}",
+                            card.rect.width, composer_card.rect.width
                         ),
                     )?;
                     check(

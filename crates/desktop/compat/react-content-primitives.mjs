@@ -18,7 +18,7 @@ export function contentPrimitives({ jsx, token, controls, action }) {
     const arrow = expandable && jsx(open ? controls.IconChevronDownOutlineRegular : controls.IconChevronRightOutlineRegular,
       { size: 13 }, 'toggle');
     const heading = jsx('div', { className: rowClassName, style: { ...row, fullWidth: true, gap: 8,
-      minHeight: swap ? 26 : 28, padding: [3, 5] }, children: [
+      minHeight: swap ? 24 : 28, padding: [0, 1] }, children: [
       jsx('span', { className: leadingClassName, style: { ...row, color: muted(), flexNone: true },
         children: swap ? [
           jsx('span', { style: { opacity: 1, groupOpacity: { group, value: 0 } }, children: leading }, 'normal'),
@@ -32,8 +32,9 @@ export function contentPrimitives({ jsx, token, controls, action }) {
       !swap && arrow,
     ] });
     return jsx('div', { className, style: column, children: [expandable ? jsx('button', {
-      'aria-expanded': open, 'aria-label': title, 'data-disclosure-row': '', onClick: onToggle, style: { ...column, radius: 6,
-        ...(swap ? { height: 26, hoverGroup: group } : {}),
+      'aria-expanded': open, 'aria-label': title, 'data-disclosure-row': '', onClick: onToggle, style: { ...column, alignItems: 'center', justifyContent: 'center', radius: 6,
+        color: token('--dsw-alias-label-secondary'),
+        ...(swap ? { height: 24, hoverGroup: group } : {}),
         hoverColor: token('--dsw-alias-interactive-bg-hover') }, children: heading,
       onKeyDown: event => {
         if (event.target === event.currentTarget && !event.repeat

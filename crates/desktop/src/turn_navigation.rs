@@ -5,11 +5,46 @@ use super::Conversation;
 const TURN_RAIL_WIDTH: f32 = 40.;
 
 impl Conversation {
+    pub(super) fn center_column_width(&self, window: &Window) -> f32 {
+        let vp_w = f32::from(window.viewport_size().width);
+        let left_w = if self.left_sidebar_collapsed() {
+            0.
+        } else {
+            self.left_sidebar_width()
+        };
+        let rightbar_open = self.embedded_plugin_page.is_none()
+            && (self.embedded_sidebar_open
+                || self.child_panel.is_some()
+                || self.document_fullscreen().is_some());
+        let right_w = if rightbar_open {
+            let full = self
+                .child_panel
+                .as_ref()
+                .map(|p| p.full)
+                .or_else(|| self.document_fullscreen())
+                .unwrap_or(self.embedded_sidebar_fullscreen);
+            if full {
+                vp_w
+            } else {
+                (vp_w * 0.45).clamp(300., (vp_w * 0.7).max(300.))
+            }
+        } else {
+            0.
+        };
+        (vp_w - left_w - right_w).max(0.)
+    }
+
     pub(super) fn turn_rail(&mut self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let _scope = self.selected_scope()?;
         let outline = &self.messages.outline;
         let count = outline.entries().len();
         if count < 2 {
+            return None;
+        }
+        // Match upstream TurnNavigator.module.css @container (width<74px):
+        // hide the floating turn rail when the left gutter beside the chat column is too narrow.
+        let gutter = (self.center_column_width(window) - 712.) / 2.;
+        if gutter < 74. {
             return None;
         }
         let active = if self.follow_tail {

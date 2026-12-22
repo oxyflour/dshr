@@ -1,6 +1,6 @@
 import { resolveSlotLabel } from './react-slots.mjs';
 import { createStyleEngine, color } from './react-css.mjs';
-import { inspectDesktopArchive, verifyRelease, verified, platform } from './react-assets.mjs';
+import { inspectDesktopArchive, verifyRelease, verified, platform, Script } from './react-assets.mjs';
 import { runInNewContext } from 'node:vm';
 import * as React from 'react';
 import * as runtime from 'react/jsx-runtime';
@@ -16,23 +16,13 @@ export { batchUpdates, createSnapshotStore } from './react-snapshot.mjs';
 import { bindStore } from './react-state.mjs';
 export { bindStore, createLocale, createSlots } from './react-state.mjs';
 
-export function createReactHost(archivePath, output) {
-  let current;
-  let dockkitClient;
-  const document = {
-    baseURI: 'dsh-app://app/', fonts: new EventTarget(),
-    documentElement: { dataset: { platform }, hasAttribute: name => name === 'data-platform' },
-    querySelector: () => null,
-    createElement(tag) {
-      if (tag !== 'style') throw new Error('Unsupported DOM element ' + tag);
-      return { dataset: {} };
-    },
-    head: {
-      appendChild(tag) {
-        addSheet(tag.textContent);
-      },
-    },
-  };
+const sharedHostByObject = new WeakMap();
+const sharedHostByPath = new Map();
+
+function getSharedHostData(archivePath) {
+  const isObject = archivePath !== null && typeof archivePath === 'object';
+  let shared = isObject ? sharedHostByObject.get(archivePath) : sharedHostByPath.get(archivePath);
+  if (shared) return shared;
   const { design, base, elevation, frontend } = inspectDesktopArchive(archivePath, archive => {
     verifyRelease(archive);
     const theme = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/';
@@ -41,9 +31,100 @@ export function createReactHost(archivePath, output) {
       frontend: verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
         '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b') };
   });
+  const source = (first, last) => {
+    const start = frontend.indexOf(first);
+    const end = frontend.indexOf(last, start);
+    if (start < 0 || end < 0) throw Error('Missing renderer definition: ' + first);
+    return frontend.slice(start, end);
+  };
+  const icons = readControlIcons(frontend, frontend);
+  const fileLabels = runInNewContext(
+    source('function basename$1(', 'function classifyFileType(')
+      + source('function fileSizeText(', 'function useImageDrag(')
+      + ';({ fileExtension, fileSizeText })',
+  );
+  const ranking = runInNewContext(source('function relativeTime(', 'function isDarwinDesktop(') + ';({relativeTime})');
+  const fishConstants = runInNewContext(source('const FISH_LOGO_VIEWBOX=', 'function FishLogo(')
+    + ';({ FISH_LOGO_VIEWBOX, FISH_LOGO_PATH })');
+  const highlightLanguages = runInNewContext(source('const LANGUAGES=', 'function useCodeHighlighter(')
+    + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})');
+  const purePrimitives = { ...fileLabels, ...ranking, ...fishConstants, ...highlightLanguages };
+  shared = {
+    design, base, elevation, frontend, source, icons, purePrimitives,
+    compiledComponents: new Map(),
+    compiledModules: new Map(),
+  };
+  if (isObject) sharedHostByObject.set(archivePath, shared);
+  else sharedHostByPath.set(archivePath, shared);
+  return shared;
+}
+
+export function createReactHost(archivePath, output, rawOutput, { audit = false } = {}) {
+  const hostAudit = audit ? {
+    loadedPackages: new Set(),
+    missingPrimitives: new Map(),
+    stubPrimitives: new Map(),
+    missingDomApis: new Map(),
+    missingWindowApis: new Map(),
+  } : null;
+  const recordHostAudit = (map, pkg, symbol) => {
+    if (!hostAudit) return;
+    const key = `${pkg}\0${symbol}`;
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { pkg, symbol, count: 0 };
+      map.set(key, entry);
+    }
+    entry.count++;
+  };
+  let current;
+  let dockkitClient;
+  const documentStyle = new Map();
+  const document = {
+    baseURI: 'dsh-app://app/', fonts: new EventTarget(),
+    documentElement: {
+      dataset: { platform },
+      style: {
+        setProperty: (k, v) => { documentStyle.set(k, String(v)); },
+        removeProperty: k => { const prev = documentStyle.get(k) ?? ''; documentStyle.delete(k); return prev; },
+        getPropertyValue: k => documentStyle.get(k) ?? '',
+      },
+      hasAttribute: name => name === 'data-platform',
+    },
+    querySelector: () => null,
+    createElement(tag) {
+      if (tag === 'style') return { dataset: {} };
+      if (tag === 'iframe' || tag === 'webview') {
+        const attrs = new Map();
+        const listeners = new Map();
+        return {
+          tagName: tag.toUpperCase(),
+          dataset: {},
+          style: {},
+          setAttribute: (k, v) => attrs.set(k, String(v)),
+          getAttribute: k => attrs.get(k) ?? null,
+          removeAttribute: k => attrs.delete(k),
+          addEventListener: (k, fn) => {
+            if (!listeners.has(k)) listeners.set(k, new Set());
+            listeners.get(k).add(fn);
+          },
+          removeEventListener: (k, fn) => listeners.get(k)?.delete(fn),
+          remove() {},
+        };
+      }
+      throw new Error('Unsupported DOM element ' + tag);
+    },
+    head: {
+      appendChild(tag) {
+        addSheet(tag.textContent);
+      },
+    },
+  };
+  const sharedHost = getSharedHostData(archivePath);
+  const { design, base, elevation, frontend, source, icons, purePrimitives, compiledComponents, compiledModules } = sharedHost;
 
   const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle,
-    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue } = createStyleEngine([base, design, elevation], () => current);
+    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue, getAuditReport: getCssAuditReport } = createStyleEngine([base, design, elevation], () => current, { audit });
   const menuShadow = () => shadow('--dsw-elevation-prominent',
     current?.dark ? '--dsw-alias-border-l3' : '--dsw-alias-border-l1');
 
@@ -77,6 +158,18 @@ export function createReactHost(archivePath, output) {
       if (parsed && parsed[2] !== '%') s[length] = Number(parsed[1]);
       else delete s[length];
     }
+    if (typeof s.gridTemplateColumns === 'string') {
+      const tracks = s.gridTemplateColumns.trim().match(/minmax\([^()]+\)|[\d.]+(?:px|fr)|auto/g);
+      if (tracks?.length) s.gridTrackSizes = tracks;
+      delete s.gridTemplateColumns;
+    }
+    if (s.gridColumn !== undefined) {
+      const col = Number.parseInt(String(s.gridColumn), 10);
+      if (Number.isFinite(col) && col > 0) s.gridColumnIndex = col;
+      delete s.gridColumn;
+    }
+    if (s.gridRow !== undefined) delete s.gridRow;
+    if (s.order !== undefined) delete s.order;
     return resolveColors(s);
   }
 
@@ -145,12 +238,37 @@ export function createReactHost(archivePath, output) {
     const frameRev = ++view.frameRev;
     const recomputedIds = new Set();
     const patchUpsert = view.patchMode ? [] : null;
-    const emittedInPatch = view.patchMode ? new Set() : null;
+    const emittedInPatch = view.patchMode ? new Map() : null;
+    let domIdIndex;
+    const resolveLabelledBy = ids => {
+      if (!domIdIndex) {
+        domIdIndex = new Map();
+        for (const n of view.nodes.values()) {
+          if (n.domId) domIdIndex.set(n.domId, n);
+        }
+      }
+      const readText = (target, seen) => {
+        if (!target || seen.has(target.id)) return '';
+        seen.add(target.id);
+        if (typeof target.label === 'string' && target.label.trim()) return target.label.trim();
+        if (typeof target.text === 'string' && target.text.trim()) return target.text.trim();
+        if (!target.children?.length) return '';
+        return target.children.map(cid => readText(view.nodes.get(cid), seen)).filter(Boolean).join(' ');
+      };
+      const seen = new Set();
+      return ids.split(/\s+/).filter(Boolean).map(ref => readText(domIdIndex.get(ref), seen)).filter(Boolean).join(' ');
+    };
     const emitPatchNode = proj => {
-      if (!patchUpsert || !proj || emittedInPatch.has(proj.id)) return;
-      emittedInPatch.add(proj.id);
+      if (!patchUpsert || !proj) return;
       const { children: ch, ...rest } = proj;
-      patchUpsert.push({ ...rest, childIds: ch ? ch.map(c => c.id) : [] });
+      const entry = { ...rest, childIds: ch ? ch.map(c => c.id) : [] };
+      const existing = emittedInPatch.get(proj.id);
+      if (existing !== undefined) {
+        patchUpsert[existing] = entry;
+      } else {
+        emittedInPatch.set(proj.id, patchUpsert.length);
+        patchUpsert.push(entry);
+      }
     };
     const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], restDisplays, hoverDisplays, ancMeta = [], elMeta, ancDirty = false, sibDirty = false, idx = 0, cnt = 1) => {
       const node = view.nodes.get(id);
@@ -226,6 +344,13 @@ export function createReactHost(archivePath, output) {
         for (const [k, v] of Object.entries(merged)) {
           if (v === null || v === undefined) delete merged[k];
         }
+        if (node.tag === 'ul' || node.tag === 'ol' || node.tag === 'li') {
+          merged.flexDirection ??= 'column';
+          if (merged.width === undefined && merged.widthFraction === undefined && merged.fullWidth === undefined) {
+            merged.fullWidth = true;
+          }
+          merged.minWidth ??= 0;
+        }
         if (effectiveExplicit.padding !== undefined) {
           for (const side of ['paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
             if (effectiveExplicit[side] === undefined) delete merged[side];
@@ -241,6 +366,9 @@ export function createReactHost(archivePath, output) {
         }
         if (node.disabled && node.style?.opacity !== undefined && merged.opacity === undefined) {
           merged.opacity = node.style.opacity;
+        }
+        if (node.tag === 'button' && merged.height != null && merged.flexDirection === 'row' && merged.noWrap === undefined) {
+          merged.noWrap = true;
         }
         if (node.tag === 'button' && merged.hoverTextColor && !merged.hoverColor && node.label && !node.disabled) {
           merged.hoverColor ??= color(token('--dsw-alias-interactive-bg-hover'));
@@ -268,7 +396,7 @@ export function createReactHost(archivePath, output) {
         nextAncMeta = ancMeta.concat([elMeta]);
       }
 
-      const ownStyleSnap = style;
+      const ownStyleSnap = style ? { ...style } : undefined;
       // DSH-CSS[nowrap] 既有规则。继承单行约束并折叠硬换行，pre 和 textarea 处重置。
       if (childNoWrap && typeof projected.text === 'string') {
         projected.text = projected.text.replace(/[ \t]*(?:(?:\r\n?|\n)[ \t]*)+/g, ' ');
@@ -330,8 +458,9 @@ export function createReactHost(archivePath, output) {
 
       const classesFor = cid => view.nodes.get(cid)?.cssClasses;
       const beforeChildStyles = children.map(c => c.style);
+      const touchedDeepChildren = [];
       style = resolveHover(cssClasses, children, classesFor, variables, style);
-      applyChildren(cssClasses, children, classesFor, scope, style, variables);
+      applyChildren(cssClasses, children, classesFor, scope, style, variables, view.patchMode ? touchedDeepChildren : undefined);
       if (node.tag === 'div' && !style?.flexDirection && !style?.gridColumns && style?.fullWidth && style?.clip) {
         const flow = children.filter(c => !c.portal && c.style?.position !== 'absolute');
         if (flow.length >= 2 && flow.every(c => c.style?.flexDirection || c.style?.fullWidth)) {
@@ -351,13 +480,12 @@ export function createReactHost(archivePath, output) {
       }
       // DSH-ADAPT[workspace-scroll] 原版 listArea 在滚动模式是块容器。GPUI 的列容器
       // 会把 flex:1 的包裹层压到视口高度。仅沿列表的纵向包裹层恢复内容高度，保留行内分宽。
-      const touchedDeepChildren = [];
       if (domAttributes?.includes('data-sidebar-list-area') && style.scroll) {
         const sizeContent = (item, topLevel) => {
           if (!item.style || item.portal || item.style.position === 'absolute') return;
           const prevStyle = item.style;
           item.style = { ...item.style, flexGrow: false, flexNone: true };
-          if (!topLevel && !recomputedIds.has(item.id) && !styleShallowEqual(prevStyle, item.style)) {
+          if (!topLevel && !styleShallowEqual(prevStyle, item.style)) {
             touchedDeepChildren.push(item);
           }
           if (item.style.flexDirection === 'column' && !item.style.scroll) {
@@ -409,6 +537,10 @@ export function createReactHost(archivePath, output) {
         }
       }
       const childPostStyles = view.patchMode ? new Map(children.map(c => [c.id, c.style])) : undefined;
+      if ((!projected.label || !String(projected.label).trim()) && attrs?.['aria-labelledby']) {
+        const resolved = resolveLabelledBy(attrs['aria-labelledby']);
+        if (resolved) projected.label = resolved;
+      }
       const result = { ...projected, style, children };
       recomputedIds.add(id);
       view.projCache.set(id, {
@@ -694,6 +826,14 @@ export function createReactHost(archivePath, output) {
           }
           break;
         case 'setCustomProp':
+          if (argument === 'hostHandlerToken') {
+            const handlers = view.pendingHandlers?.get(detail);
+            if (handlers) {
+              view.handlers.set(id, handlers);
+              view.pendingHandlers.delete(detail);
+            }
+            break;
+          }
           view.dirtySelf.add(id);
           if (
             argument === 'hostCssClasses' ||
@@ -790,6 +930,7 @@ export function createReactHost(archivePath, output) {
     } else {
       publish(view);
     }
+    view.pendingHandlers?.clear();
     return removed;
   }
 
@@ -983,8 +1124,12 @@ export function createReactHost(archivePath, output) {
     const zoomFrame = props['data-document-zoom-frame'] === true;
     const zoomScroll = props['data-document-zoom-scrollport'] === true;
     const zoomSurface = props['data-document-zoom-surface'] === true;
-    if (props.hidden && !zoomSurface || style.hidden && !zoomSurface && !classes?.some(name => displayTargets.has(name)) || props['data-composer-placeholder']
-      || props['data-document-zoom-reveal-zone']) return null;
+    const keepMounted = props['data-session-panel-probe'] !== undefined || props['data-dshr-keep-mounted'] === true
+      || props['data-dockkit-host'] !== undefined || props['data-sidebar-right-session'] !== undefined;
+    if ((props.hidden || style.hidden) && !zoomSurface && !keepMounted && !classes?.some(name => displayTargets.has(name))
+      || props['data-composer-placeholder'] || props['data-document-zoom-reveal-zone']) return null;
+    if (props.hidden && keepMounted && !zoomSurface) setExplicit({ hidden: true });
+    if (props.hidden && style.contents) setExplicit({ hidden: true, contents: false });
     if (zoomFrame || zoomScroll) setExplicit({ fullWidth: true, heightFraction: 1, minHeight: 0 });
     if (zoomFrame) setExplicit({ position: 'relative', clip: true });
     if (zoomScroll) setExplicit({ scroll: true, horizontalScroll: false });
@@ -1125,25 +1270,66 @@ export function createReactHost(archivePath, output) {
       } };
       if (style.color === undefined) setExplicit({ color: token('--dsw-alias-label-primary') });
     }
+    const domTag = link ? 'button' : tag;
+    const ownerRefCache = owner ? (owner.domRefs ??= { plain: new Map(), custom: new WeakMap() }) : null;
+    let domRef;
+    const userRef = props.ref;
+    if (!ownerRefCache) {
+      domRef = undefined;
+    } else if (userRef && (typeof userRef === 'function' || typeof userRef === 'object')) {
+      let byTag = ownerRefCache.custom.get(userRef);
+      if (!byTag) ownerRefCache.custom.set(userRef, byTag = new Map());
+      domRef = byTag.get(domTag);
+      if (!domRef) {
+        let attached = null;
+        domRef = instance => {
+          const element = instance === null ? null : dom.attach(owner, instance, domTag);
+          if (element === attached) return;
+          attached = element;
+          if (typeof userRef === 'function') return userRef(element);
+          userRef.current = element;
+        };
+        byTag.set(domTag, domRef);
+      }
+    } else {
+      domRef = ownerRefCache.plain.get(domTag);
+      if (!domRef) {
+        domRef = instance => {
+          if (instance !== null) dom.attach(owner, instance, domTag);
+        };
+        ownerRefCache.plain.set(domTag, domRef);
+      }
+    }
+    let hostHandlerToken;
+    if (owner) {
+      const pending = owner.pendingHandlers ??= new Map();
+      hostHandlerToken = (owner.nextHandlerToken = (owner.nextHandlerToken ?? 0) + 1);
+      pending.set(hostHandlerToken, props);
+    }
     return create('dshr-dom-node', {
       ...props, style, children,
-      ref: instance => {
-        const element = instance === null ? null : dom.attach(owner, instance, link ? 'button' : tag);
-        if (element) owner.handlers.set(element.id, props);
-        if (typeof props.ref === 'function') {
-          const release = props.ref(element);
-          if (typeof release === 'function') return release;
-        } else if (props.ref) props.ref.current = element;
-      },
-      hostTag: link ? 'button' : tag,
+      ref: domRef,
+      hostHandlerToken,
+      hostTag: domTag,
       hostDomRole: props.role,
       hostDomAttributes: Object.keys(props).filter(name => name.startsWith('data-') && props[name] !== undefined),
       hostAttrs: Object.keys(attrs).length ? attrs : undefined,
       hostInitialStyle: Object.keys(style).length ? style : undefined,
       hostExplicitStyle: Object.keys(explicitStyle).length ? explicitStyle : undefined,
       hostSelectorAttributes: props['data-dshr-selector-attributes'],
-      hostMeasure: props['data-dshr-measure'] === true || undefined,
-      hostPointerTarget: props['data-dshr-pointer-target'] === true || undefined,
+      hostMeasure: props['data-dshr-measure'] === true
+        || props['data-dockkit-surface'] !== undefined
+        || props['data-dockkit-pane'] !== undefined
+        || props['data-dockkit-divider'] !== undefined
+        || props['data-layout-divider'] !== undefined
+        || props.role === 'separator'
+        || undefined,
+      hostPointerTarget: props['data-dshr-pointer-target'] === true
+        || props['data-dockkit-divider'] !== undefined
+        || props['data-layout-divider'] !== undefined
+        || props.role === 'separator'
+        || props['data-dockkit-tab'] !== undefined
+        || undefined,
       hostRowDrag: props['data-dshr-row-drag'] && { kind: props['data-dshr-row-drag'], source: props.draggable === true,
         target: typeof props.onDrop === 'function', marker: props['data-dshr-row-marker'] },
       hostRole: props['data-approval-scroll'] !== undefined ? 'details'
@@ -1188,18 +1374,17 @@ export function createReactHost(archivePath, output) {
   }
   const jsx = (tag, props, key) => hosted(runtime.jsx, tag, props, key);
   const jsxs = (tag, props, key) => hosted(runtime.jsxs, tag, props, key);
-  const icons = readControlIcons(frontend, frontend);
   const controls = controlPrimitives({ jsx, token, menuShadow, document, icons });
   const iconTypes = new Set(Object.keys(icons).map(name => controls[name]));
   // Only evaluate the selected release's verified component definitions.
-  const source = (first, last) => {
-    const start = frontend.indexOf(first);
-    const end = frontend.indexOf(last, start);
-    if (start < 0 || end < 0) throw Error('Missing renderer definition: ' + first);
-    return frontend.slice(start, end);
-  };
+  // Bytecode is compiled once per archive; each host gets a fresh sandbox.
   function component(code, bindings) {
-    return runInNewContext(code, { ...bindings, react: React, react_jsx_runtime: bindings.m,
+    let script = compiledComponents.get(code);
+    if (!script) {
+      script = new Script(code);
+      compiledComponents.set(code, script);
+    }
+    return script.runInNewContext({ ...bindings, react: React, react_jsx_runtime: bindings.m,
       react_dom: bindings.Tn, clsx: bindings.pe, IconCheckCircleOutlineRegular: bindings.nb,
       Toast_module_css_default: bindings.Eo, ShortcutKeys_module_css_default: bindings.ga,
       SettingsForm_module_css_default: bindings.Oo, fields_module_css_default: bindings.Mt,
@@ -1234,12 +1419,6 @@ export function createReactHost(archivePath, output) {
     location: { href: document.baseURI, origin: globalThis.URL ? new URL(document.baseURI).origin : 'null' },
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
-  const fileLabels = runInNewContext(
-    source('function basename$1(', 'function classifyFileType(')
-      + source('function fileSizeText(', 'function useImageDrag(')
-      + ';({ fileExtension, fileSizeText })',
-  );
-  const ranking = runInNewContext(source('function relativeTime(', 'function isDarwinDesktop(') + ';({relativeTime})');
   const ShortcutKeys = component(source('function ShortcutKeys(', 'const opposite=') + ';ShortcutKeys', {
     ga: { keys: 'keys', tooltip: 'tooltip', joined: 'joined', separator: 'separator', key: 'key' },
     pe: (...classes) => classes.filter(Boolean).join(' '),
@@ -1249,10 +1428,87 @@ export function createReactHost(archivePath, output) {
       : jsx(tag, { ...props, style: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true } }, key) },
   });
   const modals = [];
-  const fish = runInNewContext(source('const FISH_LOGO_VIEWBOX=', 'function FishLogo(')
-    + ';({ FISH_LOGO_VIEWBOX, FISH_LOGO_PATH })');
+  const brandMarks = component(source('const FISH_LOGO_VIEWBOX=', 'function ReadOnlyArtwork(')
+    + ';({ FishLogo, BrandWordmark })', { m: { jsx, jsxs } });
+  const guideArtworks = component(source('function GuideArtworkBrowser(', 'var QuotePreview_module_css_default=')
+    + ';({ GuideArtworkBrowser, GuideArtworkFiles })', { m: { jsx, jsxs } });
+  const SHIELD_OUTLINE_PATH = 'M6.80132 2.14853C7.70663 1.80917 8.70422 1.80919 9.60952 2.14859L14.1296 3.84317V7.11961C14.1296 11.6089 10.7615 13.5975 8.20543 14.5779C5.64931 13.5975 2.28052 11.6089 2.28052 7.11961V3.84317L6.80132 2.14853Z';
+  const MENU_TRANSITION_MS = Object.freeze({ enter: 40, dismiss: 80, replace: 10, prepare: 20 });
+  const classifyFileType = filePath => {
+    const raw = String(filePath ?? '').split(/[/\\]/).at(-1)?.toLowerCase() ?? '';
+    const dot = raw.lastIndexOf('.');
+    const ext = dot >= 0 ? raw.slice(dot + 1) : '';
+    if (['md', 'markdown', 'mdx'].includes(ext)) return 'markdown';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) return 'image';
+    if (ext === 'pdf') return 'pdf';
+    if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext)) return 'spreadsheet';
+    if (['doc', 'docx', 'ppt', 'pptx'].includes(ext)) return 'document';
+    if (['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'rs', 'py', 'go', 'java', 'c', 'cc', 'cpp', 'h', 'hpp', 'css', 'scss', 'html', 'json', 'toml', 'yaml', 'yml', 'xml', 'sh', 'ps1', 'sql'].includes(ext)) return 'code';
+    if (['txt', 'log', 'ini', 'cfg', 'env'].includes(ext)) return 'text';
+    return 'other';
+  };
+  const PathLabel = ({ path: fullPath = '', className, ...attrs }) => {
+    const text = String(fullPath ?? '');
+    const cut = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) + 1;
+    const directory = cut > 0 ? text.slice(0, cut) : '';
+    const name = cut > 0 ? text.slice(cut) : text;
+    return jsx('span', {
+      ...attrs,
+      className,
+      title: text,
+      'data-path-label': true,
+      style: { flexDirection: 'row', minWidth: 0, noWrap: true, clip: true, flattenText: true, ...attrs.style },
+      children: directory ? [jsx('span', { children: directory }, 'dir'), jsx('span', { children: name }, 'name')] : name,
+    });
+  };
+  const MarqueeText = React.forwardRef(function MarqueeText({ className, children, ...attrs }, ref) {
+    return jsx('span', {
+      ...attrs,
+      ref,
+      className,
+      style: { minWidth: 0, noWrap: true, clip: true, ...attrs.style },
+      children,
+    });
+  });
+  const useHoverMarquee = () => ({ ref: React.useRef(null), style: undefined });
+  const AnimatedRows = ({ children }) => children ?? null;
+  const extractMarkdownPlainText = markdown => String(markdown ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_~>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const useModalLayer = (dialogRef, open, onClose) => {
+    const closeRef = React.useRef(onClose);
+    closeRef.current = onClose;
+    React.useEffect(() => {
+      if (!open) return;
+      const entry = { element: dialogRef, close: closeRef };
+      modals.push(entry);
+      return () => {
+        const index = modals.indexOf(entry);
+        if (index >= 0) modals.splice(index, 1);
+      };
+    }, [dialogRef, open]);
+  };
   const primitives = {
     ...controls,
+    ...purePrimitives,
+    ...brandMarks,
+    ...guideArtworks,
+    SHIELD_OUTLINE_PATH,
+    MENU_TRANSITION_MS,
+    isDarwinDesktop: () => platform === 'darwin',
+    classifyFileType,
+    PathLabel,
+    MarqueeText,
+    useHoverMarquee,
+    AnimatedRows,
+    extractMarkdownPlainText,
+    useModalLayer,
     MarkdownDelegateProvider: ({ children }) => children,
     InspectButton: ({ label, onClick, className }) => jsx(primitives.Button, {
       'aria-label': label, title: label, onClick, className, icon: jsx(controls.IconSearchOutlineRegular, {}),
@@ -1263,8 +1519,6 @@ export function createReactHost(archivePath, output) {
     PluginArtworkLoop: controls.IconRefreshOutlineRegular,
     PluginArtworkTerminal: controls.IconCodeOutlineRegular,
     PluginArtworkSearch: controls.IconSearchOutlineRegular,
-    ...fish,
-    ...ranking,
     ShortcutKeys,
     focusWithoutRing: element => element?.focus(),
     observeComposition: () => ({ guards: event => event.isComposing || event.keyCode === 229, dispose() {} }),
@@ -1278,9 +1532,6 @@ export function createReactHost(archivePath, output) {
     ...contentPrimitives({ jsx, token, controls, action: (kind, fields) => {
       if (current) emit(current, kind, fields);
     } }),
-    ...fileLabels,
-    ...runInNewContext(source('const LANGUAGES=', 'function useCodeHighlighter(')
-      + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})'),
     FileTypeIcon: ({ size, className }) => jsx(controls.ReferenceIconRegular, { kind: 'file', size, className }),
     useCodeHighlighter: () => () => undefined,
     HoverCard({ anchor, content, openDelayMs = 0, width = 540, positionRight = false, disabled = false,
@@ -1305,7 +1556,7 @@ export function createReactHost(archivePath, output) {
         if (open) timer.current = setTimeout(() => setOpen(false), 150);
       };
       return jsx('div', { onPointerEnter: enter, onPointerLeave: leave,
-        style: { fullWidth: true, minWidth: 0, anchorName: name }, children: [anchor,
+        style: { flexDirection: 'column', fullWidth: true, minWidth: 0, anchorName: name }, children: [anchor,
           open && !disabled && jsx('div', { 'data-dshr-portal': true, onPointerEnter: enter, onPointerLeave: leave,
             style: { positionAnchor: name, positionRight, width, maxHeight: 340, scroll: true, radius: 8,
               backgroundColor: token('--dsw-alias-bg-layer-2'), borderColor: token('--dsw-alias-border-l1') },
@@ -1315,7 +1566,7 @@ export function createReactHost(archivePath, output) {
             ] }) : content }, 'preview'),
         ] });
     },
-    Tooltip: ({ children, label }) => React.isValidElement(children) && typeof label === 'string'
+    Tooltip: ({ children, label, disabled }) => !disabled && React.isValidElement(children) && typeof label === 'string'
       ? React.cloneElement(children, children.props.hostTag
         ? { hostTitle: children.props.hostTitle ?? label }
         : { title: children.props.title ?? label }) : children,
@@ -1612,9 +1863,9 @@ export function createReactHost(archivePath, output) {
       ...rest, className,
       style: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexNone: true, noWrap: true,
-        padding: [4, 10], radius: 999, fontSize: 12, lineHeight: 18,
-        backgroundColor: token(active ? '--dsw-alias-bg-skeleton' : '--dsw-alias-bg-layer-1'),
-        color: token('--dsw-alias-label-primary'),
+        height: 24, padding: [0, 8], gap: 4, radius: 999, fontSize: 12, lineHeight: 18,
+        backgroundColor: token(active ? '--dsw-alias-bg-skeleton' : '--dsw-alias-bg-layer-2'),
+        color: token('--dsw-alias-label-secondary'),
         ...(onClick ? { hoverColor: token('--dsw-alias-interactive-bg-hover') } : {}),
         ...styleFor(className), ...rest.style,
       },
@@ -1638,23 +1889,26 @@ export function createReactHost(archivePath, output) {
       return { arm, cancel };
     },
     modalSelector: '[role="dialog"][aria-modal="true"], [data-menu-popup], [role="menu"]',
-    Button: ({ variant, icon, children, size, ...props }) => {
+    Button: ({ variant = 'ghost', icon, children, size, ...props }) => {
       const primary = variant === 'primary';
+      const outline = variant === 'outline';
       const small = size === 'sm';
       const label = icon && children != null ? jsx('span', { style: { noWrap: true }, children }) : children;
+      const clsStyle = styleFor(props.className);
       return jsx('button', { ...props, style: {
         flexDirection: 'row', flexNone: true, noWrap: true, alignItems: 'center', justifyContent: 'center',
-        height: small ? 28 : 36, padding: [0, small ? 10 : 14], gap: 4,
+        height: clsStyle.heightFraction != null && clsStyle.height === undefined ? undefined : (small ? 28 : 36),
+        padding: [0, small ? 10 : 14], gap: 4,
         fontSize: small ? 12 : 14, lineHeight: small ? 18 : 22,
         radius: Number.parseFloat(token(small ? '--dsw-radius-sm' : '--dsw-radius-md')),
         backgroundColor: primary ? token('--dsw-alias-button-primary-fill') : undefined,
         // Keep text-only outlines at the DSH hairline. Icon buttons need a
         // whole-pixel inset to keep the 16px glyph box aligned at fractional DPI.
-        borderWidth: variant === 'outline' ? (icon ? 1 : 0.5) : undefined,
-        borderColor: primary || variant === 'ghost' ? undefined : token('--dsw-alias-border-l3'),
+        borderWidth: outline ? (icon ? 1 : 0.5) : undefined,
+        borderColor: outline ? token('--dsw-alias-border-l3') : undefined,
         color: token(primary ? '--dsw-alias-label-primary-foreground' : '--dsw-alias-label-primary'),
         hoverColor: token(primary ? '--dsw-alias-button-primary-hover' : '--dsw-alias-interactive-bg-hover'),
-        ...styleFor(props.className), ...props.style,
+        ...clsStyle, ...props.style,
       }, children: icon ? [jsx('span', { style: { width: 16, height: 16, flexDirection: 'row', flexNone: true,
         alignItems: 'center', justifyContent: 'center' }, children: icon }), label] : label });
     },
@@ -1725,11 +1979,88 @@ export function createReactHost(archivePath, output) {
     } });
   }
 
-  function load(packages, { services = {}, components = {}, globals = {}, windowGlobals = {} } = {}) {
+  const mediaQueries = new Map();
+  const windowResizeListeners = new Set();
+  function evalMediaQuery(query, width = current?.viewportWidth ?? 1280, height = current?.viewportHeight ?? 800,
+    reducedMotion = Boolean(current?.reducedMotion)) {
+    if (typeof query !== 'string' || !query.trim()) return false;
+    return query.split(',').some(branch => {
+      const terms = branch.trim().toLowerCase().split(/\s+and\s+/).filter(Boolean);
+      if (!terms.length) return false;
+      return terms.every(raw => {
+        const term = raw.replace(/^\(|\)$/g, '').trim();
+        if (term === 'screen' || term === 'all') return true;
+        if (term === 'prefers-reduced-motion: reduce') return reducedMotion;
+        if (term === 'prefers-reduced-motion: no-preference') return !reducedMotion;
+        if (term === 'hover: hover' || term === 'any-hover: hover' || term === 'pointer: fine' || term === 'any-pointer: fine') return true;
+        if (term === 'hover: none' || term === 'any-hover: none' || term === 'pointer: coarse' || term === 'any-pointer: coarse') return false;
+        if (term === 'orientation: landscape') return width >= height;
+        if (term === 'orientation: portrait') return height > width;
+        const minW = /^min-width:\s*([\d.]+)px$/.exec(term);
+        if (minW) return width >= Number(minW[1]);
+        const maxW = /^max-width:\s*([\d.]+)px$/.exec(term);
+        if (maxW) return width <= Number(maxW[1]);
+        const minH = /^min-height:\s*([\d.]+)px$/.exec(term);
+        if (minH) return height >= Number(minH[1]);
+        const maxH = /^max-height:\s*([\d.]+)px$/.exec(term);
+        if (maxH) return height <= Number(maxH[1]);
+        return false;
+      });
+    });
+  }
+  function matchMedia(query) {
+    const key = String(query ?? '');
+    let entry = mediaQueries.get(key);
+    if (!entry) {
+      const listeners = new Set();
+      entry = {
+        media: key,
+        lastMatches: evalMediaQuery(key),
+        get matches() { return evalMediaQuery(key); },
+        listeners,
+        addEventListener(type, fn) { if (type === 'change' && typeof fn === 'function') listeners.add(fn); },
+        removeEventListener(type, fn) { if (type === 'change') listeners.delete(fn); },
+        addListener(fn) { if (typeof fn === 'function') listeners.add(fn); },
+        removeListener(fn) { listeners.delete(fn); },
+      };
+      mediaQueries.set(key, entry);
+    }
+    return entry;
+  }
+  function notifyMediaQueries() {
+    for (const entry of mediaQueries.values()) {
+      const next = evalMediaQuery(entry.media);
+      if (next !== entry.lastMatches) {
+        entry.lastMatches = next;
+        const event = { matches: next, media: entry.media };
+        for (const fn of [...entry.listeners]) fn(event);
+      }
+    }
+  }
+  function notifyViewportChange() {
+    notifyMediaQueries();
+    for (const fn of [...windowResizeListeners]) fn({ type: 'resize' });
+  }
+  const hostWindow = {
+    location: { origin: 'dsh-app://app', href: 'dsh-app://app/' },
+    get innerWidth() { return current?.viewportWidth ?? 1280; },
+    get innerHeight() { return current?.viewportHeight ?? 800; },
+    addEventListener(type, fn) {
+      if (type === 'resize' && typeof fn === 'function') windowResizeListeners.add(fn);
+      else document.addEventListener(type, fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === 'resize') windowResizeListeners.delete(fn);
+      else document.removeEventListener(type, fn);
+    },
+    matchMedia,
+  };
+
+  function load(packages, { services = {}, components = {}, globals = {}, windowGlobals = {}, asyncModules = {} } = {}) {
     const imports = {
       react: React,
       'react/jsx-runtime': { ...runtime, jsx, jsxs },
-      'react-dom': { createPortal },
+      'react-dom': { createPortal, flushSync },
       '@deepseek-ai/cordis': {},
       '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
       '@deepseek-ai/dsh-client-store': { createSnapshotStore,
@@ -1752,9 +2083,54 @@ export function createReactHost(archivePath, output) {
       const { name, digest } = typeof entry === 'string'
         ? { name: '@deepseek-ai/dsh-client-ui-' + key, digest: entry } : entry;
       const path = 'dsh/node_modules/' + name + '/lib/client.js';
+      if (hostAudit) hostAudit.loadedPackages.add(name);
+      const wrapAuditProxy = (target, map, ignored) => {
+        if (!hostAudit) return target;
+        return new Proxy(target, {
+          get(obj, prop, receiver) {
+            if (typeof prop === 'string' && !ignored.has(prop)) {
+              if (!(prop in obj) || obj[prop] === undefined) {
+                recordHostAudit(map, name, prop);
+              }
+            }
+            return Reflect.get(obj, prop, receiver);
+          },
+        });
+      };
+      const wrapPrimitivesAudit = target => {
+        if (!hostAudit) return target;
+        return new Proxy(target, {
+          get(obj, prop, receiver) {
+            const val = Reflect.get(obj, prop, receiver);
+            if (typeof prop === 'string' && prop !== '__esModule' && prop !== 'default' && prop !== 'then') {
+              if (!(prop in obj) || val === undefined) {
+                recordHostAudit(hostAudit.missingPrimitives, name, prop);
+              } else if (val?.__dshrAuditStub) {
+                recordHostAudit(hostAudit.stubPrimitives, name, prop);
+              }
+            }
+            return val;
+          },
+        });
+      };
+      const pkgImports = hostAudit
+        ? { ...imports, '@deepseek-ai/dsh-client-ui-primitives': wrapPrimitivesAudit(imports['@deepseek-ai/dsh-client-ui-primitives']) }
+        : imports;
+      const sandboxDoc = wrapAuditProxy(document, hostAudit?.missingDomApis, new Set(['toJSON', 'valueOf', 'then', 'nodeType']));
+      const sandboxWindow = wrapAuditProxy({ __ModuleLoader__: { load(bundle) { published = bundle; } },
+        document: sandboxDoc,
+        location: hostWindow.location,
+        open: () => null,
+        get innerWidth() { return hostWindow.innerWidth; },
+        get innerHeight() { return hostWindow.innerHeight; },
+        addEventListener: hostWindow.addEventListener, removeEventListener: hostWindow.removeEventListener,
+        setTimeout, clearTimeout, setInterval, clearInterval,
+        matchMedia, ...windowGlobals }, hostAudit?.missingWindowApis, new Set(['__ModuleLoader__', 'toJSON', 'valueOf', 'then']));
       let published;
       const sandbox = {
-        document, Node: dom.Element, Element: dom.Element, HTMLElement: dom.Element, ResizeObserver: dom.ResizeObserver, MutationObserver: dom.MutationObserver,
+        document: sandboxDoc,
+        navigator: { platform: platform === 'darwin' ? 'MacIntel' : platform === 'win32' ? 'Win32' : 'Linux', userAgent: '' },
+        Node: dom.Element, Element: dom.Element, HTMLElement: dom.Element, ResizeObserver: dom.ResizeObserver, MutationObserver: dom.MutationObserver,
         HTMLInputElement: dom.Input, HTMLButtonElement: dom.Button,
         getComputedStyle(element) {
           const style = element?.node?.style;
@@ -1768,29 +2144,35 @@ export function createReactHost(archivePath, output) {
         queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
         requestAnimationFrame: callback => setTimeout(() => callback(Date.now()), 16),
         cancelAnimationFrame: clearTimeout,
-        window: { __ModuleLoader__: { load(bundle) { published = bundle; } },
-          addEventListener: document.addEventListener, removeEventListener: document.removeEventListener,
-          setTimeout, clearTimeout, setInterval, clearInterval,
-          matchMedia: query => ({ matches: typeof query === 'string' && query.includes('prefers-reduced-motion: no-preference')
-            ? !current?.reducedMotion : true }), ...windowGlobals },
+        window: sandboxWindow,
       };
       Object.defineProperties(sandbox, Object.getOwnPropertyDescriptors(globals));
-      runInNewContext(verified(archive, path, digest), sandbox, { filename: path });
+      const scriptKey = path + '\0' + digest;
+      let script = compiledModules.get(scriptKey);
+      if (!script) {
+        script = new Script(verified(archive, path, digest), { filename: path });
+        compiledModules.set(scriptKey, script);
+      }
+      script.runInNewContext(sandbox);
       if (published?.id !== name) throw new Error('Unexpected Client module: ' + name);
       // In 0.3 styles are declared in bundle metadata, outside the factory.
       for (const sheet of Object.values(published.meta?.().stylesheets ?? {})) {
         addSheet(sheet.text({ asset: id => 'dshr-asset:' + encodeURIComponent(id) }));
       }
       const requireModule = id => {
-        if (id === '@deepseek-ai/dsh-client-ui-dockkit/client') {
+        if (id === '@deepseek-ai/dsh-client-ui-dockkit/client' && !Object.hasOwn(pkgImports, id)) {
           return dockkitClient ??= load({ dockkit: '7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8' }).get('dockkit');
         }
         if (id === '@deepseek-ai/dsh-client-ui-slots/client' ||
             id === '@deepseek-ai/dsh-client-ui-primitives/client') id = id.slice(0, -7);
-        if (!Object.hasOwn(imports, id)) throw new Error('Unsupported Client import: ' + id);
-        return imports[id];
+        if (!Object.hasOwn(pkgImports, id)) throw new Error('Unsupported Client import: ' + id);
+        return pkgImports[id];
       };
       requireModule.asset = id => 'dshr-asset:' + encodeURIComponent(id);
+      requireModule.async = id => {
+        if (Object.hasOwn(asyncModules, id)) return Promise.resolve().then(() => asyncModules[id]({ requireModule, imports: pkgImports, sandbox, archive }));
+        return Promise.reject(new Error('Unsupported async Client import: ' + id));
+      };
       return [key, published.factory(requireModule)];
     })));
   }
@@ -1799,7 +2181,9 @@ export function createReactHost(archivePath, output) {
     const layout = styleFor(props.className);
     return jsx('div', { ...props, 'data-dshr-portal': true, 'data-dshr-anchored-menu': true,
       'data-menu-material': '',
-      'data-dshr-focus-target': true, style: { ...props.style, width: layout.width ?? props.style?.width, minHeight: 0,
+      'data-dshr-focus-target': true, style: { ...props.style,
+        position: undefined, top: undefined, left: undefined, right: undefined, bottom: undefined,
+        width: layout.width ?? props.style?.width, minHeight: 0,
         scroll: true, padding: layout.padding ?? props.style?.padding ?? [0], radius: layout.radius ?? Number.parseFloat(token('--dsw-radius-lg')),
         flexDirection: 'column', backgroundColor: layout.backgroundColor ?? token('--dsw-specific-menu'),
         boxShadow: layout.boxShadow ?? props.style?.boxShadow ?? menuShadow(),
@@ -1862,6 +2246,12 @@ export function createReactHost(archivePath, output) {
 
   function emit(view, kind, fields = {}) {
     if (view === current) output({ kind, serial: view.serial, ...fields });
+  }
+
+  function emitRaw(view, json) {
+    if (view !== current) return;
+    if (rawOutput) rawOutput(json);
+    else output(JSON.parse(json));
   }
 
   const inactive = AbortSignal.abort();
@@ -1953,7 +2343,27 @@ export function createReactHost(archivePath, output) {
 
   function open(message, fields = {}) {
     close();
-    current = { ...message, ...fields, abort: new AbortController(), disposers: [],
+    const defaultOverlayTop = platform === 'win32' ? '60px' : '24px';
+    const cssVariables = {
+      '--dsh-frame-overlay-top': defaultOverlayTop,
+      '--dsh-windows-titlebar-height': '40px',
+      '--dsh-chat-content-width': '712px',
+      '--dsh-composer-card-max-width': '780px',
+      '--dsh-composer-dock-inset': '16px',
+      '--dsh-composer-side-clearance': '16px',
+      '--dsh-sidebar-row-padding': '10px',
+      '--dsh-sidebar-label-gap': '8px',
+      '--dsh-sidebar-paint-inset': '8px',
+      '--dsh-sidebar-inline-padding': '8px',
+      '--dsh-tab-hit-inline': '10px',
+      '--dsh-code-font-size': '13px',
+      '--dsh-content-font-size': '14px',
+      '--dsh-font-family-text': 'sans-serif',
+      '--dsh-font-family-code': 'monospace',
+      ...message.cssVariables,
+      ...fields.cssVariables,
+    };
+    current = { ...message, ...fields, cssVariables, abort: new AbortController(), disposers: [],
       requests: new Map(), selection: new AbortController(),
       nodes: new Map(), parents: new Map(), elements: new Map(), handlers: new Map(),
       dirtySelf: new Set(), dirtySubtree: new Set(), dirtyChildren: new Set(), dirtyPath: new Set(),
@@ -1972,10 +2382,19 @@ export function createReactHost(archivePath, output) {
 
   function dispatch(view, message) {
     if (view !== current || message.serial !== view.serial) return;
-    if (message.kind === 'viewport' && view.component && view.viewportWidth !== message.viewportWidth) {
-      view.viewportWidth = message.viewportWidth;
-      view.fullDirty = true;
-      return flushSync(() => view.root.render(React.cloneElement(view.component)));
+    if (message.kind === 'viewport' && view.component) {
+      const widthChanged = message.viewportWidth !== undefined && view.viewportWidth !== message.viewportWidth;
+      const heightChanged = message.viewportHeight !== undefined && view.viewportHeight !== message.viewportHeight;
+      const containerChanged = message.containerWidth !== undefined && view.containerWidth !== message.containerWidth;
+      if (widthChanged || heightChanged || containerChanged) {
+        if (widthChanged) view.viewportWidth = message.viewportWidth;
+        if (heightChanged) view.viewportHeight = message.viewportHeight;
+        if (containerChanged) view.containerWidth = message.containerWidth;
+        notifyViewportChange();
+        view.fullDirty = true;
+        return flushSync(() => view.root.render(React.cloneElement(view.component)));
+      }
+      return;
     }
     if (message.kind === 'reply') return view.requests.get(message.request)?.(message.result);
     if (message.kind === 'window') return dom.windowActivation(message.active);
@@ -1984,7 +2403,10 @@ export function createReactHost(archivePath, output) {
     if (message.kind === 'fileDrag') return dom.fileDrag(message);
     const id = message.id ?? message.element;
     if (!view.nodes.has(id)) return;
-    if (typeof message.reducedMotion === 'boolean') view.reducedMotion = message.reducedMotion;
+    if (typeof message.reducedMotion === 'boolean' && view.reducedMotion !== message.reducedMotion) {
+      view.reducedMotion = message.reducedMotion;
+      notifyMediaQueries();
+    }
     switch (message.event) {
       case 'focus': return dom.focus(view, id);
       case 'blur': return dom.blur(view, id);
@@ -2009,9 +2431,22 @@ export function createReactHost(archivePath, output) {
     }
   }
 
-  return { get current() { return current; }, document, DocumentPortal, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, open, mount, dispatch, close,
+  function getAuditReport() {
+    if (!hostAudit) return null;
+    const sortEntries = map => [...map.values()].sort((a, b) => b.count - a.count || a.pkg.localeCompare(b.pkg) || a.symbol.localeCompare(b.symbol));
+    return {
+      loadedPackages: [...hostAudit.loadedPackages].sort(),
+      missingPrimitives: sortEntries(hostAudit.missingPrimitives),
+      stubPrimitives: sortEntries(hostAudit.stubPrimitives),
+      missingDomApis: sortEntries(hostAudit.missingDomApis),
+      missingWindowApis: sortEntries(hostAudit.missingWindowApis),
+      css: getCssAuditReport(),
+    };
+  }
+
+  return { get current() { return current; }, document, window: hostWindow, DocumentPortal, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, emitRaw, open, mount, dispatch, close,
     anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, invoke, invokeRequest, selectRequestSession, useSessionLifetime,
-    cssValue,
+    cssValue, getAuditReport,
     asset: (path, digest) => inspectDesktopArchive(archivePath, archive => verified(archive, path, digest)),
     error: error => output({ kind: 'error', serial: current?.serial, text: error.message }) };
 }

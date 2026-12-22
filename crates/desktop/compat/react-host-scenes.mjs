@@ -49,7 +49,7 @@ export function hostScenes(React, clients, createSlots, emit) {
     });
   }
   const noop = () => {};
-  function plugin(name, seat, extra = {}) {
+  function plugin(name, seat, extra = {}, config = {}) {
     const slots = extra.slots ?? createSlots([seat]);
     const words = {};
     const translate = (key, values = {}) => (words[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? k);
@@ -61,9 +61,9 @@ export function hostScenes(React, clients, createSlots, emit) {
       locale: { register: (ns, locales) => Object.assign(words, locales.zh), bind: () => translate },
       effect(run, label) { if (label?.includes('dictionaries')) run(); },
       ...extra,
-    });
+    }, config);
     const { component, descriptor } = slots.get(seat);
-    const render = props => React.createElement(component, { t: translate, ...props });
+    const render = props => React.createElement(component, { t: translate, useMobile: () => false, useDocumentPortal: () => React.Fragment, renderFactorySlot: () => null, useClientSync: select => select({ syncing: false, failures: [] }), ...props });
     return Object.assign(render, { descriptor });
   }
   const suggestions = plugin('input-trigger', 'conversation.input.overlay', {
@@ -200,9 +200,10 @@ export function hostScenes(React, clients, createSlots, emit) {
       slots: { ...createSlots(['sidebar.workspaces']), provideRoot: noop, entries: () => [], subscribe: () => noop },
       get(name) { return this[name]; }, sessions: { list: store }, workspaces: { list: store },
       remote: { directoryPicker: {}, $host: {} }, contextMenus: { register: () => noop, active: store },
+      uiSession: { sessionStatus: store, adapter: { current: store } },
       shortcuts: { catalog: store, register: () => noop }, layout: {}, provide: noop,
       reflect: { provide: noop }, remoteAccess: { source: () => store },
-    });
+    }, { recentViewLimit: 30 });
     sessions = ({ snapshot }) => workspace({
       wide: true, usePanelInfo: fixed({ activePanelId: null }), useSectionScroller: () => ({ bindScrollerRef: noop }),
       useWorkspaces: fixed(snapshot.workspaces), useSessions: fixed(snapshot.sessions),
@@ -212,6 +213,7 @@ export function hostScenes(React, clients, createSlots, emit) {
       useWorkspaceActionRequest: fixed(null), useShortcuts: empty, useHostInfo: fixed({}),
       useDirectoryFlow: fixed(true), useWorkspaceShortcuts: fixed({ searchRequest: 0, addRequested: false }),
       useContextMenuTarget: fixed(null), useContextMenu: () => ({ getTriggerProps: (_, props) => props }),
+      useContextMenuOpener: fixed(null),
       renderSlot: () => null, renderFactorySlot: () => null,
       open: id => emit(null, 'action', { operation: 'openSession', id }),
     });

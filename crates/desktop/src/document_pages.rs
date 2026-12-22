@@ -51,15 +51,17 @@ impl Cache {
                 .await?;
             Ok::<_, io::Error>((services, rows.pop().ok_or(io::ErrorKind::PermissionDenied)?))
         })?;
-        if !crate::input_catalog::literal(&config)
-            && config
-                != json!({"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}})
+        let kit = if config
+            == json!({"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}})
         {
+            json!({})
+        } else if crate::input_catalog::literal(&config) {
+            config
+        } else {
             return Err(io::ErrorKind::PermissionDenied.into());
-        }
+        };
         let lease = Some(registrations);
         let runtime = Some(rt);
-        let kit = config;
         cancel.check()?;
         let digest: [u8; 32] = Sha256::digest(bytes).into();
         let mut cached = self.0.lock().unwrap_or_else(|e| e.into_inner());

@@ -314,7 +314,10 @@ function reduceLengths(value, viewportWidth = 960, viewportHeight) {
     next = next
       .replace(/calc\(([^()]+)\)/g, (expr, inner) => evalCalc(inner) ?? expr)
       .replace(/\b(min|max|clamp)\(([^()]+)\)/g, (expr, fn, args) => {
-        const parts = args.split(',').map(v => v.trim());
+        const parts = args.split(',').map(v => {
+          const t = v.trim();
+          return /^-?[\d.]+px$/.test(t) ? t : (evalCalc(t) ?? t);
+        });
         if (parts.some(v => !/^-?[\d.]+px$/.test(v)) || fn === 'clamp' && parts.length !== 3) return expr;
         const ns = parts.map(Number.parseFloat);
         return (fn === 'clamp' ? Math.max(ns[0], Math.min(ns[1], ns[2])) : Math[fn](...ns)) + 'px';
@@ -370,9 +373,27 @@ function parseCompound(raw) {
     if (ch === '.') {
       i++;
       const start = i;
-      while (i < n && /[\w-]/.test(raw[i])) i++;
-      if (i === start) { compound.unsupported = true; break; }
-      compound.classes.push(raw.slice(start, i));
+      let cls = '';
+      while (i < n) {
+        if (raw[i] === '\\' && i + 1 < n) {
+          i++;
+          const hex = /^[0-9a-fA-F]{1,6}/.exec(raw.slice(i));
+          if (hex) {
+            const code = parseInt(hex[0], 16);
+            if (code >= 0 && code <= 0x10ffff) cls += String.fromCodePoint(code);
+            i += hex[0].length;
+            if (i < n && (raw[i] === ' ' || raw[i] === '\t')) i++;
+          } else {
+            cls += raw[i++];
+          }
+        } else if (/[\w-]/.test(raw[i])) {
+          cls += raw[i++];
+        } else {
+          break;
+        }
+      }
+      if (i === start || !cls) { compound.unsupported = true; break; }
+      compound.classes.push(cls);
       compound.specificity += 1024;
     } else if (ch === '#') {
       i++;
@@ -470,6 +491,15 @@ function parseSelector(rawSelector) {
 
   for (let i = 0; i < n; i++) {
     const ch = cleaned[i];
+    if (ch === '\\' && i + 1 < n) {
+      i++;
+      const hex = /^[0-9a-fA-F]{1,6}/.exec(cleaned.slice(i));
+      if (hex) {
+        i += hex[0].length - 1;
+        if (i + 1 < n && (cleaned[i + 1] === ' ' || cleaned[i + 1] === '\t')) i++;
+      }
+      continue;
+    }
     if (ch === '\'' || ch === '"') {
       const q = ch;
       i++;
@@ -603,9 +633,187 @@ function matchSelectorChain(parts, el, ancestors, siblings, index, count, subjec
   return step(parts.length - 1, el, ancestors.length, siblings, index, count, true);
 }
 
+const baseTokensCache = new Map();
+const parsedSheetCache = new Map();
+const parsedSelectorCache = new Map();
+
+function cachedParseSelector(raw) {
+  let parsed = parsedSelectorCache.get(raw);
+  if (parsed === undefined) {
+    parsed = parseSelector(raw);
+    parsedSelectorCache.set(raw, parsed);
+  }
+  return parsed;
+}
+
+function getBaseThemeTokens(themeSheets) {
+  if (!themeSheets.length) return { lightTokens: {}, darkTokens: {} };
+  const key = themeSheets.join('\0');
+  let cached = baseTokensCache.get(key);
+  if (cached) return cached;
+  const lightTokens = {};
+  const darkTokens = {};
+  for (const sheet of themeSheets) {
+    for (const rule of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/:root|\bbody\b/.test(rule[1]) || /darwin|\[data-menu-material\]/.test(rule[1])) continue;
+      const tokens = Object.fromEntries(Object.entries(declarations(rule[2]))
+        .filter(([k]) => k.startsWith('--')));
+      Object.assign(/dark/.test(rule[1]) ? darkTokens : lightTokens, tokens);
+    }
+  }
+  cached = { lightTokens, darkTokens };
+  baseTokensCache.set(key, cached);
+  return cached;
+}
+
+function compileSheetBlocks(sheet) {
+  const cleaned = stripComments(sheet);
+  const blocks = [];
+  let i = 0;
+  const n = cleaned.length;
+  while (i < n) {
+    while (i < n && /[\s;]/.test(cleaned[i])) i++;
+    if (i >= n) break;
+    const term = scanHeader(cleaned, i);
+    if (term.kind !== 'block') {
+      i = term.index + 1;
+      continue;
+    }
+    const selectors = cleaned.slice(i, term.index).trim();
+    const close = findMatchingBrace(cleaned, term.index);
+    const body = cleaned.slice(term.index + 1, close);
+    i = close + 1;
+    if (/^@media\s*\(hover:\s*hover\)(?: and \(prefers-reduced-motion:\s*no-preference\))?$/.test(selectors)) {
+      blocks.push({ kind: 'group', selectors: null, children: compileSheetBlocks(body) });
+      continue;
+    }
+    if (selectors.startsWith('@')) {
+      blocks.push({ kind: 'group', selectors, children: compileSheetBlocks(body) });
+      continue;
+    }
+    blocks.push({
+      kind: 'rule',
+      rawSelectors: splitTopLevel(selectors, ','),
+      layer: declarations(body),
+    });
+  }
+  return blocks;
+}
+
+function getParsedSheet(sheet) {
+  let cached = parsedSheetCache.get(sheet);
+  if (cached) return cached;
+  const pulses = [];
+  for (const [, name, start, middle] of sheet.matchAll(
+    /@keyframes\s+([\w-]+)\s*\{0%,to\{opacity:([\d.]+)\}50%\{opacity:([\d.]+)\}\}/g,
+  )) {
+    pulses.push([name, { start: Number(start), middle: Number(middle) }]);
+  }
+  const keyframeTransforms = [];
+  for (const [, name, rules] of sheet.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})+)\}/g)) {
+    const frames = [];
+    for (const [, offsets, body] of rules.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+      const transform = declarations(body).transform;
+      const values = transform === 'none' ? [0, 0, 0] : /^rotate\(([-\d.]+)deg\)\s*translate\(([-\d.]+)px,\s*([-\d.]+)px\)$/.exec(transform)?.slice(1).map(Number);
+      if (!values?.every(Number.isFinite)) continue;
+      for (const part of offsets.split(',').map(value => value.trim())) {
+        const at = part === 'from' ? 0 : part === 'to' ? 1 : /^\d+(?:\.\d+)?%$/.test(part) ? Number.parseFloat(part) / 100 : NaN;
+        if (Number.isFinite(at)) frames.push({ at, angle: values[0], x: values[1], y: values[2] });
+      }
+    }
+    if (frames.length >= 2) keyframeTransforms.push([name, frames.sort((a, b) => a.at - b.at)]);
+  }
+  cached = { pulses, keyframeTransforms, blocks: compileSheetBlocks(sheet) };
+  parsedSheetCache.set(sheet, cached);
+  return cached;
+}
+
+const AUDIT_LAYOUT_PROPS = new Set([
+  'position', 'inset', 'inset-inline', 'inset-inline-start', 'inset-inline-end',
+  'inset-block', 'inset-block-start', 'inset-block-end',
+  'top', 'right', 'bottom', 'left',
+  'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height',
+  'flex', 'flex-grow', 'flex-shrink', 'flex-basis', 'flex-direction', 'flex-wrap', 'flex-flow',
+  'grid', 'grid-template', 'grid-template-columns', 'grid-template-rows', 'grid-template-areas',
+  'grid-auto-flow', 'grid-auto-columns', 'grid-auto-rows',
+  'grid-column', 'grid-column-start', 'grid-column-end', 'grid-row', 'grid-row-start', 'grid-row-end', 'grid-area',
+  'padding', 'padding-inline', 'padding-inline-start', 'padding-inline-end',
+  'padding-block', 'padding-block-start', 'padding-block-end',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'margin', 'margin-inline', 'margin-inline-start', 'margin-inline-end',
+  'margin-block', 'margin-block-start', 'margin-block-end',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'gap', 'row-gap', 'column-gap',
+  'overflow', 'overflow-x', 'overflow-y', 'text-overflow', 'white-space', 'display',
+  'align-items', 'align-self', 'align-content', 'justify-content', 'justify-items', 'justify-self', 'place-items', 'place-content', 'place-self',
+  'aspect-ratio', 'box-sizing', 'order', 'transform', 'transform-origin',
+  'word-break', 'word-wrap', 'overflow-wrap', 'vertical-align', 'float', 'clear',
+  'line-clamp', '-webkit-line-clamp', '-webkit-box-orient', 'object-fit', 'object-position',
+]);
+
+const AUDIT_BENIGN_PROPS = new Set([
+  'cursor', 'user-select', '-webkit-user-select',
+  'transition', 'transition-property', 'transition-duration', 'transition-timing-function', 'transition-delay',
+  'will-change', '-webkit-font-smoothing', '-moz-osx-font-smoothing', 'pointer-events',
+  'appearance', '-webkit-appearance', 'resize',
+  'scrollbar-width', 'scrollbar-color', 'scrollbar-gutter',
+  'touch-action', 'isolation', 'contain', 'tab-size', 'outline-offset', 'caret-color',
+  'scroll-behavior', 'overscroll-behavior', 'overscroll-behavior-x', 'overscroll-behavior-y',
+  '-webkit-tap-highlight-color', 'content', 'list-style', 'list-style-type', 'list-style-position',
+  'text-rendering', 'font-feature-settings', 'font-variant-numeric', 'font-variant-ligatures',
+  'animation-fill-mode', 'animation-timing-function', 'animation-delay', 'animation-duration',
+  'animation-iteration-count', 'animation-name', 'animation-direction', 'animation-play-state',
+  'color-scheme', 'speak', 'hyphens', 'forced-color-adjust',
+]);
+
+function classifyAuditProperty(prop) {
+  if (AUDIT_LAYOUT_PROPS.has(prop)) return 'layout';
+  if (AUDIT_BENIGN_PROPS.has(prop)) return 'benign';
+  if (prop.startsWith('transition-') || prop.startsWith('scrollbar-') || prop.startsWith('overscroll-behavior')) return 'benign';
+  if (prop.startsWith('flex-') || prop.startsWith('grid-') || prop.startsWith('padding-') || prop.startsWith('margin-') || prop.startsWith('inset-')) return 'layout';
+  return 'visual';
+}
+
+const AUDIT_NOOP_VALUES = new Set([
+  'auto', 'normal', 'none', 'inherit', 'initial', 'unset', 'visible', 'static',
+  'currentColor', 'transparent', 'solid', 'clip', 'ellipsis', 'break-word',
+]);
+
+const AUDIT_HANDLED_VALUE_PROPS = new Set([
+  'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height',
+  'padding', 'padding-inline', 'padding-inline-start', 'padding-inline-end',
+  'padding-block', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'margin', 'margin-inline', 'margin-inline-start', 'margin-inline-end',
+  'margin-block', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'inset', 'top', 'right', 'bottom', 'left',
+  'flex', 'flex-basis', 'flex-grow', 'flex-shrink',
+  'grid-template-columns', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'border-inline',
+  'border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
+  'overflow', 'overflow-x', 'overflow-y', 'transform', 'background', 'background-color',
+  'text-overflow', 'white-space', 'gap', 'row-gap', 'column-gap',
+]);
+
 // No React, DOM or Client dependencies. One engine per host, with the
 // current theme and typography resolved when a style is requested.
-export function createStyleEngine(themeSheets = [], context = () => ({})) {
+export function createStyleEngine(themeSheets = [], context = () => ({}), { audit = false } = {}) {
+  const auditState = audit ? {
+    skippedSelectors: new Map(),
+    droppedProperties: new Map(),
+    unparsedValues: new Map(),
+    unresolvedVars: new Map(),
+    staticRulesScanned: 0,
+    sheetsScanned: 0,
+  } : null;
+  const recordAudit = (map, key, meta, sample, maxSamples = 6) => {
+    if (!auditState) return;
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { key, count: 0, samples: new Set(), ...meta };
+      map.set(key, entry);
+    }
+    entry.count++;
+    if (sample && entry.samples.size < maxSamples) entry.samples.add(sample);
+  };
   const css = new Map();
   const cascade = new Map();
   let order = 0;
@@ -639,11 +847,20 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   const compiledUniversal = [];
 
   function indexCompiled(selector, layer, enabled) {
-    const parsed = parseSelector(selector);
-    if (!parsed) return;
+    const parsed = cachedParseSelector(selector);
+    if (!parsed) {
+      recordAudit(auditState?.skippedSelectors, 'unparsed', { reason: 'unparsed' }, selector, 8);
+      return;
+    }
     const tail = parsed.parts.at(-1).compound;
-    if (tail.pseudos.includes('before') || tail.pseudos.includes('after')) return;
-    if (tail.pseudos.includes('focus-visible') && parsed.parts.length === 1) return;
+    if (tail.pseudos.includes('before') || tail.pseudos.includes('after')) {
+      recordAudit(auditState?.skippedSelectors, 'pseudo-element', { reason: 'pseudo-element' }, selector, 8);
+      return;
+    }
+    if (tail.pseudos.includes('focus-visible') && parsed.parts.length === 1) {
+      recordAudit(auditState?.skippedSelectors, 'focus-visible-only', { reason: 'focus-visible-only' }, selector, 8);
+      return;
+    }
 
     const hasSubjectHover = tail.pseudos.includes('hover');
     const needsJsAncestorHover = !hasSubjectHover && Object.keys(layer).some(
@@ -783,36 +1000,27 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     cascade.get(key).push({ order: order++, layer, enabled, specificity });
     if (!enabled) css.set(key, { ...css.get(key), ...layer });
   }
-  function registerRules(sheet, enabled) {
-    sheet = stripComments(sheet);
-    let i = 0;
-    const n = sheet.length;
-    while (i < n) {
-      while (i < n && /[\s;]/.test(sheet[i])) i++;
-      if (i >= n) break;
-      const term = scanHeader(sheet, i);
-      if (term.kind !== 'block') {
-        i = term.index + 1;
+  function registerBlocks(blocks, enabled) {
+    for (const block of blocks) {
+      if (block.kind === 'group') {
+        if (!block.selectors) {
+          registerBlocks(block.children, enabled);
+        } else {
+          const matches = breakpoint(block.selectors);
+          if (matches) registerBlocks(block.children, enabled ? () => enabled() && matches() : matches);
+          else recordAudit(auditState?.skippedSelectors, 'unsupported-at-rule', { reason: 'unsupported-at-rule' }, block.selectors, 8);
+        }
         continue;
       }
-      const selectors = sheet.slice(i, term.index).trim();
-      const close = findMatchingBrace(sheet, term.index);
-      const body = sheet.slice(term.index + 1, close);
-      i = close + 1;
-
-      if (/^@media\s*\(hover:\s*hover\)(?: and \(prefers-reduced-motion:\s*no-preference\))?$/.test(selectors)) {
-        registerRules(body, enabled);
-        continue;
-      }
-      if (selectors.startsWith('@')) {
-        const matches = breakpoint(selectors);
-        if (matches) registerRules(body, enabled ? () => enabled() && matches() : matches);
-        continue;
-      }
-      const layer = declarations(body);
-      for (const raw of splitTopLevel(selectors, ',')) {
+      const layer = block.layer;
+      for (const raw of block.rawSelectors) {
         indexCompiled(raw, layer, enabled);
-        const selector = raw.trim().replace(/:hover:not\(:disabled\)$/, ':hover');
+        const selector = raw.trim()
+          .replace(/\\([0-9a-fA-F]{1,6})[ \t]?/g, (_, hex) => {
+            const code = parseInt(hex, 16);
+            return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _;
+          })
+          .replace(/:hover:not\(:disabled\)$/, ':hover');
         // DSH-CSS[disabled] 仅提取禁用透明度，额外识别提交按钮的 [data-sending]:disabled。
         const disabled = /^\.([\w-]+(?:\[data-sending\])?):disabled$/.exec(selector);
         if (disabled && !enabled && layer.opacity !== undefined) css.set(disabled[1] + ':disabled', layer);
@@ -897,39 +1105,29 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     ruleVarMeta.clear();
     lastEnvKey = '';
     frameEnvSheetGen = -1;
-    for (const [, name, start, middle] of sheet.matchAll(
-      /@keyframes\s+([\w-]+)\s*\{0%,to\{opacity:([\d.]+)\}50%\{opacity:([\d.]+)\}\}/g,
-    )) {
-      opacityPulses.set(name, { start: Number(start), middle: Number(middle) });
-    }
-    for (const [, name, rules] of sheet.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})+)\}/g)) {
-      const frames = [];
-      for (const [, offsets, body] of rules.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
-        const transform = declarations(body).transform;
-        const values = transform === 'none' ? [0, 0, 0] : /^rotate\(([-\d.]+)deg\)\s*translate\(([-\d.]+)px,\s*([-\d.]+)px\)$/.exec(transform)?.slice(1).map(Number);
-        if (!values?.every(Number.isFinite)) continue;
-        for (const part of offsets.split(',').map(value => value.trim())) {
-          const at = part === 'from' ? 0 : part === 'to' ? 1 : /^\d+(?:\.\d+)?%$/.test(part) ? Number.parseFloat(part) / 100 : NaN;
-          if (Number.isFinite(at)) frames.push({ at, angle: values[0], x: values[1], y: values[2] });
-        }
-      }
-      if (frames.length >= 2) transforms.set(name, frames.sort((a, b) => a.at - b.at));
-    }
+    const parsed = getParsedSheet(sheet);
+    for (const [name, pulse] of parsed.pulses) opacityPulses.set(name, pulse);
+    for (const [name, frames] of parsed.keyframeTransforms) transforms.set(name, frames);
     // Project top-level rules and supported pointer styles. GPUI owns the
     // responsive layout and system preferences.
-    registerRules(sheet);
-  }
-
-  const lightTokens = {};
-  const darkTokens = {};
-  for (const sheet of themeSheets) {
-    for (const rule of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (!/:root|\bbody\b/.test(rule[1]) || /darwin|\[data-menu-material\]/.test(rule[1])) continue;
-      const tokens = Object.fromEntries(Object.entries(declarations(rule[2]))
-        .filter(([key]) => key.startsWith('--')));
-      Object.assign(/dark/.test(rule[1]) ? darkTokens : lightTokens, tokens);
+    registerBlocks(parsed.blocks);
+    if (auditState) {
+      auditState.sheetsScanned++;
+      const scanBlocks = blocks => {
+        for (const block of blocks) {
+          if (block.kind === 'group') {
+            scanBlocks(block.children);
+          } else {
+            auditState.staticRulesScanned++;
+            evaluateLayers([block.layer]);
+          }
+        }
+      };
+      scanBlocks(parsed.blocks);
     }
   }
+
+  const { lightTokens, darkTokens } = getBaseThemeTokens(themeSheets);
 
   function token(key, limit = 8, overrides) {
     const value = overrides?.[key] ?? ((context()?.dark && darkTokens[key]) || lightTokens[key]);
@@ -990,10 +1188,16 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       if (/color-mix\(/i.test(val)) {
         val = evalColorMixParts(val, rawColor => resolveVarExpr(rawColor)) ?? val;
       }
+      if (auditState && val.includes('var(--')) {
+        for (const match of val.matchAll(/var\((--[\w-]+)/g)) {
+          recordAudit(auditState.unresolvedVars, match[1], { name: match[1] }, `${match[1]} <= ${raw}`, 5);
+        }
+      }
       return val;
     };
 
     let resolvedTextColor = overrides?.$currentColor;
+    let hasMaxWidth100 = false;
     if (custom.color) {
       const c = resolveVarExpr(custom.color);
       if (c && c !== 'inherit' && c !== 'currentColor') resolvedTextColor = c;
@@ -1010,6 +1214,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         }
         value = reduceLengths(value, context()?.viewportWidth ?? 960, context()?.viewportHeight);
         if (value === 'currentColor' && resolvedTextColor) value = resolvedTextColor;
+        const auditBefore = auditState && AUDIT_HANDLED_VALUE_PROPS.has(key)
+          ? JSON.stringify(style)
+          : undefined;
+        let auditDropped = false;
         switch (key) {
           case 'display':
             if (value === 'grid' || value === 'inline-grid') {
@@ -1017,7 +1225,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
               // Keep intrinsic row heights instead of dividing the space evenly.
               style.flexDirection = custom['grid-template-columns'] || custom['grid-auto-flow'] === 'column'
                 ? 'row' : 'column';
-            } else if (value === 'flex' || value === 'inline-flex') style.flexDirection ??= 'row';
+            } else if (value === 'flex' || value === 'inline-flex') {
+              style.flexDirection ??= 'row';
+              if (value === 'inline-flex' && !style.flexGrow) style.flexNone ??= true;
+            }
             style.hidden = value === 'none';
             style.contents = value === 'contents';
             break;
@@ -1050,7 +1261,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
               style.fullWidth = true;
             } else {
               const tracks = splitTopLevel(value, ' ');
-              if (tracks.length >= 2 && tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track))) {
+              if (tracks.length === 1 && /^minmax\((?:0|max-content),\s*(?:1fr|100%)\)$/.test(tracks[0])) {
+                delete style.gridColumns;
+                style.fullWidth = true;
+              } else if (tracks.length >= 2 && tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track))) {
                 style.gridColumns = tracks.length;
               } else if (tracks.length >= 2 && tracks.some(track => /fr\)?$/.test(track))) {
                 delete style.gridColumns;
@@ -1070,7 +1284,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
               delete style.widthFraction;
               style.fullWidth = true;
               style.maxWidth = Number.parseFloat(cap[1] ?? cap[2]);
-            } else if (value === '100%' || /^calc\(100%\s*\+/.test(value)) style.fullWidth = true;
+            } else if (value === '100%' || value === '100cqw' || /^calc\(100%\s*\+/.test(value) || value === '100vw' || /^calc\(100vw\s*\+/.test(value)) style.fullWidth = true;
             else if (value?.endsWith('px')) style.width = Number.parseFloat(value);
             else if (value?.endsWith('em') && !value.endsWith('rem')) style.width = Number.parseFloat(value) * (context()?.fontSize ?? 14);
             else if (value?.endsWith('%')) style.widthFraction = Number.parseFloat(value) / 100;
@@ -1088,19 +1302,31 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           case 'max-width': {
             const cap = /^min\(100%,\s*([\d.]+)px\)$|^min\(([\d.]+)px,\s*100%\)$/.exec(value);
             if (cap || value.endsWith('px') || value === '0') {
+              hasMaxWidth100 = false;
               delete style.maxWidthFraction;
               style.maxWidth = Number.parseFloat(cap?.[1] ?? cap?.[2] ?? value);
             } else if (value.endsWith('%')) {
               const fraction = Number.parseFloat(value) / 100;
               delete style.maxWidth;
-              if (fraction > 0 && fraction < 1) style.maxWidthFraction = fraction;
-              else delete style.maxWidthFraction;
+              if (fraction > 0 && fraction < 1) {
+                hasMaxWidth100 = false;
+                style.maxWidthFraction = fraction;
+              } else {
+                hasMaxWidth100 = value === '100%';
+                delete style.maxWidthFraction;
+              }
             } else if (value === 'none') {
+              hasMaxWidth100 = false;
               delete style.maxWidth;
               delete style.maxWidthFraction;
             }
-            const fraction = /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(value);
-            if (fraction) style.maxWidthFraction = Math.min(Number(fraction[1]), Number(fraction[2]) / 100);
+            const fraction = /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(raw)
+              ?? /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(value);
+            if (fraction) {
+              hasMaxWidth100 = false;
+              delete style.maxWidth;
+              style.maxWidthFraction = Math.min(Number(fraction[1]), Number(fraction[2]) / 100);
+            }
             break;
           }
           case 'height':
@@ -1115,35 +1341,71 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             break;
           case 'min-height': if (value === '0' || value?.endsWith('px')) style.minHeight = Number.parseFloat(value); break;
           case 'max-height':
-            if (value?.endsWith('px')) style.maxHeight = Number.parseFloat(value);
-            else if (/^min\([\d.]+px,\s*100d?vh/.test(value)) style.maxHeight = Number.parseFloat(value.slice(4));
+            if (value?.endsWith('px')) {
+              delete style.maxHeightFraction;
+              style.maxHeight = Number.parseFloat(value);
+            } else if (value?.endsWith('%')) {
+              const fraction = Number.parseFloat(value) / 100;
+              if (fraction > 0 && fraction <= 1) {
+                delete style.maxHeight;
+                style.maxHeightFraction = fraction;
+              }
+            } else if (/^min\([\d.]+px,\s*100d?vh/.test(value)) {
+              delete style.maxHeightFraction;
+              style.maxHeight = Number.parseFloat(value.slice(4));
+            }
             break;
           case 'flex-basis':
             if (value?.endsWith('%')) style.flexBasisFraction = Number.parseFloat(value) / 100;
             break;
-          case 'flex-grow': style.flexGrow = Number(value) > 0; break;
+          case 'flex-grow': {
+            const grow = Number(value);
+            if (Number.isFinite(grow) && grow > 0) style.flexGrow = grow === 1 ? true : grow;
+            else if (grow === 0) delete style.flexGrow;
+            break;
+          }
           case 'flex-shrink': if (value === '0') style.flexNone = true; break;
-          case 'flex':
+          case 'flex': {
             delete style.flexBasisFraction;
+            delete style.flexBasisPx;
             if (value === '0 1 auto' || value === '0 auto') {
               delete style.flexGrow;
               delete style.flexNone;
+            } else if (/^[\d.]+$/.test(value)) {
+              const grow = Number(value);
+              if (grow > 0) {
+                style.flexGrow = grow === 1 ? true : grow;
+                delete style.flexNone;
+                style.minWidth ??= 0;
+              } else {
+                delete style.flexGrow;
+              }
             } else if (/^[\d.]+px$/.test(value)) {
               style.flexGrow = true;
               style.minWidth ??= 0;
+            } else if (/^[\d.]+%$/.test(value)) {
+              style.flexBasisFraction = Number.parseFloat(value) / 100;
+            } else if (/^0 (?:0 )?([\d.]+)px$/.test(value)) {
+              style.flexNone = true;
+              style.flexBasisPx = Number.parseFloat(/^0 (?:0 )?([\d.]+)px$/.exec(value)[1]);
+            } else if (/^0 (?:0 )?([\d.]+)%$/.test(value)) {
+              style.flexNone = true;
+              style.flexBasisFraction = Number.parseFloat(/^0 (?:0 )?([\d.]+)%$/.exec(value)[1]) / 100;
             } else {
-              if (/^0 0 [\d.]+%$/.test(value)) {
-                style.flexNone = true;
-                style.flexBasisFraction = Number.parseFloat(value.slice(4)) / 100;
+              if (value === 'auto' || value?.startsWith('1 ')) {
+                style.flexGrow = true;
+                delete style.flexNone;
+              } else if (/^([\d.]+)\s/.test(value)) {
+                const grow = Number(/^([\d.]+)\s/.exec(value)[1]);
+                if (grow > 0) {
+                  style.flexGrow = grow === 1 ? true : grow;
+                  delete style.flexNone;
+                }
               }
-              if (value === 'auto' || value === '1' || value?.startsWith('1 ')) style.flexGrow = true;
               if (value === 'none' || value === '0 0 auto') style.flexNone = true;
-              if (/^0 0 [\d.]+px$/.test(value)) {
-                style.flexNone = true;
-                style.width = Number.parseFloat(value.slice(4));
-              }
             }
             break;
+          }
           case 'text-align':
             if (value === 'right') {
               style.textRight = true;
@@ -1157,9 +1419,51 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             }
             break;
           case 'white-space':
-            if (value === 'nowrap') style.noWrap = true;
+            if (value === 'nowrap' || value === 'pre') style.noWrap = true;
             else if (value === 'normal' || value === 'pre-wrap' || value === 'pre-line') style.noWrap = false;
             break;
+          case 'word-break':
+            if (value === 'break-word' || value === 'break-all') style.flattenText = true;
+            break;
+          case 'place-self':
+          case 'justify-self':
+            if (value === 'center' || value === 'flex-start' || value === 'flex-end' || value === 'stretch') {
+              style.alignSelf = value;
+            } else if (value === 'start') {
+              style.alignSelf = 'flex-start';
+            } else if (value === 'end') {
+              style.alignSelf = 'flex-end';
+            }
+            break;
+          case 'line-clamp':
+          case '-webkit-line-clamp': {
+            const parsed = Number.parseInt(value, 10);
+            if (Number.isFinite(parsed) && parsed > 0) style.lineClamp = parsed;
+            break;
+          }
+          case 'anchor-name':
+            if (value && value !== 'none') style.anchorName = value;
+            break;
+          case 'position-anchor':
+            if (value && value !== 'auto') style.positionAnchor = value;
+            break;
+          case 'mask-image':
+          case '-webkit-mask-image': {
+            // Degrade horizontal right-edge fade masks into explicit right padding + clip
+            // so overlaid right-corner controls (e.g. tab close × buttons) never overlap text.
+            const twoStop = /linear-gradient\(\s*(?:90deg|to\s+right)[\s\S]*calc\(\s*100%\s*-\s*([\d.]+)px\s*\)[\s\S]*calc\(\s*100%\s*-\s*([\d.]+)px\s*\)/i.exec(value);
+            const oneStop = !twoStop && /linear-gradient\(\s*(?:90deg|to\s+right)[\s\S]*calc\(\s*100%\s*-\s*([\d.]+)px\s*\)/i.exec(value);
+            if (twoStop) {
+              const reserve = Math.round((Number(twoStop[1]) + Number(twoStop[2])) / 2);
+              style.paddingRight = Math.max(style.paddingRight ?? 0, reserve);
+              style.clip = true;
+            } else if (oneStop) {
+              const reserve = Math.max(0, Math.round(Number(oneStop[1]) - 4));
+              if (reserve > 0) style.paddingRight = Math.max(style.paddingRight ?? 0, reserve);
+              style.clip = true;
+            }
+            break;
+          }
           case 'object-fit': style.objectFit = value; break;
           case 'overflow-wrap': if (value === 'anywhere' || value === 'break-word') style.flattenText = true; break;
           case 'text-overflow':
@@ -1220,8 +1524,30 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             }
             break;
           }
-          case 'padding-top': if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingTop = Number.parseFloat(value); break;
-          case 'padding-bottom': if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingBottom = Number.parseFloat(value); break;
+          case 'padding-top':
+          case 'padding-block-start':
+            if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingTop = Number.parseFloat(value);
+            break;
+          case 'padding-bottom':
+          case 'padding-block-end':
+            if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingBottom = Number.parseFloat(value);
+            break;
+          case 'margin-inline': {
+            const parts = splitTopLevel(value, ' ');
+            if (parts.length >= 1 && parts.length <= 2) {
+              const [leftRaw, rightRaw = leftRaw] = parts;
+              if (leftRaw === 'auto' && rightRaw === 'auto') {
+                style.alignSelf ??= 'center';
+                if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
+              } else {
+                if (leftRaw === 'auto') { style.marginLeftAuto = true; delete style.marginLeft; }
+                else if (leftRaw === '0' || /^-?[\d.]+px$/.test(leftRaw)) { style.marginLeft = Number.parseFloat(leftRaw); delete style.marginLeftAuto; }
+                if (rightRaw === 'auto') { style.marginRightAuto = true; delete style.marginRight; }
+                else if (rightRaw === '0' || /^-?[\d.]+px$/.test(rightRaw)) { style.marginRight = Number.parseFloat(rightRaw); delete style.marginRightAuto; }
+              }
+            }
+            break;
+          }
           case 'margin-block': {
             const parts = splitTopLevel(value, ' ');
             if (parts.length >= 1 && parts.length <= 2 && parts.every(p => p === '0' || /^-?[\d.]+px$/.test(p))) {
@@ -1230,7 +1556,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             }
             break;
           }
-          case 'margin-top': if (value === '0' || /^-?[\d.]+px$/.test(value)) style.marginTop = Number.parseFloat(value); break;
+          case 'margin-top':
+          case 'margin-block-start':
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style.marginTop = Number.parseFloat(value);
+            break;
           case 'margin-inline-end':
           case 'margin-right':
             if (value === 'auto') {
@@ -1241,7 +1570,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
               delete style.marginRightAuto;
             }
             break;
-          case 'margin-bottom': if (value === '0' || /^-?[\d.]+px$/.test(value)) style.marginBottom = Number.parseFloat(value); break;
+          case 'margin-bottom':
+          case 'margin-block-end':
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style.marginBottom = Number.parseFloat(value);
+            break;
           case 'margin-inline-start':
           case 'margin-left':
             if (value === 'auto') {
@@ -1332,7 +1664,6 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             }
             break;
           }
-          case '-webkit-line-clamp': style.lineClamp = Number.parseInt(value, 10); break;
           case 'border': {
             if (value === 'none' || value === '0' || value === '0px') {
               style.borderWidth = 0;
@@ -1408,19 +1739,66 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
               if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
             }
             if (x === 'auto' && y !== 'auto') style.horizontalScroll = true;
-            if (x === 'hidden' || y === 'hidden') style.clip = true;
+            if (x === 'hidden' || y === 'hidden' || x === 'clip' || y === 'clip') style.clip = true;
             break;
           }
-          case 'overflow-x': if (value === 'auto') style.horizontalScroll = true; break;
+          case 'overflow-x':
+            if (value === 'auto') style.horizontalScroll = true;
+            if (value === 'hidden' || value === 'clip') style.clip = true;
+            break;
           case 'overflow-y':
             if (value === 'auto') {
               style.scroll = true;
               style.flexDirection ??= 'column';
               if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
             }
+            if (value === 'hidden' || value === 'clip') style.clip = true;
             break;
           case 'position': style.position = value; break;
-          case 'inset': if (value === '0') style.fill = true; break;
+          case 'inset': {
+            if (value === '0' || value === '0px') {
+              style.fill = true;
+              break;
+            }
+            const parts = splitTopLevel(value, ' ');
+            if (parts.length >= 1 && parts.length <= 4) {
+              const [top, right = top, bottom = top, left = right] = parts;
+              const applySide = (side, tok) => {
+                if (tok === '0' || /^-?[\d.]+px$/.test(tok)) style[side] = Number.parseFloat(tok);
+              };
+              applySide('top', top);
+              applySide('right', right);
+              applySide('bottom', bottom);
+              applySide('left', left);
+            }
+            break;
+          }
+          case 'inset-inline': {
+            const parts = splitTopLevel(value, ' ');
+            const [left, right = left] = parts;
+            if (left === '0' || /^-?[\d.]+px$/.test(left)) style.left = Number.parseFloat(left);
+            if (right === '0' || /^-?[\d.]+px$/.test(right)) style.right = Number.parseFloat(right);
+            break;
+          }
+          case 'inset-inline-start':
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style.left = Number.parseFloat(value);
+            break;
+          case 'inset-inline-end':
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style.right = Number.parseFloat(value);
+            break;
+          case 'inset-block': {
+            const parts = splitTopLevel(value, ' ');
+            const [top, bottom = top] = parts;
+            if (top === '0' || /^-?[\d.]+px$/.test(top)) style.top = Number.parseFloat(top);
+            if (bottom === '0' || /^-?[\d.]+px$/.test(bottom)) style.bottom = Number.parseFloat(bottom);
+            break;
+          }
+          case 'inset-block-start':
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style.top = Number.parseFloat(value);
+            break;
+          case 'inset-block-end':
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style.bottom = Number.parseFloat(value);
+            break;
           case 'top':
           case 'right':
           case 'bottom':
@@ -1445,9 +1823,46 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             }
             break;
           }
+          case 'clip':
+            if (/^rect\(\s*0(?:px)?[,\s]+0(?:px)?[,\s]+0(?:px)?[,\s]+0(?:px)?\s*\)$/.test(value)) {
+              style.screenReaderOnly = true;
+            }
+            break;
+          case 'clip-path':
+            if (value === 'inset(50%)') style.screenReaderOnly = true;
+            break;
           case 'font-family': if (/code|monospace/.test(raw)) style.monospace = true; break;
+          default:
+            if (auditState) {
+              auditDropped = true;
+              const category = classifyAuditProperty(key);
+              recordAudit(auditState.droppedProperties, key, { property: key, category }, `${key}: ${raw}`, 5);
+            }
+            break;
+        }
+        if (auditState && !auditDropped && auditBefore !== undefined) {
+          const unchanged = JSON.stringify(style) === auditBefore;
+          const hasExpr = /(?:calc|min|max|clamp)\(|var\(--|%/.test(value);
+          if (hasExpr || (unchanged && !AUDIT_NOOP_VALUES.has(value) && value !== '0' && value !== '0px' && value !== '0 0')) {
+            if (hasExpr && !unchanged) continue;
+            if (unchanged && !hasExpr && (key === 'overflow' || key === 'overflow-x' || key === 'overflow-y') && value === 'hidden') continue;
+            if (unchanged && !hasExpr && key === 'text-overflow' && value === 'clip') continue;
+            if (unchanged && key === 'white-space' && (value === 'nowrap' || value === 'pre' || value === 'normal' || value === 'pre-wrap' || value === 'pre-line')) continue;
+            if (unchanged && key === 'max-width' && value === '100%') continue;
+            if (unchanged && key === 'max-height' && value === '100%' && style.maxHeightFraction === 1) continue;
+            if (unchanged && key === 'width' && value === '100%' && style.fullWidth === true) continue;
+            if (unchanged && key === 'height' && value === '100%' && style.heightFraction === 1) continue;
+            if (unchanged && key === 'flex' && value === '0 auto') continue;
+            if (unchanged && key === 'inset' && /^[\d.]+px|0|auto(?:\s+(?:[\d.]+px|0|auto))*$/.test(value)) continue;
+            recordAudit(auditState.unparsedValues, key, { property: key, category: classifyAuditProperty(key) }, `${key}: ${raw} -> ${value}`, 5);
+          }
         }
       }
+    }
+    if (hasMaxWidth100 && Number.isFinite(style.width) && style.maxWidth === undefined) {
+      style.maxWidth = style.width;
+      delete style.width;
+      style.fullWidth = true;
     }
     // Screen-reader-only labels in the original CSS must not become an
     // extra text run or take up space in GPUI.
@@ -1496,7 +1911,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     const c = context();
     const vars = c?.cssVariables;
     const varSig = vars ? Object.keys(vars).sort().map(k => `${k}=${vars[k]}`).join(';') : '';
-    return `${sheetGeneration}|${c?.dark ? 1 : 0}|${c?.viewportWidth ?? ''}|${c?.fontSize ?? ''}|${c?.reducedMotion ? 1 : 0}|${varSig}`;
+    return `${sheetGeneration}|${c?.dark ? 1 : 0}|${c?.viewportWidth ?? ''}|${c?.viewportHeight ?? ''}|${c?.containerWidth ?? ''}|${c?.fontSize ?? ''}|${c?.reducedMotion ? 1 : 0}|${varSig}`;
   }
 
   function currentEnvKey() {
@@ -1744,7 +2159,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   // A scroll container can be measured with an indefinite content width.
   // Carry the viewport width through stretched columns, and give the sole
   // shrinkable text column the space left by non-shrinking siblings.
-  function constrainColumns(style, children) {
+  function constrainColumns(style, children, mutated) {
     const row = style.flexDirection === 'row';
     if (!row && style.alignItems && style.alignItems !== 'stretch') return;
     for (const child of children) {
@@ -1755,8 +2170,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         if (box.minWidth !== 0 || box.flexDirection !== 'column' || box.flexNone ||
             !children.every(item => item === child || item.style?.flexNone)) continue;
         child.style = { ...box, flexGrow: true };
-      } else child.style = { ...box, fullWidth: true };
-      constrainColumns(child.style, child.children);
+        mutated?.push(child);
+      } else {
+        child.style = { ...box, fullWidth: true };
+        mutated?.push(child);
+      }
+      constrainColumns(child.style, child.children, mutated);
     }
   }
 
@@ -1793,9 +2212,34 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     return next ?? layer;
   }
 
-  function applyChildren(cssClasses, children, classesFor, ancestors = [], parentStyle, variables) {
+  function applyChildren(cssClasses, children, classesFor, ancestors = [], parentStyle, variables, mutated) {
     if (parentStyle?.scroll && parentStyle.positionAnchor && parentStyle.width != null) {
-      constrainColumns(parentStyle, children);
+      constrainColumns(parentStyle, children, mutated);
+    }
+    if (parentStyle?.gridTrackSizes?.length && children.some(c => c.style?.gridColumnIndex != null)) {
+      const tracks = parentStyle.gridTrackSizes;
+      const frTotal = tracks.reduce((sum, track) => {
+        const match = /([\d.]+)fr\)?$/.exec(track);
+        return sum + (match ? Number(match[1]) : 0);
+      }, 0);
+      children.sort((a, b) => (a.style?.gridColumnIndex ?? 999) - (b.style?.gridColumnIndex ?? 999));
+      for (const child of children) {
+        if (child.style?.hidden || child.portal || child.style?.position === 'absolute') continue;
+        const colIdx = (child.style?.gridColumnIndex ?? 1) - 1;
+        const track = tracks[Math.min(Math.max(0, colIdx), tracks.length - 1)] ?? 'minmax(0, 1fr)';
+        const fr = /([\d.]+)fr\)?$/.exec(track);
+        const px = /^([\d.]+)px$/.exec(track);
+        if (px) {
+          child.style = { ...child.style, flexNone: true, width: Number(px[1]) };
+        } else if (fr && frTotal > 0 && tracks.length > 1) {
+          child.style = { ...child.style, flexGrow: true, minWidth: 0, widthFraction: Number(fr[1]) / frTotal };
+        } else if (fr) {
+          child.style = { ...child.style, flexGrow: true, minWidth: 0 };
+        }
+        delete child.style.gridColumnIndex;
+      }
+      parentStyle.flexDirection = 'row';
+      delete parentStyle.gridTrackSizes;
     }
     const rowTracks = parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns
       ? mixedGridTracks(cssClasses) : undefined;
@@ -1824,11 +2268,28 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         child.style = { flexDirection: 'column', fullWidth: true, minWidth: 0, ...child.style };
       }
       const blockFullWidth = !parentStyle?.flexDirection && parentStyle?.fullWidth === true;
-      if (((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span'].includes(child.tag)) ||
+      if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') &&
+          child.tag === 'div' && !child.style?.flexDirection && !child.style?.contents && !child.style?.hidden &&
+          !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
+          child.style?.position !== 'absolute' && (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
+        if (!child.style?.fullWidth) {
+          child.style = { fullWidth: true, ...child.style };
+        }
+        for (const grand of child.children ?? []) {
+          if (grand.tag === 'div' && (grand.style?.flexDirection === 'row' || grand.style?.flexDirection === 'column') &&
+              !grand.portal && grand.style?.width == null && grand.style?.widthFraction == null &&
+              grand.style?.position !== 'absolute' && (!grand.style?.alignSelf || grand.style.alignSelf === 'stretch') &&
+              !grand.style?.fullWidth) {
+            grand.style = { fullWidth: true, ...grand.style };
+            mutated?.push(grand);
+          }
+        }
+      }
+      if (((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span', 'button'].includes(child.tag)) ||
           (blockFullWidth && child.tag === 'div')) &&
           (child.style?.flexDirection === 'row' || child.style?.flexDirection === 'column') &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
-          !child.style?.flexNone && child.style?.position !== 'absolute' &&
+          (!child.style?.flexNone || (parentStyle?.flexDirection === 'column' && child.tag === 'div')) && child.style?.position !== 'absolute' &&
           (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
         child.style = { fullWidth: true, ...child.style };
       }
@@ -1854,6 +2315,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       if (child.style?.flexBasisFraction != null) {
         const axis = parentStyle?.flexDirection === 'column' ? 'heightFraction' : 'widthFraction';
         child.style = { ...child.style, [axis]: child.style.flexBasisFraction };
+      }
+      if (child.style?.flexBasisPx != null) {
+        const axis = parentStyle?.flexDirection === 'column' ? 'height' : 'width';
+        const next = { ...child.style, [axis]: child.style.flexBasisPx };
+        delete next.flexBasisPx;
+        child.style = next;
       }
       // A block of text next to a fixed control has intrinsic width in CSS.
       // GPUI can measure it at min-content width instead. Allocate the free
@@ -1986,7 +2453,22 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     return evaluateLayers([layer]).style.boxShadow;
   }
 
+  function getAuditReport() {
+    if (!auditState) return null;
+    const serialize = map => [...map.values()]
+      .map(({ samples, ...rest }) => ({ ...rest, samples: [...samples] }))
+      .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+    return {
+      sheetsScanned: auditState.sheetsScanned,
+      staticRulesScanned: auditState.staticRulesScanned,
+      skippedSelectors: serialize(auditState.skippedSelectors),
+      droppedProperties: serialize(auditState.droppedProperties),
+      unparsedValues: serialize(auditState.unparsedValues),
+      unresolvedVars: serialize(auditState.unresolvedVars),
+    };
+  }
+
   const parentClasses = classes => classes?.filter(name => childRules.has(name)) ?? [];
-  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors,
+  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors, getAuditReport,
     cssValue: (className, property) => css.get(className)?.[property] };
 }

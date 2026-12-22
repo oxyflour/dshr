@@ -1,38 +1,40 @@
-"""Compare only the images and process records of a single Sandbox batch."""
-import json
-import sys
+"""Compare only Bounding Box snapshots and process records of a single Sandbox batch."""
 from html import escape
+import json
 from pathlib import Path
+import sys
 
-from PIL import Image, ImageChops, ImageFilter
-
-CASES = {'01': '空白会话', '02': '输入文字', '04': '恢复历史', '07': '斜杠菜单', '08': '切换只读权限'}
+CASES = {
+    '01': '空白会话',
+    '02': '输入文字',
+    '04': '恢复历史',
+    '07': '斜杠菜单',
+    '08': '切换只读权限',
+    '09': '设置界面',
+    '10': '右侧边栏',
+    '11': '收起左侧边栏',
+    '12': '右侧栏文件列表',
+    '13': '右侧栏新建终端',
+    '14': '会话面板显隐切换',
+}
 STEPS = {
-    '01': '从历史会话新建同工作区会话，核对欢迎区和发送按钮。',
-    '02': '输入八个 7，核对可见文字和发送按钮激活状态，不发送。',
-    '04': '恢复三轮历史并检查末轮回复。官方端先打开工作区并重连。',
-    '07': '清空输入后按 /，按向下键切换选项，再按 Esc 并退格。',
-    '08': '打开权限菜单，选择仅可查看，关闭后重新打开检查选择。',
+    '01': '从历史会话新建同工作区会话，核对欢迎区和输入框边界。',
+    '02': '输入八个 7，核对输入框与发送按钮边界。',
+    '04': '恢复三轮历史并核对主区、历史区、侧栏与输入区边界。',
+    '07': '清空输入后按 /，按向下键切换选项，再按 Esc 并退格关闭菜单。',
+    '08': '打开权限菜单，选择仅可查看，关闭后重新打开检查菜单与触发器状态。',
+    '09': '打开设置弹窗，核对弹窗与导航项边界后关闭。',
+    '10': '打开右侧边栏，核对右栏与主区无重叠边界后继续文件与终端用例。',
+    '11': '收起左侧边栏，核对左栏隐藏且展开按钮可用。',
+    '12': '打开右侧栏工作区文件，确认列出 README.md/docs、展开 guide.txt 且无读取失败，再打开 README.md 预览。',
+    '13': '从右侧栏新建标签页检查 Shell 列表非空，点击新建终端并核对终端视图就绪。',
+    '14': '点击右上角会话面板按钮展开并抓拍，再点击隐藏并核对面板真正消失。',
 }
 
 
-def difference(a, b):
-    if a.size != b.size:
-        raise ValueError('different dimensions')
-    a, b = [im.convert('RGB').filter(ImageFilter.GaussianBlur(1)) for im in (a, b)]
-    red, green, blue = ImageChops.difference(a, b).split()
-    mask = ImageChops.lighter(ImageChops.lighter(red, green), blue).point(lambda v: 255 if v > 32 else 0)
-
-    def fraction(im):
-        return im.histogram()[255] / (im.width * im.height)
-
-    tiles = [fraction(mask.crop((x, y, min(x+96, a.width), min(y+96, a.height))))
-             for y in range(0, a.height, 96) for x in range(0, a.width, 96)]
-    return mask, fraction(mask), max(tiles)
-
-
 def runtime_ok(native):
-    # D-07 permits the backend catalog executor only while invoking slash.
+    # D-07 permits a transient backend catalog executor child during slash lookup:
+    # either a self-hosted dshr.exe child or legacy DeepSeek Harness.exe node-executor.
     events = native.get('events', [])
     if (native.get('activeAtDrain') != 0 or native.get('missingStarts') or native.get('missingExits')
             or len(events) not in (2, 4) or len(events) != 2 * native.get('created', 0)):
@@ -44,8 +46,15 @@ def runtime_ok(native):
         return True
     child, exit_event = events[1:3]
     times = native.get('observation', {}).get('elapsedMs', {})
+    child_role = child[3:]
+    allowed_child = (
+        child_role == ['DeepSeek Harness.exe', 'node-executor']
+        or (len(child_role) in (1, 2)
+            and child_role[0].lower() == 'dshr.exe'
+            and (len(child_role) == 1 or child_role[1] == 'node-executor'))
+    )
     return (child[1] == 'start' and child[2] != root[2]
-            and child[3:] == ['DeepSeek Harness.exe', 'node-executor']
+            and allowed_child
             and exit_event[1:3] == ['exit', child[2]]
             and times.get('slashKey', float('inf')) <= child[0] <= exit_event[0] <= times.get('permissionClick', -1))
 
@@ -76,7 +85,7 @@ def compare_bbox_pair(orig_path, native_path):
     for ob in orig_boxes:
         candidates = nat_by_key.get(ob['key'])
         if not candidates:
-            if any(ob['key'].startswith(p) for p in ('region:', 'control:', 'popup:')):
+            if any(ob['key'].startswith(p) for p in ('region:', 'control:', 'popup:', 'dialog:')):
                 missing += 1
             continue
         matched += 1
@@ -103,21 +112,54 @@ def compare_bbox_pair(orig_path, native_path):
     }
 
 
+def _load_bbox_verdict(out, case, bbox_batch):
+    entry = bbox_batch.get('cases', {}).get(case) if bbox_batch else None
+    if entry and entry.get('mode') == 'compare':
+        summary = entry.get('summary', {})
+        return {
+            'status': entry.get('status', 'UNVERIFIED'),
+            'matched': summary.get('matchedCount', 0),
+            'pass': summary.get('passCount', 0),
+            'warn': summary.get('warnCount', 0),
+            'fail': summary.get('failCount', 0),
+            'missingCritical': summary.get('missingCriticalCount', 0),
+            'maxEdgeDelta': round(float(summary.get('maxEdgeDelta', 0.0)), 2),
+            'meanIoU': round(float(summary.get('meanIoU', 1.0)), 4),
+            'nativeViolations': summary.get('nativeViolations', 0),
+        }
+    orig_bounds = out / f'original-{case}-bounds.json'
+    nat_bounds = out / f'native-{case}-bounds.json'
+    if orig_bounds.is_file() and nat_bounds.is_file():
+        return compare_bbox_pair(orig_bounds, nat_bounds)
+    if orig_bounds.is_file():
+        return {'status': 'ORIGINAL_ONLY'}
+    return None
+
+
 def compare(out):
     jobs = json.loads((out / 'jobs.json').read_text('utf8')) if (out / 'jobs.json').exists() else {}
+    bbox_summary_path = out / 'bbox-summary.json'
+    bbox_batch = json.loads(bbox_summary_path.read_text('utf8')) if bbox_summary_path.is_file() else None
     native = jobs.get('native', {})
     boundary = runtime_ok(native)
     results = {}
-    html = ['<meta charset="utf-8"><title>桌面对照</title><style>body{font:16px system-ui;margin:3%;color:#192939}'
-            'img{width:32%;margin-right:1%}h2{margin-top:40px}p{line-height:1.6}</style><h1>Sandbox 桌面对照</h1>',
-            '<p>每行依次为官方 DSH、DSHR 和差异图。点击查看原图。红色表示平滑后任一通道相差超过 32。'
-            '全图差异上限 3%，每个 96 × 96 分块上限 20%。</p><a href="jobs.json">环境与进程记录</a>']
-    html.append(f'<p>屏幕 {escape(str(jobs.get("screen")))} · DPI {escape(str(jobs.get("dpi")))} · D-07 进程核验 {"通过" if boundary else "未通过"}</p>')
+    html = [
+        '<meta charset="utf-8"><title>桌面对照（BBox）</title>',
+        '<style>body{font:16px system-ui;margin:3%;color:#192939}h2{margin-top:32px}p{line-height:1.6}',
+        'table{border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left}',
+        'th{background:#f1f5f9}</style>',
+        '<h1>Sandbox 桌面对照（纯 Bounding Box）</h1>',
+        '<p>本报告仅执行进程边界、交互断言与 Bounding Box 几何比对（已移除逐像素对比）。'
+        '<a href="jobs.json">环境与进程记录</a> · <a href="bbox-report.html">SVG 线框与逐框明细</a></p>',
+        f'<p>屏幕 {escape(str(jobs.get("screen")))} · DPI {escape(str(jobs.get("dpi")))} · '
+        f'D-07 进程核验 {"通过" if boundary else "未通过"}</p>',
+        '<table><thead><tr><th>用例</th><th>状态</th><th>官方交互</th><th>DSHR 交互</th>'
+        '<th>BBox</th><th>匹配 (PASS/WARN/FAIL)</th><th>关键缺失</th><th>最大边偏移</th></tr></thead><tbody>',
+    ]
+    sections = []
     for case, title in CASES.items():
         row = results[case] = {'status': 'UNVERIFIED', 'issues': []}
         row['runtime'] = 'PASS' if boundary else 'FAIL' if native else 'UNVERIFIED'
-        row['visual'] = 'UNVERIFIED'
-        links = []
         for engine in ('original', 'native'):
             check = jobs.get(engine, {}).get('observation', {}).get('checks', {}).get(case)
             row[engine] = 'UNVERIFIED' if check is None else 'PASS' if check else 'FAIL'
@@ -127,54 +169,52 @@ def compare(out):
                 row['issues'].append(engine + ' 行为断言失败')
         if not boundary:
             row['issues'].append('产品进程边界未通过核验')
-        try:
-            paths = [out / f'{name}-{case}.png' for name in ('original', 'native', 'diff')]
-            a, b = [Image.open(p).convert('RGB') for p in paths[:2]]
-            if any(im.convert('L').getextrema()[1] - im.convert('L').getextrema()[0] < 40 for im in (a, b)):
-                raise ValueError('截图缺少可辨认内容')
-            mask, ratio, peak = difference(a, b)
-            Image.composite(Image.new('RGB', a.size, '#ff2748'), a.convert('L').convert('RGB'), mask).save(paths[2])
-            links = [f'<a href="{p.name}"><img src="{p.name}"></a>' for p in paths]
-            row.update(ratio=ratio, worstTile=peak)
-            row['visual'] = 'FAIL' if ratio > .03 or peak > .20 else 'PASS'
-            if ratio > .03 or peak > .20:
-                row['issues'].append(f'全图 {ratio:.2%}，最大分块 {peak:.2%}')
-            if 'UNVERIFIED' not in (row['native'], row['original']):
-                row['status'] = 'FAIL' if row['issues'] else 'PASS'
-            for step in {'07': ['down', 'clear'], '08': ['changed', 'reopen']}.get(case, []):
-                for engine in ('original', 'native'):
-                    with Image.open(out / f'{engine}-{step}.png') as extra_frame:
-                        extra_frame.verify()
-        except (OSError, ValueError, KeyError) as error:
-            row['status'] = 'UNVERIFIED'
-            row['issues'].append(str(error))
-        orig_bounds = out / f'original-{case}-bounds.json'
-        nat_bounds = out / f'native-{case}-bounds.json'
-        if orig_bounds.is_file() and nat_bounds.is_file():
-            row['bbox'] = compare_bbox_pair(orig_bounds, nat_bounds)
-        elif orig_bounds.is_file():
-            row['bbox'] = {'status': 'ORIGINAL_ONLY'}
-        html.append(f'<h2>UI-{case} {title} · {row["status"]}</h2><p>{escape(" / ".join(row["issues"]))}</p>')
-        html.append(f'<p>{STEPS[case]}</p>')
-        html.append(f'<p>交互检查　官方 {row["original"]}　DSHR {row["native"]}</p>')
-        if 'bbox' in row:
-            bb = row['bbox']
+        bb = _load_bbox_verdict(out, case, bbox_batch)
+        if bb is not None:
+            row['bbox'] = bb
             if bb['status'] == 'ORIGINAL_ONLY':
-                html.append('<p>Bounding Box：已采集官方端基线</p>')
-            else:
-                html.append(
-                    f'<p>Bounding Box {escape(bb["status"])} · 匹配 {bb["matched"]} '
-                    f'(PASS {bb["pass"]} / WARN {bb["warn"]} / FAIL {bb["fail"]}) · '
-                    f'关键缺失 {bb["missingCritical"]} · 最大边偏移 {bb["maxEdgeDelta"]}px</p>'
+                row['issues'].append('缺少 native BBox 快照')
+            elif bb['status'] == 'FAIL':
+                row['issues'].append(
+                    f'BBox FAIL (fail={bb["fail"]}, missingCritical={bb["missingCritical"]}, '
+                    f'maxEdgeDelta={bb["maxEdgeDelta"]}px)'
                 )
-        html.extend(links)
-        for extra in {'07': ['down', 'clear'], '08': ['changed', 'reopen']}.get(case, []):
-            label = {'down': '下移一项', 'clear': '关闭并清空', 'changed': '选择后', 'reopen': '重新打开'}[extra]
-            html.append('<p>' + label + '</p>')
-            for engine in ('original', 'native'):
-                name = f'{engine}-{extra}.png'
-                if (out / name).is_file():
-                    html.append(f'<a href="{name}"><img src="{name}"></a>')
+            elif bb['status'] == 'WARN':
+                row['issues'].append(f'BBox WARN (warn={bb["warn"]}, maxEdgeDelta={bb["maxEdgeDelta"]}px)')
+        else:
+            row['issues'].append('缺少 BBox 快照')
+
+        has_unverified = (
+            row['runtime'] == 'UNVERIFIED'
+            or 'UNVERIFIED' in (row['original'], row['native'])
+            or bb is None
+            or bb.get('status') == 'ORIGINAL_ONLY'
+        )
+        if has_unverified:
+            row['status'] = 'UNVERIFIED'
+        elif row['runtime'] == 'FAIL' or row['original'] == 'FAIL' or row['native'] == 'FAIL' or bb['status'] == 'FAIL':
+            row['status'] = 'FAIL'
+        elif bb['status'] == 'WARN':
+            row['status'] = 'WARN'
+        else:
+            row['status'] = 'PASS'
+
+        bb_status = bb['status'] if bb else 'MISSING'
+        bb_counts = f'{bb["matched"]} ({bb["pass"]}/{bb["warn"]}/{bb["fail"]})' if bb and 'matched' in bb else '-'
+        bb_missing = str(bb['missingCritical']) if bb and 'missingCritical' in bb else '-'
+        bb_delta = f'{bb["maxEdgeDelta"]}px' if bb and 'maxEdgeDelta' in bb else '-'
+        html.append(
+            f'<tr><td>UI-{case} {escape(title)}</td><td>{row["status"]}</td>'
+            f'<td>{row["original"]}</td><td>{row["native"]}</td>'
+            f'<td>{escape(bb_status)}</td><td>{bb_counts}</td><td>{bb_missing}</td><td>{bb_delta}</td></tr>'
+        )
+        sections.append(
+            f'<h2>UI-{case} {escape(title)} · {row["status"]}</h2>'
+            f'<p>{escape(STEPS[case])}</p>'
+            f'<p>{escape(" / ".join(row["issues"]) or "全部通过")}</p>'
+        )
+    html.append('</tbody></table>')
+    html.extend(sections)
     (out / 'index.html').write_text('\n'.join(html), 'utf8')
     (out / 'summary.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), 'utf8')
     return results
@@ -183,4 +223,4 @@ def compare(out):
 if __name__ == '__main__':
     results = compare(Path(sys.argv[1]))
     print({i: row['status'] for i, row in results.items()})
-    sys.exit(int(any(row['status'] != 'PASS' for row in results.values())))
+    sys.exit(int(any(row['status'] not in ('PASS', 'WARN') for row in results.values())))

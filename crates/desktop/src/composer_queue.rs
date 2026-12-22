@@ -27,6 +27,10 @@ struct StagedInput {
 }
 
 impl ComposerQueue {
+    pub(super) fn is_empty(&self) -> bool {
+        self.rows.is_empty() && self.next_step.is_empty() && self.staged.is_empty()
+    }
+
     pub(super) fn submission_pending(&self) -> bool {
         !self.staged.is_empty()
     }

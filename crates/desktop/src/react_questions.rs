@@ -3,7 +3,7 @@ use std::{rc::Rc, sync::mpsc};
 use dshr_agent_core::{PlanReviewDecision, QuestionAnswer, QuestionClaim, QuestionDecision};
 use gpui::{Context, Div, Subscription, Window, div, prelude::*};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
-use rok_ui::prelude::{ActiveTheme, Button, InputEvent};
+use rok_ui::prelude::{ActiveTheme, InputEvent};
 use serde_json::{Value, json};
 
 use crate::{
@@ -378,39 +378,11 @@ impl Conversation {
         self.sync_question_client(cx);
         let client = &mut self.react_questions;
         if client.selected.is_none() {
-            if !self.ui_preferences.question_client {
-                return None;
-            }
-            let hidden = self
-                .questions
-                .iter()
-                .rfind(|panel| !panel.visible && !panel.awaiting_checkpoint)?;
-            let id = hidden.request.call_id.clone();
-            return Some(
-                div().child(
-                    Button::new("reopen-question")
-                        .label("继续答复")
-                        .small()
-                        .outline()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(panel) = this
-                                .questions
-                                .iter_mut()
-                                .find(|panel| panel.request.call_id == id)
-                            {
-                                panel.visible = true;
-                                cx.notify();
-                            }
-                        })),
-                ),
-            );
+            return None;
         }
         if client.surface.tree.is_none() {
-            let status = client.client.error.as_ref().map_or_else(
-                || "正在加载原版卡片…".into(),
-                |error| format!("无法加载原版卡片：{error}"),
-            );
-            return Some(div().text_sm().child(status));
+            let error = client.client.error.as_ref()?;
+            return Some(div().text_sm().child(format!("无法加载原版卡片：{error}")));
         }
         client.activation.get_or_insert_with(|| {
             cx.observe_window_activation(window, |this, window, _| {

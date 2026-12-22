@@ -47,7 +47,7 @@ pub(super) fn run() -> io::Result<()> {
     loop {
         match lease.try_lock() {
             Ok(()) => {
-                super::run_desktop(Some(WindowKey(key)));
+                super::run_desktop(WindowKey(key));
                 return Ok(());
             }
             Err(TryLockError::Error(error)) => return Err(error),

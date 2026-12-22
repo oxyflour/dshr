@@ -211,12 +211,8 @@ impl Conversation {
                 }
                 .render(tree, cx),
             );
-        } else {
-            let status = self.react_approval.client.error.as_ref().map_or_else(
-                || "正在加载原版审批…".into(),
-                |error| format!("无法加载原版审批：{error}"),
-            );
-            panel = panel.child(div().text_sm().child(status));
+        } else if let Some(error) = self.react_approval.client.error.as_ref() {
+            panel = panel.child(div().text_sm().child(format!("无法加载原版审批：{error}")));
         }
         Some(div().w_full().min_w_0().flex().flex_col().child(panel))
     }

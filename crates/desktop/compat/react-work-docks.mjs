@@ -96,6 +96,7 @@ export function registerWorkDocks(host, slots, archive, components) {
     }, [view]);
     return jsx(queue.component, {
       ...services, renderFactorySlot, t: locale.bind(queue.descriptor.locale),
+      appendToDraft: services.appendToDraft ?? (() => {}),
       useProjection: () => ({ 'next-turn': snapshot.rows }),
       useSession: select => select({ running: snapshot.running, pendingSubmissions: snapshot.pending,
         subagent: snapshot.mutable ? null : { address: { mode: 'readonly' } } }),

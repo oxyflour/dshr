@@ -2,8 +2,8 @@ use std::{
     collections::HashMap,
     fs::File,
     io::{self, Read, Seek, SeekFrom},
-    path::Path,
-    sync::OnceLock,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use ring::digest::{SHA256, digest};
@@ -36,9 +36,31 @@ struct Entry {
 pub(super) struct Archive<'a> {
     file: File,
     index: &'a Index,
+    cache: HashMap<String, Arc<[u8]>>,
 }
 
+const MAX_CACHED_ENTRY_BYTES: usize = 8 * 1024 * 1024;
+
 impl Archive<'static> {
+    pub(super) fn open_shared(path: &Path) -> io::Result<Arc<Mutex<Self>>> {
+        type SharedMap = HashMap<PathBuf, (u64, Arc<Mutex<Archive<'static>>>)>;
+        static SHARED: OnceLock<Mutex<SharedMap>> = OnceLock::new();
+        let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        let len = std::fs::metadata(path)?.len();
+        let map = SHARED.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Ok(guard) = map.lock()
+            && let Some((cached_len, archive)) = guard.get(&key)
+            && *cached_len == len
+        {
+            return Ok(Arc::clone(archive));
+        }
+        let opened = Arc::new(Mutex::new(Self::open(path)?));
+        if let Ok(mut guard) = map.lock() {
+            guard.insert(key, (len, Arc::clone(&opened)));
+        }
+        Ok(opened)
+    }
+
     pub(super) fn open(path: &Path) -> io::Result<Self> {
         let file = File::open(path)?;
         let size = file.metadata()?.len();
@@ -50,7 +72,11 @@ impl Archive<'static> {
         if size != index.size {
             return Err(io::Error::other("Desktop 与锁定版本不一致"));
         }
-        let mut archive = Self { file, index };
+        let mut archive = Self {
+            file,
+            index,
+            cache: HashMap::new(),
+        };
         for path in [
             "package.json",
             "dsh/desktop-runtime.json",
@@ -69,11 +95,21 @@ impl Archive<'_> {
             .files
             .get(path)
             .ok_or_else(|| io::Error::other("未声明的 Desktop 资源"))?;
+        if !digest.is_empty() && digest != entry.sha256 {
+            return Err(io::Error::other(format!("Desktop 资源校验失败 {path}")));
+        }
+        if let Some(cached) = self.cache.get(path) {
+            return Ok(cached.to_vec());
+        }
         self.file.seek(SeekFrom::Start(entry.offset))?;
         let mut bytes = vec![0; entry.size];
         self.file.read_exact(&mut bytes)?;
-        if (!digest.is_empty() && digest != entry.sha256) || sha256(&bytes) != entry.sha256 {
+        if sha256(&bytes) != entry.sha256 {
             return Err(io::Error::other(format!("Desktop 资源校验失败 {path}")));
+        }
+        if bytes.len() <= MAX_CACHED_ENTRY_BYTES {
+            self.cache
+                .insert(path.to_owned(), Arc::from(bytes.as_slice()));
         }
         Ok(bytes)
     }
@@ -147,6 +183,7 @@ mod tests {
         let mut archive = Archive {
             file,
             index: &index,
+            cache: HashMap::new(),
         };
         assert!(archive.verified("../client", "").is_err());
         assert!(archive.verified("client", "").is_err());

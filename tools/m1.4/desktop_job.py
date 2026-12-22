@@ -1,6 +1,8 @@
 """Observe a suspended desktop process from launch to Job drain."""
 import _winapi
 import concurrent.futures
+import msvcrt
+import os
 import threading
 import ctypes as c
 from ctypes import wintypes as wt
@@ -153,7 +155,7 @@ def observe_events(job, port, started, stop, classify, handles):
     raise RuntimeError('job did not drain')
 
 
-def measure(args, env, workspace, interact, *, classify=False, pass_job=False, start_barrier=None, crash_owner=False):
+def measure(args, env, workspace, interact, *, classify=False, pass_job=False, start_barrier=None, crash_owner=False, stderr_path=None):
     job = wt.HANDLE(check(kernel.CreateJobObjectW(None, None)))
     port = wt.HANDLE(check(kernel.CreateIoCompletionPort(wt.HANDLE(-1), None, 0, 1)))
     association = (wt.HANDLE * 2)(1, port)
@@ -164,9 +166,30 @@ def measure(args, env, workspace, interact, *, classify=False, pass_job=False, s
     with concurrent.futures.ThreadPoolExecutor(1) as pool:
         try:
             started = time.monotonic()
-            process, thread, pid, _ = _winapi.CreateProcess(
-                str(args[0]), subprocess.list2cmdline(args), None, None, False,
-                4, env, str(workspace), subprocess.STARTUPINFO())
+            si = subprocess.STARTUPINFO()
+            inherit = False
+            stderr_fd = None
+            if stderr_path is not None:
+                Path(stderr_path).parent.mkdir(parents=True, exist_ok=True)
+                stderr_fd = os.open(
+                    str(stderr_path),
+                    os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0),
+                    0o600,
+                )
+                log_handle = msvcrt.get_osfhandle(stderr_fd)
+                check(kernel.SetHandleInformation(wt.HANDLE(log_handle), 1, 1))
+                si.dwFlags |= _winapi.STARTF_USESTDHANDLES
+                si.hStdOutput = log_handle
+                si.hStdError = log_handle
+                si.hStdInput = _winapi.GetStdHandle(_winapi.STD_INPUT_HANDLE)
+                inherit = True
+            try:
+                process, thread, pid, _ = _winapi.CreateProcess(
+                    str(args[0]), subprocess.list2cmdline(args), None, None, inherit,
+                    4, env, str(workspace), si)
+            finally:
+                if stderr_fd is not None:
+                    os.close(stderr_fd)
             handles.extend([process, thread])
             if not kernel.AssignProcessToJobObject(job, wt.HANDLE(process)):
                 error = c.WinError(c.get_last_error())

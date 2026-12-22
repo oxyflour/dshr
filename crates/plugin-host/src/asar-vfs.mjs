@@ -1,11 +1,14 @@
 // Read-only single-file ASAR VFS preload for the embedded libnode worker.
 // Automatically derives the archive path from process.argv (no extra env var).
+import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import module from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import workerThreads from 'node:worker_threads';
 
 globalThis.__dshrEmbeddedNodeWorker = true;
+const vfsModuleUrl = import.meta.url;
 
 function findAsarFromArgv(args) {
   for (const raw of args) {
@@ -22,8 +25,9 @@ function findAsarFromArgv(args) {
   return null;
 }
 
-const asarPath = findAsarFromArgv(process.argv.slice(1));
+const asarPath = globalThis.__dshrAsarPath || findAsarFromArgv(process.argv.slice(1));
 if (asarPath && fs.existsSync(asarPath)) {
+  globalThis.__dshrAsarPath = asarPath;
   installAsarVfs(asarPath);
 }
 
@@ -249,7 +253,6 @@ function installAsarVfs(asarPath) {
   };
   fs.promises.readdir = async (p, options) => fs.readdirSync(p, options);
   fs.promises.realpath = async (p, options) => fs.realpathSync(p, options);
-  if (typeof module.syncBuiltinESMExports === 'function') module.syncBuiltinESMExports();
 
   function readJson(rel) {
     const entry = lookup(rel);
@@ -437,6 +440,177 @@ function installAsarVfs(asarPath) {
     };
   }
 
+  function isEsmAsarFile(rel) {
+    if (rel.endsWith('.mjs')) return true;
+    if (rel.endsWith('.cjs') || rel.endsWith('.json')) return false;
+    if (rel.endsWith('.js')) {
+      const parts = rel.split('/').slice(0, -1);
+      while (parts.length) {
+        const pkgRel = [...parts, 'package.json'].join('/');
+        const pkgEntry = lookup(pkgRel);
+        if (pkgEntry && !pkgEntry.files) {
+          const pkg = JSON.parse(readAsarEntry(pkgRel, pkgEntry, 'utf8'));
+          return pkg.type === 'module';
+        }
+        parts.pop();
+      }
+    }
+    return false;
+  }
+
+  const stripEvalExecArgv = argv => {
+    const out = [];
+    for (let i = 0; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === '-e' || a === '--eval' || a === '-p' || a === '--print') {
+        i++;
+        continue;
+      }
+      if (a.startsWith('--eval=') || a.startsWith('--print=') || a.startsWith('--input-type=')) continue;
+      if (a === '--input-type') {
+        i++;
+        continue;
+      }
+      out.push(a);
+    }
+    return out;
+  };
+
+  const OrigWorker = workerThreads.Worker;
+  class AsarWorker extends OrigWorker {
+    constructor(filename, options) {
+      if (!options?.eval && filename != null) {
+        const raw = filename instanceof URL ? fileURLToPath(filename) : String(filename);
+        const hit = splitAsar(raw);
+        if (hit) {
+          const resolved = resolveFileOrDir(hit.rel) ?? hit.rel;
+          const targetPath = resolvedDiskPath(resolved);
+          const isEsm = isEsmAsarFile(resolved);
+          const loadTarget = isEsm
+            ? `import(${JSON.stringify(pathToFileURL(targetPath).href)})`
+            : `import('node:module').then(({ createRequire }) => createRequire(${JSON.stringify(targetPath)})(${JSON.stringify(targetPath)}))`;
+          const code = [
+            `globalThis.__dshrAsarPath = ${JSON.stringify(asarPath)};`,
+            `import(${JSON.stringify(vfsModuleUrl)}).then(() => ${loadTarget}).catch(err => { setImmediate(() => { throw err; }); });`,
+          ].join('\n');
+          const execArgv = options?.execArgv ?? stripEvalExecArgv(process.execArgv);
+          super(code, { ...options, eval: true, execArgv });
+          return;
+        }
+      }
+      super(filename, options);
+    }
+  }
+  workerThreads.Worker = AsarWorker;
+
+  const selfExecLower = path.resolve(process.execPath).toLowerCase();
+  const isSelfExec = cmd => typeof cmd === 'string' && path.resolve(cmd).toLowerCase() === selfExecLower;
+  const mapUnpackedExecutable = cmd => {
+    if (typeof cmd !== 'string') return cmd;
+    const hit = splitAsar(cmd);
+    if (hit && lookup(hit.rel)?.unpacked) return unpackedPath(hit.rel);
+    return cmd;
+  };
+  const rewriteSelfExec = (cmd, args) => {
+    const mapped = mapUnpackedExecutable(cmd);
+    if (isSelfExec(mapped)) {
+      const list = Array.isArray(args) ? [...args] : [];
+      if (list[0] !== '--internal-node-worker') {
+        list.unshift('--internal-node-worker', '--dshr-asar-preload');
+      }
+      return [mapped, list];
+    }
+    return [mapped, args];
+  };
+
+  const origSpawn = childProcess.spawn;
+  childProcess.spawn = function spawn(command, args, options) {
+    if (args !== undefined && !Array.isArray(args)) {
+      const [cmd, nextArgs] = rewriteSelfExec(command, []);
+      if (nextArgs.length) return origSpawn.call(this, cmd, nextArgs, args);
+      return origSpawn.call(this, cmd, args);
+    }
+    const [cmd, nextArgs] = rewriteSelfExec(command, args ?? []);
+    return options === undefined
+      ? origSpawn.call(this, cmd, nextArgs)
+      : origSpawn.call(this, cmd, nextArgs, options);
+  };
+
+  const origSpawnSync = childProcess.spawnSync;
+  childProcess.spawnSync = function spawnSync(command, args, options) {
+    if (args !== undefined && !Array.isArray(args)) {
+      const [cmd, nextArgs] = rewriteSelfExec(command, []);
+      if (nextArgs.length) return origSpawnSync.call(this, cmd, nextArgs, args);
+      return origSpawnSync.call(this, cmd, args);
+    }
+    const [cmd, nextArgs] = rewriteSelfExec(command, args ?? []);
+    return options === undefined
+      ? origSpawnSync.call(this, cmd, nextArgs)
+      : origSpawnSync.call(this, cmd, nextArgs, options);
+  };
+
+  const origExecFile = childProcess.execFile;
+  childProcess.execFile = function execFile(file, args, options, callback) {
+    if (Array.isArray(args)) {
+      const [cmd, nextArgs] = rewriteSelfExec(file, args);
+      return origExecFile.call(this, cmd, nextArgs, options, callback);
+    }
+    const [cmd, nextArgs] = rewriteSelfExec(file, []);
+    if (nextArgs.length) {
+      return origExecFile.call(this, cmd, nextArgs, args, options);
+    }
+    return origExecFile.call(this, cmd, args, options, callback);
+  };
+
+  const origExecFileSync = childProcess.execFileSync;
+  childProcess.execFileSync = function execFileSync(file, args, options) {
+    if (Array.isArray(args)) {
+      const [cmd, nextArgs] = rewriteSelfExec(file, args);
+      return options === undefined
+        ? origExecFileSync.call(this, cmd, nextArgs)
+        : origExecFileSync.call(this, cmd, nextArgs, options);
+    }
+    const [cmd, nextArgs] = rewriteSelfExec(file, []);
+    if (nextArgs.length) {
+      return args === undefined
+        ? origExecFileSync.call(this, cmd, nextArgs)
+        : origExecFileSync.call(this, cmd, nextArgs, args);
+    }
+    return args === undefined
+      ? origExecFileSync.call(this, cmd)
+      : origExecFileSync.call(this, cmd, args);
+  };
+
+  const origFork = childProcess.fork;
+  childProcess.fork = function fork(modulePath, args, options) {
+    let forkArgs = args;
+    let forkOpts = options;
+    if (args !== undefined && !Array.isArray(args)) {
+      forkOpts = args;
+      forkArgs = [];
+    }
+    const opts = { ...forkOpts };
+    let target = modulePath;
+    if (typeof modulePath === 'string' || modulePath instanceof URL) {
+      const raw = modulePath instanceof URL ? fileURLToPath(modulePath) : modulePath;
+      const hit = splitAsar(raw);
+      if (hit) {
+        const resolved = resolveFileOrDir(hit.rel) ?? hit.rel;
+        target = resolvedDiskPath(resolved);
+      }
+    }
+    const execPath = opts.execPath ?? process.execPath;
+    if (isSelfExec(execPath)) {
+      const execArgv = opts.execArgv ? [...opts.execArgv] : stripEvalExecArgv(process.execArgv);
+      if (execArgv[0] !== '--internal-node-worker') {
+        execArgv.unshift('--internal-node-worker', '--dshr-asar-preload');
+      }
+      opts.execPath = execPath;
+      opts.execArgv = execArgv;
+    }
+    return origFork.call(this, target, forkArgs ?? [], opts);
+  };
+
   if (typeof module.registerHooks === 'function') {
     module.registerHooks({
       resolve(specifier, context, nextResolve) {
@@ -449,7 +623,8 @@ function installAsarVfs(asarPath) {
         if (context.parentURL?.startsWith('file:') && !module.isBuiltin(specifier)) {
           const parentHit = splitAsar(new URL(context.parentURL));
           if (parentHit) {
-            const resolved = resolveInAsar(specifier, parentHit.rel, true);
+            const isEsm = !context.conditions?.includes('require');
+            const resolved = resolveInAsar(specifier, parentHit.rel, isEsm);
             if (resolved) {
               return { url: pathToFileURL(resolvedDiskPath(resolved)).href, shortCircuit: true };
             }
@@ -467,20 +642,7 @@ function installAsarVfs(asarPath) {
               let format = 'module';
               if (filePath.endsWith('.cjs')) format = 'commonjs';
               else if (filePath.endsWith('.json')) format = 'json';
-              else if (filePath.endsWith('.js')) {
-                const parts = hit.rel.split('/').slice(0, -1);
-                format = 'commonjs';
-                while (parts.length) {
-                  const pkgRel = [...parts, 'package.json'].join('/');
-                  const pkgEntry = lookup(pkgRel);
-                  if (pkgEntry && !pkgEntry.files) {
-                    const pkg = JSON.parse(readAsarEntry(pkgRel, pkgEntry, 'utf8'));
-                    if (pkg.type === 'module') format = 'module';
-                    break;
-                  }
-                  parts.pop();
-                }
-              }
+              else if (filePath.endsWith('.js')) format = isEsmAsarFile(hit.rel) ? 'module' : 'commonjs';
               const source = readAsarEntry(hit.rel, entry, 'utf8');
               return { format, source, shortCircuit: true };
             }
@@ -490,4 +652,6 @@ function installAsarVfs(asarPath) {
       },
     });
   }
+
+  if (typeof module.syncBuiltinESMExports === 'function') module.syncBuiltinESMExports();
 }

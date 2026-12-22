@@ -1,6 +1,6 @@
 # 运行时与 DSH 兼容规格草案
 
-`S-0001` · `0.374-draft` · `draft`
+`S-0001` · `0.375-draft` · `draft`
 
 适用于 M0 的 Rust Core 与 DSH 后端兼容，以及 M1 的桌面兼容。M2 将另立原生模块规格，沿用本文件中已经验证的能力与回归用例。[框架提案](../proposal/0001-framework-direction.md) · [M0 性能优先提案](../proposal/0004-m0-performance-first.md) · [里程碑计划](../plan/roadmap.md)
 
@@ -22,6 +22,7 @@
 - **D-07.3e** 等待沙箱升级审批时中止整个回合，Core 只结算一次审批和工具结果，回执错误为 `AbortError` / `ABORTED`，回合以 `aborted` 结束。仅取消审批且回合未中止时保留 `SANDBOX_ESCALATION_CANCELLED`。两种情况均不得执行待批操作。用临时文件和重开后的会话日志验证。
 - **D-07.3f** 桌面 read_image 对已授权文件沿用 R-26。自动后端无法直接接纳时，允许使用已绑定的锁定桌面附件运行时处理已读字节。提供方明确报告请求超过可用上下文大小时按 CONTEXT_WINDOW_EXCEEDED 处理，沿用现有压缩策略，不得重放已完成的工具调用。核对持久附件摘要、调用 ID、压缩记录和重开结果。
 - **D-07.4** 验收同时检查静态启动入口、从启动到退出的进程创建记录和真实交互。覆盖空白、历史、多窗口、切换、审批、提问、轨迹、设置、插件启停、MCP、定时任务、异常恢复和退出。核对首次可操作时间、进程树内存、菜单变更重开、单次写入和迟到事件。任何瞬时违例、仅占位、禁用功能或测试替身均不能通过产品验收。既有违例在 M1-RT 逐项消除，禁止扩大范围。
+- **D-07.5** 2026-12-19 · [P-0013](../proposal/0013-full-plugin-defined-ui.md)。全部业务界面布局与交互表面（左侧栏、会话头、全局三栏与响应式布局、右侧栏、设置、消息与工具卡片）统一由锁定版上游 DSH React Client 插件在进程内 `dshr-node-ui` 驱动，复用共享已校验 `Archive` 单例与编译脚本缓存，不再在 Rust 或适配脚本中重写品牌、设置入口、会话头 Tab、活动下拉菜单或右侧业务面板。Rust/GPUI 仅保留操作系统宿主壳（Windows 自定义标题栏与菜单、原生系统文件/目录对话框、单实例管理）与原子原生叶节点（Windows CJK IME `Input`/`Textarea`、`Markdown`/高亮/公式叶节点、GPUI 原生虚拟列表容器原语、`vt100` 终端画布、隔离 CEF `SidebarWebView` 网页视口、WinRT PDF 页图栅格化）。验收涵盖边界测试（`runtime-boundary.test.mjs`）、React 兼容与嵌入 `libnode` 回归（`check-embedded-react.mjs`）、Rust 桌面单测与构建、单进程冷启动以及启动与滚动回归核对。
 
 ## 基线和兼容矩阵
 

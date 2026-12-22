@@ -99,6 +99,7 @@ pub(super) struct ReactComposer {
     pub(super) client: HostedClient,
     tree_serial: u64,
     selection: Option<(TurnScope, bool)>,
+    last_sync_hash: Option<u64>,
     snapshot: Value,
     tree: Option<Node>,
     inputs: [TextField; EDITOR_SEATS.len()],
@@ -139,6 +140,7 @@ impl ReactComposer {
             client: HostedClient::default(),
             tree_serial: 0,
             selection: None,
+            last_sync_hash: None,
             snapshot: Value::Null,
             tree: None,
             inputs,
@@ -288,6 +290,56 @@ impl Conversation {
             .composer_scope()
             .filter(|_| !self.closing)
             .map(|scope| (scope, cx.theme().mode.is_dark()));
+        let fast_hash = selected.as_ref().and_then(|sel| {
+            use std::hash::{Hash, Hasher};
+            if self.goal.is_some()
+                || !self.todos.rows.is_empty()
+                || !self.queue.is_empty()
+                || self.has_draft_attachments()
+                || self.plan.active
+                || self.plan.pending
+                || self.composer_text.has_references()
+            {
+                return None;
+            }
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            sel.hash(&mut hasher);
+            self.composer.read(cx).text().as_ref().hash(&mut hasher);
+            self.is_archived().hash(&mut hasher);
+            self.composer_enabled().hash(&mut hasher);
+            self.is_blank_conversation().hash(&mut hasher);
+            self.cancellation
+                .as_ref()
+                .map(|token| token.is_cancelled())
+                .hash(&mut hasher);
+            self.composer_submission_pending().hash(&mut hasher);
+            self.can_continue().hash(&mut hasher);
+            self.react_input_menu_open().hash(&mut hasher);
+            self.accepts_attachments().hash(&mut hasher);
+            (self.ui_preferences.busy_enter == InputPlacement::Steer).hash(&mut hasher);
+            let model = self.current_model();
+            model.provider.hash(&mut hasher);
+            model.model.hash(&mut hasher);
+            let ctx_usage = self
+                .messages
+                .stats
+                .context_usage_for(&model.provider, &model.model);
+            ctx_usage
+                .map(|u| (u.used, u.capacity, u.system, u.tools, u.messages))
+                .hash(&mut hasher);
+            Some(hasher.finish())
+        });
+        if fast_hash.is_some()
+            && self.react_composer.selection == selected
+            && self.react_composer.last_sync_hash == fast_hash
+            && self.react_composer.focus_after_dialog.is_none()
+            && !self.react_composer.focus_draft
+            && self.react_composer.requested_focus.is_none()
+            && self.react_composer.client.worker.is_some()
+            && self.react_composer.client.error.is_none()
+        {
+            return;
+        }
         let snapshot = selected
             .as_ref()
             .map(|_| {
@@ -308,6 +360,7 @@ impl Conversation {
             })
             .unwrap_or(Value::Null);
         let client = &mut self.react_composer;
+        client.last_sync_hash = fast_hash;
         if client.selection != selected {
             let keep_bar = matches!(
                 (&client.selection, &selected),

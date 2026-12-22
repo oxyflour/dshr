@@ -15,7 +15,7 @@ export function jobMenu(host) {
     isTrigger: props => props['aria-expanded'] !== undefined && props.onPointerEnter !== undefined });
 }
 
-export function registerJobList(host, locale) {
+export function registerJobList(host, locale, sessionPanel) {
   const { jsx } = host;
   const { render, MenuSurface, mount } = jobMenu(host);
   const libraries = host.load({
@@ -27,15 +27,56 @@ export function registerJobList(host, locale) {
     '@deepseek-ai/dsh-api-gateway/client': { RemoteStreamCarrierError: StreamInterrupted },
   }, components: { MenuSurface } });
 
+  function shareObserver(observer) {
+    const listeners = new Set();
+    let stop = null;
+    return {
+      getSnapshot: () => observer.getSnapshot(),
+      subscribe(listener) {
+        listeners.add(listener);
+        if (!stop) stop = observer.subscribe(() => { for (const fn of [...listeners]) fn(); });
+        return () => {
+          listeners.delete(listener);
+          if (listeners.size === 0 && stop) { const fn = stop; stop = null; fn(); }
+        };
+      },
+    };
+  }
+
+  const emptyObserver = { getSnapshot: () => [], subscribe: () => () => {} };
+
+  let activeActivityRelease = null;
+
   function bind(view, session, lifetime) {
     const relay = (command, signal) => host.requestAction(view, 'jobCommand', { session, command }, { session, signal });
     const transport = jobTransport(session, relay, lifetime);
     const content = 'conversation.session.panel.activity.item.content';
     let activity;
+    let sharedActivity;
     const ctx = createClientContext({
       locale: { ...locale, ...createSnapshotStore({ revision: 0, active: 'zh' }) },
-      slots: createSlots([actions, content]),
-      sessionPanelActivities: { register(source) { activity = source; return () => { activity = undefined; }; } },
+      slots: sessionPanel?.slots ?? createSlots([actions, content]),
+      sessionPanelActivities: { register(source) {
+        activity = source;
+        if (activeActivityRelease) {
+          const prev = activeActivityRelease;
+          activeActivityRelease = null;
+          prev();
+        }
+        const getShared = () => (sharedActivity ??= shareObserver(source.observe(session)));
+        const release = sessionPanel?.registerActivity({
+          ...source,
+          observe: id => (id === session ? getShared() : emptyObserver),
+        });
+        activeActivityRelease = release ?? null;
+        return () => {
+          activity = undefined;
+          if (activeActivityRelease === release) {
+            activeActivityRelease = null;
+            release?.();
+          }
+        };
+      } },
       uiSession: { whenAccess(id, permission, run) {
         return id === session && permission === 'job/kill' ? run() : () => {};
       } },
@@ -71,7 +112,8 @@ export function registerJobList(host, locale) {
     ctx.plugin(libraries.get('jobs'));
     if (activity) {
       const entry = ctx.slots.get(content, activity.id);
-      return { activity: activity.observe(session), entry, commands: entry.descriptor.inject(),
+      const observed = sharedActivity ??= shareObserver(activity.observe(session));
+      return { activity: observed, entry, commands: entry.descriptor.inject(),
         title: activity.title(), dispose: ctx.dispose };
     }
     const entry = ctx.slots.get(actions, 'job-list');

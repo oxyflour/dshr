@@ -8,6 +8,9 @@ import { registerSidebarNavigation } from './react-sidebar-navigation.mjs';
 import { registerSidebarSettings } from './react-sidebar-settings.mjs';
 import { registerSidebarCorner } from './react-sidebar-corner.mjs';
 import { registerSessionHeaderMenu } from './react-session-header-menu.mjs';
+import { registerSessionPanel } from './react-session-panel.mjs';
+import { registerLayout } from './react-layout.mjs';
+import { registerSidebarRight } from './react-sidebar-right.mjs';
 import { registerSubagentCatalog } from './react-subagent-catalog.mjs';
 import { registerJobList } from './react-job-list.mjs';
 import { registerScheduleCatalog } from './react-schedule-catalog.mjs';
@@ -132,31 +135,25 @@ export function createWorkspaceClient(host, archive) {
     if (typeof tag !== 'string') return jsx(tag, props, key);
     const classes = props.className?.split(/\s+/) ?? [];
     let style = props.style;
-    const group = classes.includes('GAkraW_groupSection');
+    const group = Boolean(props.style && Object.hasOwn(props.style, '--dsh-workspace-indent') && !props['data-row-key']);
     const row = /^(workspace|session):/.exec(props['data-row-key'])?.[1];
     const marker = ['wnFoaW_dropBefore', 'GAkraW_workspaceDropBefore'].some(name => classes.includes(name)) ? 'before'
       : ['wnFoaW_dropAfter', 'GAkraW_workspaceDropAfter'].some(name => classes.includes(name)) ? 'after' : undefined;
+    if (group) {
+      style = { ...style, flexDirection: 'column', fullWidth: true };
+    }
+    if (classes.includes('GAkraW_root')) {
+      style = { ...style, flexDirection: 'column', flexGrow: true, flexNone: false, minHeight: 0, fullWidth: true };
+    }
     if (props['data-sidebar-list-area'] !== undefined) {
-      style = { ...style, fullWidth: true, scroll: true, marginLeft: 0, marginRight: 0, paddingLeft: 0, paddingRight: 0 };
+      style = { ...style, fullWidth: true, flexGrow: true, minHeight: 0, scroll: true, marginLeft: 0, marginRight: 0, paddingLeft: 0, paddingRight: 0 };
     }
     if (classes.includes('GAkraW_searchInput')) {
       if (props.tabIndex === -1) return null;
       style = { ...style, width: null, flexGrow: true, minHeight: 26 };
     }
-    if (classes.includes('GAkraW_searchSlot')) {
-      style = {
-        ...style,
-        marginLeftAuto: false,
-        ...(!classes.includes('GAkraW_searchSlotExpanded') ? { width: 28, flexGrow: false, flexNone: true } : {}),
-      };
-    }
     if (classes.includes('GAkraW_sectionLabel') && !classes.includes('GAkraW_sectionLabelHidden')) {
       style = { ...style, flexGrow: true, flexNone: false, maxWidthFraction: null };
-    }
-    if (classes.includes('GAkraW_sectionHeader') && props['data-sidebar-workspace-header'] !== undefined) {
-      const searchExpanded = React.Children.toArray(props.children).some(child =>
-        child?.props?.className?.split(/\s+/).includes('GAkraW_searchSlotExpanded'));
-      if (!searchExpanded) style = { ...style, paddingRight: 1 };
     }
     const children = marker ? [...React.Children.toArray(props.children), jsx('div', {
       'data-dshr-insert-marker': marker,
@@ -205,7 +202,7 @@ export function createWorkspaceClient(host, archive) {
       MarqueeText: props => jsx('span', { ...props, style: { ...props.style, minWidth: 0, noWrap: true, clip: true } }),
       useRowDragPreview: () => ({ start: noop, clear: () => true }),
       AnimatedRows: ({ children, className, role, label }) => jsx('div', { className, role, 'aria-label': label,
-        style: { flexDirection: 'column', gap: 2 }, children }),
+        style: { flexDirection: 'column', gap: 2, fullWidth: true }, children }),
       HoverCard: props => jsx(host.primitives.HoverCard, { ...props, positionRight: true, width: 320 }),
       Menu: props => jsx(host.primitives.Menu, { ...props,
         positionAnchor: props.anchorRef ? composerWorkspaceAnchor : 'workspace-view-options' }),
@@ -220,7 +217,7 @@ export function createWorkspaceClient(host, archive) {
     brandFrame: brand.component,
   });
   const schedules = registerScheduleCatalog(host, locale, { sessions, workspaces, notify });
-  const renderNavigation = registerSidebarNavigation(host, locale, notify, schedules.panel, shortcutReference.catalog);
+  const renderNavigation = registerSidebarNavigation(host, locale, notify, schedules.panel, shortcutReference.catalog, brand);
   // DSH-ADAPT[workspace-gap] 工作区挂在侧栏根节点之外，显式恢复图文间距、行内边距和绘制缩进。
   // 升级时核对原版侧栏根类 wtg9ga_root 与下列三个变量。
   const sidebarVariables = {
@@ -236,8 +233,13 @@ export function createWorkspaceClient(host, archive) {
   const { renderSlot: renderIcon } = createSlotRenderer(jsx, slots);
   const headerMenu = registerSessionHeaderMenu(host, locale, composerPicker.headerMoreLabel,
     (key, icon) => renderIcon('contextMenu.icon', { icon }, { entryKey: key }));
-  const subagents = registerSubagentCatalog(host, locale, notify);
-  const jobs = registerJobList(host, locale);
+  const layoutHost = registerLayout(host, locale, shortcutReference.catalog);
+  const sidebarRight = registerSidebarRight(host, archive, locale, notify, {
+    layoutHost, sessions, shortcutCatalog: shortcutReference.catalog,
+  });
+  const sessionPanel = registerSessionPanel(host, locale, { sessions, workspaces, useMediaQuery: layoutHost.useMediaQuery });
+  const subagents = registerSubagentCatalog(host, locale, notify, sessionPanel);
+  const jobs = registerJobList(host, locale, sessionPanel);
   const entry = slots.get(sidebarSeat);
   const services = entry.descriptor.inject();
   const viewStore = entry.descriptor.store.create();
@@ -408,6 +410,7 @@ export function createWorkspaceClient(host, archive) {
     }) }), []);
     const hostInfo = React.useMemo(() => ({ home: snapshot.home }), [snapshot.home]);
     const collapsed = snapshot.sidebarNavigation?.collapsed === true;
+    const hasSidebar = Boolean(snapshot.sidebarNavigation);
     const sidebar = jsx('div', {
       // Keep the original search state mounted when GPUI removes the tree from layout.
       'data-dshr-seat': collapsed ? 'sidebar.workspaces.collapsed' : sidebarSeat,
@@ -443,16 +446,53 @@ export function createWorkspaceClient(host, archive) {
     const notice = snapshot.archiveNotice;
     const activeNotice = notice ?? rowToastNotice;
     const noticeKey = notice ? `archive:${notice.seq}` : rowToastNotice ? `row-toast:${rowToastNotice.kind}:${rowToastNotice.count ?? ''}` : undefined;
-    return jsx('div', { children: [renderNavigation(snapshot), sidebar, openInApp.render(snapshot), composerPicker.render(view, snapshot),
-      composerPicker.renderSessionTitle(view, snapshot),
-      !collapsed && renderCordisPanel(view, snapshot, locale),
-      renderSidebarSettings(view, snapshot),
-      renderSidebarCorner(view, snapshot.sidebarCorner),
-      view.headerMenu.render(snapshot.sessionHeaderMenu),
-      subagents.render(view, snapshot.subagentCatalog),
-      jobs.render(view, snapshot.jobSession),
+    const settingsParts = renderSidebarSettings(view, snapshot);
+    const cordisPanel = !collapsed && renderCordisPanel(view, snapshot, locale);
+    const navigation = renderNavigation(snapshot, hasSidebar ? {
+      workspaces: sidebar,
+      cordis: cordisPanel,
+      settings: settingsParts.launcher,
+    } : {});
+    const hasHeader = Boolean(snapshot.sessionHeader) && snapshot.sessionHeader.session === snapshot.selected;
+    const viewportWidth = host.current?.viewportWidth ?? 1280;
+    const leftChrome = hasSidebar && !collapsed ? (snapshot.sidebarNavigation?.width ?? 280) : 0;
+    const rightChrome = snapshot.rightSidebar?.open
+      ? (snapshot.rightSidebar.fullscreen
+        ? viewportWidth
+        : Math.min(Math.max(300, Math.round(viewportWidth * 0.45)), Math.round(viewportWidth * 0.7)))
+      : 0;
+    sessionPanel.updateChromeInsets(leftChrome, rightChrome);
+    const headerSlots = hasHeader ? {
+      actions: () => [
+        !snapshot.sessionHeader.hideChrome && jsx('div', {
+          'data-dshr-native-slot': 'session-header-agent-label',
+          style: { flexDirection: 'row', alignItems: 'center', flexNone: true },
+        }, 'agent-label'),
+        subagents.render(view, snapshot.subagentCatalog),
+        jobs.render(view, snapshot.jobSession),
+      ],
+      utilities: () => [
+        !snapshot.sessionHeader.hideChrome && sessionPanel.renderToggle(snapshot.selected, snapshot.home),
+        schedules.render(view, snapshot.schedule),
+      ],
+      corner: () => renderSidebarCorner(view, snapshot.sidebarCorner),
+      moreMenu: () => view.headerMenu.render(snapshot.sessionHeaderMenu),
+    } : undefined;
+    return jsx('div', { children: [navigation,
+      !hasSidebar && sidebar,
+      openInApp.render(snapshot), composerPicker.render(view, snapshot),
+      composerPicker.renderSessionTitle(view, snapshot, headerSlots),
+      !hasSidebar && cordisPanel,
+      !hasSidebar && settingsParts.launcher,
+      settingsParts.modal,
+      !hasHeader && renderSidebarCorner(view, snapshot.sidebarCorner),
+      !hasHeader && view.headerMenu.render(snapshot.sessionHeaderMenu),
+      !hasHeader && subagents.render(view, snapshot.subagentCatalog),
+      !hasHeader && jobs.render(view, snapshot.jobSession),
+      hasHeader && !snapshot.sessionHeader.hideChrome && sessionPanel.renderAside(snapshot.selected, snapshot.home),
+      sidebarRight.renderRightbar(view, snapshot),
       snapshot.schedule?.main && schedules.main(snapshot.schedule),
-      schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
+      !hasHeader && schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
       activeNotice && jsx(WorkspaceNotice, { view, notice: activeNotice, native: Boolean(notice) }, noticeKey), jsx(quota.QuotaNotice, {}, 'quota-notice'),
       !snapshot.hideShortcuts && shortcutReference.render(),
       dialog && jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`)] });

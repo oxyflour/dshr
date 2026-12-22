@@ -622,3 +622,163 @@ test('matchRulesWithVars reuses cache across fresh override objects with identic
   assert.equal(fourth.style.color, '#112233');
   assert.equal(fourth.style.backgroundColor, '#000000');
 });
+
+test('AnXs9G_panel height tracks viewportHeight and invalidates cache on viewportHeight change', () => {
+  const ctx = {
+    dark: false,
+    viewportWidth: 1289,
+    viewportHeight: 741,
+    fontSize: 14,
+    reducedMotion: false,
+    cssVariables: { '--dsh-frame-overlay-top': '60px' },
+  };
+  const css = createStyleEngine([], () => ctx);
+  css.addSheet('.AnXs9G_panel{width:824px;height:min(800px, calc(100vh - 2 * max(24px, var(--dsh-frame-overlay-top,24px))));overflow:hidden}');
+  const node = { id: 1, tag: 'div', classes: ['AnXs9G_panel'], attrs: {} };
+  css.beginFrame();
+  try {
+    assert.equal(css.matchRulesWithVars(node, [], [node], 0, 1).style.height, 621);
+  } finally {
+    css.endFrame();
+  }
+  ctx.viewportHeight = 960;
+  css.beginFrame();
+  try {
+    assert.equal(css.matchRulesWithVars(node, [], [node], 0, 1).style.height, 800);
+  } finally {
+    css.endFrame();
+  }
+});
+
+test('CSS decodes hex-escaped class selectors like .-\\34 GESq_entry', () => {
+  const ctx = { dark: false, viewportWidth: 1280, viewportHeight: 800, fontSize: 14, reducedMotion: false };
+  const css = createStyleEngine([], () => ctx);
+  css.addSheet('.-\\34 GESq_entry{display:flex;align-items:center;width:100%;min-height:56px}.-\\34 GESq_entry .-\\34 GESq_trigger{width:20px;height:20px;flex:none}.-\\34 GESq_standalone{border-radius:4px;flex:none;width:20px;height:20px;padding:0}');
+  const standalone = css.styleFor('-4GESq_standalone');
+  assert.equal(standalone.width, 20);
+  assert.equal(standalone.height, 20);
+  assert.equal(standalone.radius, 4);
+  assert.deepEqual(standalone.padding, [0]);
+  const entry = { id: 1, tag: 'div', classes: ['-4GESq_entry'], attrs: {} };
+  const trigger = { id: 2, tag: 'button', classes: ['-4GESq_trigger'], attrs: {} };
+  css.beginFrame();
+  try {
+    const entryStyle = css.matchRulesWithVars(entry, [], [entry], 0, 1).style;
+    assert.equal(entryStyle.flexDirection, 'row');
+    assert.equal(entryStyle.alignItems, 'center');
+    assert.equal(entryStyle.fullWidth, true);
+    assert.equal(entryStyle.minHeight, 56);
+    const triggerStyle = css.matchRulesWithVars(trigger, [entry], [trigger], 0, 1).style;
+    assert.equal(triggerStyle.width, 20);
+    assert.equal(triggerStyle.height, 20);
+    assert.equal(triggerStyle.flexNone, true);
+  } finally {
+    css.endFrame();
+  }
+});
+
+test('CSS audit reports skipped selectors, dropped properties, unparsed values, and unresolved vars', () => {
+  const ctx = { dark: false, viewportWidth: 1280, viewportHeight: 800, fontSize: 14, reducedMotion: false };
+  const normal = createStyleEngine([], () => ctx);
+  assert.equal(normal.getAuditReport(), null);
+
+  const audited = createStyleEngine([], () => ctx, { audit: true });
+  audited.addSheet([
+    '.card::before{content:"";position:absolute}',
+    '.card{aspect-ratio:16/9;cursor:pointer;backdrop-filter:blur(8px);width:calc(100% - 12px);color:var(--missing-token)}',
+  ].join(''));
+  const node = { id: 1, tag: 'div', classes: ['card'], attrs: {} };
+  audited.beginFrame();
+  try {
+    audited.matchRulesWithVars(node, [], [node], 0, 1);
+  } finally {
+    audited.endFrame();
+  }
+  const report = audited.getAuditReport();
+  assert.equal(report.sheetsScanned, 1);
+  assert.ok(report.skippedSelectors.some(item => item.reason === 'pseudo-element'));
+  assert.ok(report.droppedProperties.some(item => item.property === 'aspect-ratio' && item.category === 'layout'));
+  assert.ok(report.droppedProperties.some(item => item.property === 'backdrop-filter' && item.category === 'visual'));
+  assert.ok(report.droppedProperties.some(item => item.property === 'cursor' && item.category === 'benign'));
+  assert.ok(report.unparsedValues.some(item => item.property === 'width'));
+  assert.ok(report.unresolvedVars.some(item => item.name === '--missing-token'));
+});
+
+test('CSS handles multi-value inset, logical properties, flex weights, max-width 100%, mask-image padding, and ~ combinator', () => {
+  const ctx = { dark: false, viewportWidth: 1280, viewportHeight: 800, containerWidth: 420, fontSize: 14, reducedMotion: false };
+  const css = createStyleEngine([], () => ctx);
+  css.addSheet([
+    '.box{inset:4px 8px auto 14px;margin-inline:6px 12px;inset-inline-end:2px;max-width:100%;max-height:100%;flex-grow:0.5;word-break:break-word;white-space:pre;line-clamp:2;place-self:center;grid-template-columns:minmax(0,1fr)}',
+    '.clampedCard{width:380px;max-width:100%}',
+    '.srOnly{clip:rect(0 0 0 0)}.srOnlyPath{clip-path:inset(50%)}.cqwWidth{width:100cqw}',
+    '.tabTitle{padding:0 10px;mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000 calc(100% - 14px))}',
+    '.flexPx{flex:0 180px}.flexPct{flex:100%}',
+    '@container (width<=460px){.icon~.label{display:none}}',
+  ].join(''));
+  const box = { id: 1, tag: 'div', classes: ['box'], attrs: {} };
+  const clampedCard = { id: 7, tag: 'div', classes: ['clampedCard'], attrs: {} };
+  const srOnly = { id: 8, tag: 'span', classes: ['srOnly'], attrs: {} };
+  const srOnlyPath = { id: 9, tag: 'span', classes: ['srOnlyPath'], attrs: {} };
+  const cqwWidth = { id: 10, tag: 'div', classes: ['cqwWidth'], attrs: {} };
+  const title = { id: 2, tag: 'div', classes: ['tabTitle'], attrs: {} };
+  const flexPx = { id: 3, tag: 'div', classes: ['flexPx'], attrs: {} };
+  const flexPct = { id: 4, tag: 'div', classes: ['flexPct'], attrs: {} };
+  const icon = { id: 5, tag: 'span', classes: ['icon'], attrs: {} };
+  const label = { id: 6, tag: 'span', classes: ['label'], attrs: {} };
+  css.beginFrame();
+  try {
+    const s = css.matchRulesWithVars(box, [], [box], 0, 1).style;
+    assert.equal(s.top, 4);
+    assert.equal(s.right, 2); // inset-inline-end overrides inset right
+    assert.equal(s.bottom, undefined);
+    assert.equal(s.left, 14);
+    assert.equal(s.marginLeft, 6);
+    assert.equal(s.marginRight, 12);
+    assert.equal(s.maxWidthFraction, undefined);
+    assert.equal(s.maxHeightFraction, 1);
+    assert.equal(s.flexGrow, 0.5);
+    assert.equal(s.flattenText, true);
+    assert.equal(s.noWrap, true);
+    assert.equal(s.lineClamp, 2);
+    assert.equal(s.alignSelf, 'center');
+    assert.equal(s.fullWidth, true);
+    assert.equal(s.gridColumns, undefined);
+
+    const t = css.matchRulesWithVars(title, [], [title], 0, 1).style;
+    assert.equal(t.paddingRight, 22);
+    assert.equal(t.clip, true);
+
+    const c = css.matchRulesWithVars(clampedCard, [], [clampedCard], 0, 1).style;
+    assert.equal(c.fullWidth, true);
+    assert.equal(c.maxWidth, 380);
+    assert.equal(c.width, undefined);
+    assert.equal(c.maxWidthFraction, undefined);
+
+    const flexPxStyle = css.matchRulesWithVars(flexPx, [], [flexPx], 0, 1).style;
+    assert.equal(flexPxStyle.flexNone, true);
+    assert.equal(flexPxStyle.flexBasisPx, 180);
+    const rowChild = { id: 30, tag: 'div', style: { ...flexPxStyle }, children: [] };
+    css.applyChildren([], [rowChild], () => [], [], { flexDirection: 'row' });
+    assert.equal(rowChild.style.width, 180);
+    assert.equal(rowChild.style.flexBasisPx, undefined);
+    const colChild = { id: 31, tag: 'div', style: { ...flexPxStyle }, children: [] };
+    css.applyChildren([], [colChild], () => [], [], { flexDirection: 'column' });
+    assert.equal(colChild.style.height, 180);
+    assert.equal(colChild.style.flexBasisPx, undefined);
+    assert.equal(css.matchRulesWithVars(flexPct, [], [flexPct], 0, 1).style.flexBasisFraction, 1);
+    assert.equal(css.matchRulesWithVars(srOnly, [], [srOnly], 0, 1).style.screenReaderOnly, true);
+    assert.equal(css.matchRulesWithVars(srOnlyPath, [], [srOnlyPath], 0, 1).style.screenReaderOnly, true);
+    assert.equal(css.matchRulesWithVars(cqwWidth, [], [cqwWidth], 0, 1).style.fullWidth, true);
+
+    assert.equal(css.matchRulesWithVars(label, [], [icon, label], 1, 2).style.hidden, true);
+    ctx.containerWidth = 500;
+  } finally {
+    css.endFrame();
+  }
+  css.beginFrame();
+  try {
+    assert.equal(css.matchRulesWithVars(label, [], [icon, label], 1, 2).style.hidden, undefined);
+  } finally {
+    css.endFrame();
+  }
+});

@@ -7,18 +7,19 @@ const actions = 'conversation.session.header.actions';
 const footer = actions + '.subagent.footer';
 export const subagentCatalogSeat = 'subagent.catalog';
 
-export function registerSubagentCatalog(host, locale, notify) {
+export function registerSubagentCatalog(host, locale, notify, sessionPanel) {
   const { jsx } = host;
-  const slots = createSlots([actions, footer]);
+  const slots = sessionPanel?.slots ?? createSlots([actions, footer]);
   const sources = new Map();
-  const list = createSnapshotStore({});
+  const list = createSnapshotStore({ byId: {}, projectionsBySession: {} });
   const sessionStatus = createSnapshotStore(new Map());
   const context = createClientContext({ slots,
     locale: { ...locale, ...createSnapshotStore({ active: 'zh', revision: 0 }) },
     sessions: { list }, uiSession: { sessionStatus },
     sessionPanelActivities: { register(source) {
       sources.set(source.id, source);
-      return () => sources.delete(source.id);
+      const release = sessionPanel?.registerActivity(source);
+      return () => { sources.delete(source.id); release?.(); };
     } },
   });
   const canOpen = React.createContext(false);
@@ -102,8 +103,9 @@ export function registerSubagentCatalog(host, locale, notify) {
     });
     for (const task of team?.tasks ?? []) children.push(jsx('div', { children: task.subject }, 'task:' + task.id));
     const anchor = '--dsh-subagents';
-    return jsx('div', { ref: root, 'data-dshr-seat': subagentCatalogSeat, style: { anchorName: anchor }, children: [
+    return jsx('div', { ref: root, 'data-dshr-seat': subagentCatalogSeat, children: [
       menu.render('button', { ref: trigger, disabled: !enabled, 'aria-haspopup': 'dialog', 'aria-expanded': visible,
+        style: { anchorName: anchor },
         children: source.title(), onPointerEnter: () => enabled && show(true), onClick: reveal,
         onKeyDown: event => {
           if (visible) keyboard(event);
@@ -159,6 +161,12 @@ export function registerSubagentCatalog(host, locale, notify) {
       if (root && previous.current !== revision) void prepareCatalog();
       previous.current = revision;
     }, [revision]);
+    React.useEffect(() => () => {
+      if (sessionPanel) {
+        list.set({ byId: {}, projectionsBySession: {} });
+        sessionStatus.set(new Map());
+      }
+    }, []);
     return jsx(canOpen.Provider, { value: enabled,
       children: jsx(ActivityMenu, { session, data: useSessions(value => value), status: useSessionStatus(value => value),
         open, prepareCatalog, enabled, team: useProjection('agentTeam') }) });

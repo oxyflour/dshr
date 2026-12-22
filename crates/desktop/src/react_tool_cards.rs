@@ -54,6 +54,7 @@ mod document_pages;
 mod review;
 
 const CARD_CACHE: usize = 128;
+const STALE_CARD_CACHE: usize = 512;
 const SESSION_VISUAL_CACHE: usize = 4;
 const SESSION_VISUAL_CARD_LIMIT: usize = 64;
 const QUOTE_SEAT: &str = "transcript-quote";
@@ -69,6 +70,7 @@ const LATEST_BUTTON: &str = "conversation.chat.return-to-bottom.button";
 struct Requests {
     clock: u64,
     cards: HashMap<String, Request>,
+    evicted: Vec<(String, CachedCardFingerprint)>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -299,6 +301,7 @@ fn workspace_review_key(seq: u64) -> String {
 
 struct Card {
     tree: Node,
+    has_portal: bool,
     focus: HashMap<u32, FocusHandle>,
     markdown: HashMap<u32, (String, Markdown)>,
     horizontal: HashMap<u32, HorizontalScroll>,
@@ -389,8 +392,10 @@ impl Card {
                     card.inputs,
                 )
             });
+        let has_portal = tree.find(|node| node.portal).is_some();
         let mut card = Self {
             tree,
+            has_portal,
             focus: HashMap::new(),
             markdown: HashMap::new(),
             horizontal: HashMap::new(),
@@ -502,10 +507,18 @@ pub(super) struct ReactToolCards {
     scope: Option<TranscriptScope>,
     requests: RefCell<Requests>,
     cards: HashMap<String, Card>,
+    inputs_dirty: bool,
     stale_cards: HashMap<String, CachedCard>,
+    stale_order: VecDeque<String>,
+    measured_heights: Rc<RefCell<HashMap<String, Pixels>>>,
+    measured_height_bucket: Option<(bool, u8, i32)>,
     session_card_cache: VecDeque<(TranscriptScope, HashMap<String, CachedCard>)>,
     statistics: Option<Card>,
     statistics_snapshot: Option<Value>,
+    last_statistics_totals: Option<(
+        dshr_agent_core::SessionStatsTotals,
+        dshr_agent_core::SessionTokenTotals,
+    )>,
     running_status: Option<Card>,
     running_status_snapshot: Option<RunningStatus>,
     pending_inputs: Vec<Value>,
@@ -868,6 +881,30 @@ impl ReactToolCards {
             .map(|cached| (&cached.card, false))
     }
 
+    fn insert_stale(&mut self, key: String, cached: CachedCard) {
+        if !self.stale_cards.contains_key(&key) {
+            while self.stale_cards.len() >= STALE_CARD_CACHE {
+                let Some(oldest) = self.stale_order.pop_front() else {
+                    break;
+                };
+                self.stale_cards.remove(&oldest);
+            }
+            self.stale_order.push_back(key.clone());
+        }
+        self.stale_cards.insert(key, cached);
+    }
+
+    fn drain_evicted_to_stale(&mut self) {
+        let evicted = std::mem::take(&mut self.requests.get_mut().evicted);
+        for (key, fingerprint) in evicted {
+            if let Some(card) = self.cards.remove(&key)
+                && Self::is_cacheable_card(&key, &card)
+            {
+                self.insert_stale(key, CachedCard { card, fingerprint });
+            }
+        }
+    }
+
     fn request(
         &self,
         key: &str,
@@ -904,7 +941,9 @@ impl ReactToolCards {
                 && let Some((key, _)) = candidates.min_by_key(|(_, request)| request.touched)
             {
                 let key = key.clone();
-                requests.cards.remove(&key);
+                if let Some(removed) = requests.cards.remove(&key) {
+                    requests.evicted.push((key.clone(), removed.fingerprint));
+                }
                 self.send(json!({"kind":"evict", "serial":self.client.serial, "key":key}));
             }
         }
@@ -1064,6 +1103,10 @@ impl Conversation {
     }
 
     pub(super) fn sync_tool_card_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.react_tool_cards.inputs_dirty {
+            return;
+        }
+        self.react_tool_cards.inputs_dirty = false;
         for card in self
             .react_tool_cards
             .cards
@@ -1251,8 +1294,15 @@ impl Conversation {
     }
 
     pub(super) fn sync_tool_cards(&mut self, cx: &mut Context<Self>) {
+        self.react_tool_cards.drain_evicted_to_stale();
         let running_status = self.running_status();
-        let pending_inputs: Vec<_> = self.pending_chat_inputs().cloned().collect();
+        let pending_inputs: Vec<_> = if self.initial_echo().is_none()
+            && self.queue.steering_inputs().next().is_none()
+        {
+            Vec::new()
+        } else {
+            self.pending_chat_inputs().cloned().collect()
+        };
         let pending = !pending_inputs.is_empty();
         let changed = self.react_tool_cards.pending_inputs != pending_inputs;
         self.place_chat_tail(running_status.is_some() || pending, changed);
@@ -1299,6 +1349,9 @@ impl Conversation {
             {
                 client.session_card_cache.clear();
                 client.stale_cards.clear();
+                client.stale_order.clear();
+                client.measured_heights.borrow_mut().clear();
+                client.measured_height_bucket = None;
                 client.scope = selected;
             }
         } else if client.scope != selected {
@@ -1345,6 +1398,9 @@ impl Conversation {
                 }
             }
             client.stale_cards.clear();
+            client.stale_order.clear();
+            client.measured_heights.borrow_mut().clear();
+            client.measured_height_bucket = None;
             if let Some(next_scope) = selected.as_ref()
                 && let Some(pos) = client
                     .session_card_cache
@@ -1352,6 +1408,7 @@ impl Conversation {
                     .position(|(scope, _)| scope == next_scope)
                 && let Some((_, cached)) = client.session_card_cache.remove(pos)
             {
+                client.stale_order = cached.keys().cloned().collect();
                 client.stale_cards = cached;
             }
             client.client.serial += 1;
@@ -1367,9 +1424,12 @@ impl Conversation {
             }
             client.cordis_client_requests.clear();
             client.requests.get_mut().cards.clear();
+            client.requests.get_mut().evicted.clear();
             client.cards.clear();
+            client.inputs_dirty = false;
             client.statistics = None;
             client.statistics_snapshot = None;
+            client.last_statistics_totals = None;
             client.running_status = None;
             client.running_status_snapshot = None;
             client.pending_inputs.clear();
@@ -1415,7 +1475,11 @@ impl Conversation {
                 || running_status.is_some()
                 || pending
                 || latest_position.is_some()
-                || client.feedback_pending.is_some());
+                || client.feedback_pending.is_some()
+                || client.dock.pending.is_some()
+                || client.dock.file.is_some()
+                || client.dock.deferred_preview.is_some()
+                || client.review.is_some());
         if client.scope.is_some()
             && client.schedule_revision != Some(self.schedule_revision)
             && client.send(json!({"kind":"scheduleCatalogChanged", "serial":client.client.serial}))
@@ -1426,15 +1490,29 @@ impl Conversation {
         client.update_chat_tail(running_status, pending_inputs);
         client.update_latest_control(latest_position);
         if should_start && self.messages.has_hosted_content() && client.client.worker.is_some() {
-            let statistics = json!({
-                "sessionStats":self.messages.stats.totals,
-                "tokenUsage":self.messages.stats.tokens,
-            });
-            if client.statistics_snapshot.as_ref() != Some(&statistics)
-                && client.send(json!({"kind":"upsert", "serial":client.client.serial,
-                    "card":{"key":"statistics", "statistics":statistics}}))
-            {
-                client.statistics_snapshot = Some(statistics);
+            let totals = (self.messages.stats.totals, self.messages.stats.tokens);
+            if client.last_statistics_totals.as_ref() != Some(&totals) {
+                let statistics = json!({
+                    "sessionStats":totals.0,
+                    "tokenUsage":totals.1,
+                });
+                if client.statistics_snapshot.as_ref() == Some(&statistics)
+                    || client.send(json!({"kind":"upsert", "serial":client.client.serial,
+                        "card":{"key":"statistics", "statistics":statistics}}))
+                {
+                    client.statistics_snapshot = Some(statistics);
+                    client.last_statistics_totals = Some(totals);
+                }
+            }
+        }
+        if let Some(scope) = client.scope.as_ref() {
+            let width_bucket = (f32::from(self.transcript.viewport_bounds().size.width) / 16.).round() as i32;
+            let bucket = (scope.appearance.dark, scope.appearance.font_size, width_bucket);
+            if client.measured_height_bucket != Some(bucket) {
+                if client.measured_height_bucket.is_some() {
+                    client.measured_heights.borrow_mut().clear();
+                }
+                client.measured_height_bucket = Some(bucket);
             }
         }
         if !should_start {
@@ -1447,10 +1525,25 @@ impl Conversation {
             "工具卡片客户端已退出",
             |this| &mut this.react_tool_cards.client,
             cx,
-            |this, _| {
+            |this, cx| {
                 let client = &mut this.react_tool_cards;
                 client.show();
                 client.open_pending_feedback();
+                if let Some(deferred) = this.react_tool_cards.dock.deferred_preview.take()
+                    && this.is_turn_scope(&deferred.scope)
+                {
+                    this.mount_preview(
+                        &deferred.scope,
+                        deferred.id,
+                        deferred.file,
+                        deferred.absolute,
+                        deferred.version,
+                        deferred.address,
+                        deferred.line,
+                        deferred.docked,
+                        cx,
+                    );
+                }
             },
             |this, batch, cx| {
                 this.apply_tool_card_batch(batch, cx);
@@ -1653,6 +1746,7 @@ impl Conversation {
                 effects.notify = true;
             }
             ProtocolFrame::Card { key, tree } => {
+                self.react_tool_cards.drain_evicted_to_stale();
                 let client = &mut self.react_tool_cards;
                 let requests = &client.requests.get_mut().cards;
                 client.cards.retain(|key, _| requests.contains_key(key));
@@ -1672,7 +1766,11 @@ impl Conversation {
                                 || key.starts_with("process:")
                                 || key.starts_with("step-process:")));
                     client.stale_cards.remove(&key);
-                    client.cards.insert(key, Card::update(*tree, old, cx));
+                    let updated = Card::update(*tree, old, cx);
+                    if !updated.inputs.is_empty() {
+                        client.inputs_dirty = true;
+                    }
+                    client.cards.insert(key, updated);
                     let position = self.messages.display_index(request.index);
                     if position < self.messages.display_len() {
                         effects.dirty_rows.push(position);
@@ -2976,6 +3074,16 @@ impl Conversation {
             return;
         };
         file.line = line;
+        if docked {
+            // Finalize client.scope and client.client.serial before storing dock.pending
+            // so blank/cold sessions do not increment serial and wipe pending immediately.
+            self.sync_tool_cards(cx);
+        }
+        let serial = if docked {
+            self.react_tool_cards.client.serial
+        } else {
+            serial
+        };
         let cancel = Cancellation::default();
         let Some(task) = self.run_file_request(
             scope.1.clone(),
@@ -2997,6 +3105,7 @@ impl Conversation {
         if let Some((_, previous)) = pending.replace((ticket, cancel)) {
             previous.cancel();
         }
+        self.sync_tool_cards(cx);
         cx.spawn(async move |owner, cx| {
             let result = task.await;
             let _ = owner.update(cx, |this, cx| {
@@ -3071,6 +3180,20 @@ impl Conversation {
             return false;
         }
         let client = &mut self.react_tool_cards;
+        if client.client.worker.is_none() {
+            client.dock.deferred_preview = Some(review::DeferredPreview {
+                scope: scope.clone(),
+                id,
+                file,
+                absolute,
+                version,
+                address,
+                line,
+                docked,
+            });
+            self.sync_tool_cards(cx);
+            return true;
+        }
         if !docked && let Some((_, cancel)) = client.skill_preview.take() {
             cancel.cancel();
         }
@@ -3378,6 +3501,9 @@ impl Conversation {
             .chain(client.file_menu_card.iter())
             .chain(client.file_drag_card.iter())
             .filter_map(|card| {
+                if !card.has_portal {
+                    return None;
+                }
                 let portal = if card.tree.seat.as_deref() == Some(RUNNING_STATUS_SEAT) {
                     card.tree
                         .children
@@ -3517,7 +3643,7 @@ impl Conversation {
         let preview = self.react_tool_cards.file_preview.as_ref()?;
         let card = preview.card.as_ref()?;
         let portal = card.tree.find(|node| node.portal)?;
-        self.render_document(preview, card, portal, Some(viewport), cx)
+        self.render_document(preview, card, portal, Some(viewport), 0, cx)
     }
 
     fn render_document(
@@ -3526,10 +3652,14 @@ impl Conversation {
         card: &Card,
         body: &Node,
         viewport: Option<Size<Pixels>>,
+        slot_id: u32,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let panel = div()
-            .id(("document-preview", preview.id as usize))
+            .id(gpui::SharedString::from(format!(
+                "document-preview:{}:{slot_id}",
+                preview.id
+            )))
             .when_some(viewport, |panel, size| {
                 let bounds = preview.panel.bounds(size);
                 panel
@@ -3540,7 +3670,16 @@ impl Conversation {
                     .h(bounds.size.height)
             })
             .when(viewport.is_none(), |panel| {
-                panel.relative().flex_1().min_h_0().overflow_hidden()
+                panel
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .h_full()
+                    .flex_1()
+                    .min_h_0()
+                    .min_w_0()
+                    .overflow_hidden()
             })
             .occlude()
             .track_focus(&preview.focus)
@@ -4013,6 +4152,10 @@ pub(super) fn render_card(
     if optional_tail && frame.is_some_and(|(card, _)| card.tree.children.is_empty()) {
         return div().into_any_element();
     }
+    let cached_height = frame
+        .is_none()
+        .then(|| client.measured_heights.borrow().get(&key).copied())
+        .flatten();
     div()
         .w_full()
         .min_w_0()
@@ -4022,21 +4165,50 @@ pub(super) fn render_card(
         .when(!command_input, |row| row.px_2().py_1())
         .child(match frame {
             Some((card, live)) => {
-                render_node_with_live(card, &card.tree, false, live, view, owner, cx, None)
+                let heights = Rc::clone(&client.measured_heights);
+                let measure_key = key.clone();
+                div()
+                    .relative()
+                    .w_full()
+                    .min_w_0()
+                    .child(render_node_with_live(
+                        card,
+                        &card.tree,
+                        false,
+                        live,
+                        true,
+                        view,
+                        owner,
+                        cx,
+                        None,
+                    ))
+                    .child(
+                        div().absolute().inset_0().child(canvas(
+                            move |bounds, _, _| {
+                                if bounds.size.height > px(0.) {
+                                    heights
+                                        .borrow_mut()
+                                        .insert(measure_key.clone(), bounds.size.height);
+                                }
+                            },
+                            |_, (), _, _| {},
+                        )),
+                    )
+                    .into_any_element()
             }
-            None => div()
-                .h(px(28.))
-                .overflow_hidden()
-                .text_sm()
-                .text_color(cx.theme().colors.muted_foreground)
-                .child(client.client.error.as_ref().map_or_else(
-                    || String::from("正在加载会话卡片…"),
-                    |error| {
-                        let summary = error.lines().next().unwrap_or(error);
-                        format!("会话卡片加载失败 · {summary}")
-                    },
-                ))
-                .into_any_element(),
+            None => match client.client.error.as_ref() {
+                Some(error) => {
+                    let summary = error.lines().next().unwrap_or(error);
+                    div()
+                        .h(cached_height.unwrap_or(px(28.)))
+                        .overflow_hidden()
+                        .text_sm()
+                        .text_color(cx.theme().colors.muted_foreground)
+                        .child(format!("会话卡片加载失败 · {summary}"))
+                        .into_any_element()
+                }
+                None => div().h(cached_height.unwrap_or(px(0.))).into_any_element(),
+            },
         })
         .into_any_element()
 }
@@ -4912,7 +5084,7 @@ pub(super) fn render_message_text(
     let key = source.key();
     let fingerprint = client.request(&key, source, index, view);
     client.cached_card(&key, &fingerprint).map(|(card, live)| {
-        render_node_with_live(card, &card.tree, false, live, view, owner, cx, width)
+        render_node_with_live(card, &card.tree, false, live, true, view, owner, cx, width)
     })
 }
 
@@ -4945,7 +5117,7 @@ pub(super) fn render_step_process(
                     .map(|node| {
                         if node.seat.as_deref() != Some("step-process-body") {
                             return render_node_with_live(
-                                card, node, false, live, view, owner, cx, None,
+                                card, node, false, live, true, view, owner, cx, None,
                             );
                         }
                         // Compose the body at the list row, alongside its React header.
@@ -4987,7 +5159,17 @@ fn render_node(
     cx: &App,
     inline_width: Option<Pixels>,
 ) -> AnyElement {
-    render_node_with_live(card, node, portal, true, view, owner, cx, inline_width)
+    render_node_with_live(
+        card,
+        node,
+        portal,
+        true,
+        false,
+        view,
+        owner,
+        cx,
+        inline_width,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -4996,11 +5178,15 @@ fn render_node_with_live(
     node: &Node,
     portal: bool,
     live: bool,
+    quote_transcript: bool,
     view: &Conversation,
     owner: &Entity<Conversation>,
     cx: &App,
     inline_width: Option<Pixels>,
 ) -> AnyElement {
+    #[cfg(any(test, feature = "render-probe"))]
+    let _scroll_guard = (quote_transcript && super::bbox_probe::is_active())
+        .then(super::bbox_probe::enter_scrollable);
     let client = &view.react_tool_cards;
     let serial = client.client.serial;
     let seat = card.tree.seat.clone();
@@ -5096,7 +5282,7 @@ fn render_node_with_live(
                 .markdown
                 .get(&node.id)
                 .map(|(_, renderer)| MarkdownPresentation {
-                    quote_transcript: true,
+                    quote_transcript,
                     renderer,
                     resources: resources.clone(),
                     font_size,

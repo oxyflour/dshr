@@ -74,7 +74,7 @@ export function createReview(host, slots, locale, renderSlot) {
     const pages = React.useMemo(() => pagesOf(diff), [diff]);
     const [cursor, move] = React.useState({});
     const page = cursor.diff === diff ? cursor.page : 0;
-    const button = (label, at) => jsx(host.primitives.Button, { 'aria-label': label, children: label,
+    const button = (label, at) => jsx(host.primitives.Button, { variant: 'outline', 'aria-label': label, children: label,
       disabled: at < 0 || at >= pages.length, onClick: () => move({ diff, page: at }) }, label);
     return jsx('div', { 'data-dshr-seat': id, style: { fullWidth: true, flexGrow: true, minHeight: 0, flexDirection: 'column' },
       children: [

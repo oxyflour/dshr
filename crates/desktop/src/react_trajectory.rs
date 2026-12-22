@@ -69,8 +69,6 @@ pub(super) struct ReactTrajectory {
     active: Option<Active>,
     input: TextField,
     markdown: Markdown,
-    #[cfg(all(test, windows))]
-    pub(super) button_bounds: super::react_host::PopupAnchor,
 }
 
 impl ReactTrajectory {
@@ -93,8 +91,6 @@ impl ReactTrajectory {
             active: None,
             input,
             markdown: Markdown::default(),
-            #[cfg(all(test, windows))]
-            button_bounds: Default::default(),
         }
     }
 }
@@ -110,11 +106,29 @@ impl Conversation {
     pub(super) fn toggle_trajectory(
         &mut self,
         scope: TurnScope,
-        window: &mut Window,
+        window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) {
         if self.trajectory_is_open(&scope) {
-            self.return_from_trajectory(window, cx);
+            if let Some(window) = window {
+                self.return_from_trajectory(window, cx);
+            } else {
+                self.close_trajectory(cx);
+                if let Some(handle) = self.main_window
+                    && self.composer_enabled()
+                {
+                    cx.spawn(async move |owner, cx| {
+                        let _ = handle.update(cx, |_, window, cx| {
+                            let _ = owner.read_with(cx, |this, cx| {
+                                if this.composer_enabled() {
+                                    window.focus(this.composer.read(cx).focus_handle_ref());
+                                }
+                            });
+                        });
+                    })
+                    .detach();
+                }
+            }
             return;
         }
         if !self.is_turn_scope(&scope) || !self.can_open_session_plugins() || self.is_archived() {
@@ -418,12 +432,10 @@ impl Conversation {
                     }
                 }),
             }.render(tree, cx)
+        } else if let Some(error) = active.client.error.as_ref() {
+            div().p_3().text_sm().child(format!("轨迹无法打开（{error}）")).into_any_element()
         } else {
-            let label = active.client.error.as_ref().map_or_else(
-                || "正在加载轨迹…".into(),
-                |error| format!("轨迹无法打开（{error}）"),
-            );
-            div().p_3().text_sm().child(label).into_any_element()
+            div().into_any_element()
         };
         Some(
             div()

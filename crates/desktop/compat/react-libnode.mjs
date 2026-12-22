@@ -22,14 +22,14 @@ const factories = {
 const clients = new Map();
 
 function openClient(id, mode) {
-  const send = message => __dshrNativeEmit(id, JSON.stringify(message));
+  const send = message => __dshrNativeEmit(id, typeof message === 'string' ? message : JSON.stringify(message));
   let instance;
   if (mode === 'cordis') {
     instance = createCordisCompartment(lockedArchive, send);
   } else {
     const factory = factories[mode];
     if (!factory) throw new Error('Unknown React Client mode: ' + mode);
-    const host = createReactHost(lockedArchive, send);
+    const host = createReactHost(lockedArchive, send, send);
     const client = mode === 'input' ? embeddedInput(host, send) : factory(host, lockedArchive);
     instance = { receive: client.receive, close: host.close, error: host.error };
   }

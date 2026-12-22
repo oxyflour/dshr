@@ -70,6 +70,7 @@ pub(super) struct ReactInput {
     toggle_commands: bool,
     controls: Controls,
     projection: Option<ControlProjection>,
+    last_container_width: Option<i32>,
 }
 
 #[derive(PartialEq, Serialize)]
@@ -187,6 +188,7 @@ impl ReactInput {
             toggle_commands: false,
             controls: Controls::new(cx),
             projection: None,
+            last_container_width: None,
         }
     }
 
@@ -212,6 +214,7 @@ impl ReactInput {
         self.scrollbar = ScrollHandle::new();
         self.controls.clear();
         self.projection = None;
+        self.last_container_width = None;
     }
 
     fn begin_switch(&mut self) {
@@ -228,6 +231,7 @@ impl ReactInput {
         self.scrollbar = ScrollHandle::new();
         self.controls.dismiss_popups();
         self.projection = None;
+        self.last_container_width = None;
     }
 
     fn show(&self, height: f32, catalog: Value, presets: Value, home: Option<&PathBuf>) {
@@ -237,6 +241,7 @@ impl ReactInput {
                 "referenceScope":{"home":home,"workspace":selection.scope.0,"current":selection.directory,
                     "preset":selection.preset, "locked":selection.locked},
                 "dark": selection.dark,
+                "containerWidth": self.last_container_width,
                 "teamClient": selection.team_client, "presets": presets,
                 "disabledClients": selection.disabled_clients.names(),
                 "catalog": catalog,
@@ -457,6 +462,7 @@ impl Conversation {
         };
         let changed = self.react_input.selection.as_ref() != Some(&selection);
         let height = (f32::from(window.viewport_size().height) / 2. - 45.).clamp(125., 400.);
+        let container_width = self.center_column_width(window).round() as i32;
         if changed {
             let keep_triggers = self.react_input.client.worker.is_some()
                 && self.react_input.selection.as_ref().is_some_and(|old| {
@@ -497,6 +503,15 @@ impl Conversation {
             model_used: !self.messages.outline.entries().is_empty(),
         };
         let client = &mut self.react_input;
+        if client.last_container_width != Some(container_width) {
+            client.last_container_width = Some(container_width);
+            if !changed {
+                client.client.send_scoped(json!({
+                    "kind": "viewport",
+                    "containerWidth": container_width,
+                }));
+            }
+        }
         if client.projection.as_ref() != Some(&projection) {
             client.projection = Some(projection);
             if !changed {
@@ -666,7 +681,7 @@ impl Conversation {
         cx: &mut Context<Self>,
     ) {
         match invoke.method.as_str() {
-            "providers" => self.load_provider_models(true, cx),
+            "providers" => self.load_provider_models(false, cx),
             "control" => {
                 let Some(request) = invoke.request else {
                     return;

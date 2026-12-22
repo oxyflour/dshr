@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Div, KeyDownEvent, PathBuilder, Stateful, Window, WindowControlArea,
     bounds, canvas, div, fill, point, prelude::*, px, rgb, size,
 };
-use rok_ui::prelude::{ActiveTheme, Button, Dialog, IconName, input as input_actions};
+use rok_ui::prelude::{ActiveTheme, Dialog, input as input_actions};
 
 use super::{
     Conversation, PasteWithAttachments,
@@ -187,16 +187,7 @@ impl Conversation {
         let symbol = rgb(if dark { 0xf9fafb } else { 0x0f1115 });
         let maximized = window.is_maximized();
         let open_menu = self.titlebar.open_menu;
-        let controls = self.react_sidebar_titlebar_controls(cx).unwrap_or_else(|| {
-            Button::new("fallback-sidebar-toggle")
-                .icon_only(IconName::PanelLeft)
-                .ghost()
-                .small()
-                .w(px(28.))
-                .h(px(28.))
-                .disabled(true)
-                .into_any_element()
-        });
+        let controls = self.react_sidebar_titlebar_controls(cx);
         let app_button = bar_menu_button(
             "titlebar-menu-application",
             "应用",
@@ -242,7 +233,7 @@ impl Conversation {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .child(controls)
+                        .children(controls)
                         .child(
                             div()
                                 .flex()

@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, AvailableSpace, Bounds, ClipboardItem, ContentMask, Context,
     EntityInputHandler, Pixels, TextRun, Window, canvas, div, point, prelude::*, px, size,
 };
-use rok_ui::prelude::{ActiveTheme, Icon, IconName, Textarea};
+use rok_ui::prelude::{ActiveTheme, Textarea};
 use serde_json::{Value, json};
 
 use crate::file_preview::FilePreview;
@@ -38,14 +38,6 @@ impl ReferenceKind {
             Self::File(_) => "file",
             Self::Folder => "folder",
             Self::Session => "session",
-        }
-    }
-
-    fn icon(&self) -> IconName {
-        match self {
-            Self::File(_) => IconName::File,
-            Self::Folder => IconName::Folder,
-            Self::Session => IconName::Link,
         }
     }
 }
@@ -602,7 +594,7 @@ impl Conversation {
         let draft = self.composer_draft(cx);
         let view = cx.entity();
         let colors = &cx.theme().colors;
-        let ink = if enabled {
+        let _ink = if enabled {
             colors.primary
         } else {
             colors.muted_foreground
@@ -626,29 +618,7 @@ impl Conversation {
                 let elements = draft
                     .chips
                     .iter()
-                    .map(|chip| {
-                        self.react_draft_reference(chip.id, cx).unwrap_or_else(|| {
-                            match &chip.decoration {
-                                Decoration::Reference(reference) => div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(3.))
-                                    .px(px(4.))
-                                    .text_size(FONT_SIZE)
-                                    .text_color(ink)
-                                    .child(
-                                        Icon::new(reference.kind.icon()).size(px(14.)).color(ink),
-                                    )
-                                    .child(reference.label.clone())
-                                    .into_any_element(),
-                                Decoration::Quote { text, .. } => div()
-                                    .px(px(4.))
-                                    .text_color(ink)
-                                    .child(text.split_whitespace().collect::<Vec<_>>().join(" "))
-                                    .into_any_element(),
-                            }
-                        })
-                    })
+                    .filter_map(|chip| self.react_draft_reference(chip.id, cx))
                     .collect::<Vec<_>>();
                 field.child(
                     canvas(

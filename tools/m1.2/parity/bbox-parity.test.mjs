@@ -348,3 +348,138 @@ test('auditSingleSnapshot ignores 1px subpixel-touching controls and clipped scr
   assert.equal(audit.status, 'PASS');
   assert.equal(audit.violations.length, 0);
 });
+
+test('auditSingleSnapshot and compareSnapshots cover dialog:settings and region:sidebar.right invariants', () => {
+  const withRight = makeSnapshot('native', { case: '10' });
+  withRight.boxes[3].rect.width = 624; // main right = 880
+  withRight.boxes.push({
+    key: 'region:sidebar.right',
+    role: 'region',
+    label: 'Right Sidebar',
+    rect: { x: 880, y: 34, width: 400, height: 786 },
+    visible: true,
+    interactive: false,
+    zLayer: 'base',
+  });
+  assert.equal(auditSingleSnapshot(withRight).status, 'PASS');
+
+  const overlappingRight = makeSnapshot('native', { case: '10' });
+  overlappingRight.boxes.push({
+    key: 'region:sidebar.right',
+    role: 'region',
+    label: 'Right Sidebar',
+    rect: { x: 880, y: 34, width: 400, height: 786 },
+    visible: true,
+    interactive: false,
+    zLayer: 'base',
+  });
+  const overlapAudit = auditSingleSnapshot(overlappingRight);
+  assert.equal(overlapAudit.status, 'FAIL');
+  assert.ok(overlapAudit.violations.some(v => v.kind === 'landmark-invariant' && v.otherKey === 'region:sidebar.right'));
+
+  const origSettings = makeSnapshot('original', { case: '09' });
+  origSettings.boxes.push({
+    key: 'dialog:settings',
+    role: 'dialog',
+    label: '设置',
+    rect: { x: 200, y: 80, width: 880, height: 640 },
+    visible: true,
+    interactive: false,
+    zLayer: 'dialog',
+  });
+  const natWithoutSettings = makeSnapshot('native', { case: '09' });
+  const missingDialog = compareSnapshots(origSettings, natWithoutSettings);
+  assert.equal(missingDialog.status, 'FAIL');
+  assert.equal(missingDialog.summary.missingCriticalCount, 1);
+
+  const expr = buildDomBoundsExpression('09');
+  assert.match(expr, /region:sidebar\.right/);
+  assert.match(expr, /dialog:settings/);
+  assert.match(expr, /\[role="tab"\]/);
+});
+
+test('auditSingleSnapshot detects collapsed elements, empty icons, vertical text collapse, and text overlap', () => {
+  const snap = makeSnapshot('native', { case: '12' });
+  snap.boxes.push(
+    {
+      key: 'slot:sidebar-document',
+      role: 'region',
+      label: 'README.md',
+      rect: { x: 700, y: 120, width: 0, height: 400 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+    },
+    {
+      key: 'icon:guide-files',
+      role: 'icon',
+      label: '工作区文件图标',
+      rect: { x: 710, y: 180, width: 0, height: 0 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+    },
+    {
+      key: 'icon:hidden-ok',
+      role: 'icon',
+      label: 'Hidden icon',
+      rect: { x: 710, y: 180, width: 0, height: 0 },
+      visible: false,
+      interactive: false,
+      zLayer: 'base',
+    },
+    {
+      key: 'region:sidebar.document',
+      role: 'region',
+      label: 'History Workspace Sample parity file.',
+      rect: { x: 720, y: 160, width: 12, height: 320 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+    },
+    {
+      key: 'button:close-tab',
+      role: 'button',
+      label: '关闭标签',
+      rect: { x: 800, y: 60, width: 16, height: 16 },
+      visible: true,
+      interactive: true,
+      zLayer: 'base',
+    },
+    {
+      key: 'button:对话',
+      role: 'button',
+      label: '对话',
+      rect: { x: 300, y: 80, width: 48, height: 24 },
+      visible: true,
+      interactive: true,
+      zLayer: 'base',
+    },
+    {
+      key: 'tab-label:对话',
+      role: 'tab-label',
+      label: '对话',
+      rect: { x: 310, y: 84, width: 28, height: 16 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+    },
+    {
+      key: 'tab-label:readme',
+      role: 'tab-label',
+      label: 'README.md',
+      rect: { x: 750, y: 56, width: 62, height: 24 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+    },
+  );
+  const audit = auditSingleSnapshot(snap);
+  assert.equal(audit.status, 'FAIL');
+  assert.ok(audit.violations.some(v => v.kind === 'collapsed-element' && v.key === 'slot:sidebar-document'));
+  assert.ok(audit.violations.some(v => v.kind === 'empty-icon' && v.key === 'icon:guide-files'));
+  assert.ok(!audit.violations.some(v => v.key === 'icon:hidden-ok'));
+  assert.ok(audit.violations.some(v => v.kind === 'vertical-text-collapse' && v.key === 'region:sidebar.document'));
+  assert.ok(audit.violations.some(v => v.kind === 'text-overlap' && v.key === 'button:close-tab' && v.otherKey === 'tab-label:readme'));
+  assert.ok(!audit.violations.some(v => v.kind === 'text-overlap' && v.key === 'button:对话' && v.otherKey === 'tab-label:对话'));
+});

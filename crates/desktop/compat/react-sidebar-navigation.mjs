@@ -15,9 +15,10 @@ const moreAnchor = 'sidebar-panel-more';
 const noop = () => {};
 const subscribe = () => noop;
 
-export function registerSidebarNavigation(host, locale, notify, schedulePanel, catalog) {
+export function registerSidebarNavigation(host, locale, notify, schedulePanel, catalog, brand) {
   const { jsx, token } = host;
-  const slots = createSlots(['sidebar', panels, panelActions]);
+  const slots = createSlots(['sidebar', panels, panelActions, 'sidebar.brand.mark', 'sidebar.brand.name',
+    'sidebar.toggle.badge', 'sidebar.workspaces', 'sidebar.footer.action', 'sidebar.settings']);
   const document = Object.create(host.document, { documentElement: { value: {
     ...host.document.documentElement,
     hasAttribute: name => name === 'data-windows-titlebar' || host.document.documentElement.hasAttribute(name),
@@ -50,6 +51,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   };
 
   const canNavigate = React.createContext({ start: false, plugins: false, schedules: false, selected: null });
+  const sidebarSlots = React.createContext({ workspaces: null, cordis: null, settings: null });
   const selectStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
   const captionButton = () => ({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexNone: true,
@@ -66,16 +68,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     if (access.hidden?.includes(panel)) return null;
     const more = original['aria-haspopup'] === 'menu';
     const { hoverColor } = host.styleFor(original.className);
-    const children = !access.collapsed && !start && !more ? React.Children.map(original.children, child => {
-      const classes = child?.props?.className?.split(/\s+/) ?? [];
-      if (classes.includes('wtg9ga_panelTitle')) {
-        return React.cloneElement(child, { style: { ...child.props.style, flexGrow: true } });
-      }
-      if (classes.includes('wtg9ga_panelTrailing')) {
-        return React.cloneElement(child, { style: { ...child.props.style, marginLeftAuto: false } });
-      }
-      return child;
-    }) : original.children;
+    const children = original.children;
     return jsx('button', { ...original, ...(access.collapsed && start ? { className: undefined } : {}), 'aria-selected': selected, disabled: !(start || more ? access.start : access[panel]),
       'data-dshr-selector-attributes': more ? { 'aria-haspopup': 'menu' } : undefined,
       onKeyDown(event) {
@@ -107,40 +100,39 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
 
   function Navigation({ children }) {
     const { collapsed } = React.useContext(canNavigate);
+    const scrollRegion = projectRegions(children, props =>
+      props.className?.split(/\s+/).includes('wtg9ga_scrollRegion'))[0];
+    if (!collapsed) {
+      const regions = projectRegions(children, () => true);
+      return jsx('div', { 'data-dshr-seat': sidebarNavigationSeat,
+        className: 'wtg9ga_root',
+        style: { flexDirection: 'column', fullWidth: true, heightFraction: 1, minHeight: 0 },
+        children: regions.map((child, index) => React.cloneElement(child, {
+          key: child === scrollRegion ? 'scrollRegion' : child.props?.['data-window-drag'] ? 'logo' : (child.key ?? index),
+        })),
+      });
+    }
     const regions = projectRegions(children, (props, type) =>
       props['data-window-drag']
-      || (collapsed ? type === SessionAction : props.className?.split(/\s+/).includes('wtg9ga_newSessionRow'))
-      || type === host.primitives.Toast
-      || (!collapsed && props.hostTag === 'nav'));
-    return jsx('div', { 'data-dshr-seat': collapsed ? sidebarCaptionSeat : sidebarNavigationSeat,
-      className: collapsed ? undefined : 'wtg9ga_root',
-      style: { flexDirection: collapsed ? 'row' : 'column', alignItems: collapsed ? 'center' : undefined,
-        fullWidth: !collapsed, gap: collapsed ? 8 : 0, padding: [0],
+      || type === SessionAction
+      || type === host.primitives.Toast);
+    return jsx('div', { 'data-dshr-seat': sidebarCaptionSeat,
+      style: { flexDirection: 'row', alignItems: 'center',
+        fullWidth: false, gap: 8, padding: [0],
         backgroundColor: null, height: null, heightFraction: null },
-      children: regions.map((child, index) => React.cloneElement(child, {
-        key: child.key ?? index,
-        ...(collapsed && child.props?.['data-window-drag']
-          ? { style: { ...child.props.style, padding: [0], margin: [0], height: 28, alignItems: 'center' } }
-          : {}),
-      })),
-    });
-  }
-
-  function SidebarBrand({ original, tag }) {
-    const { start } = React.useContext(canNavigate);
-    const { FISH_LOGO_VIEWBOX: vb, FISH_LOGO_PATH: d } = host.primitives;
-    const logo = vb && d && jsx('svg', {
-      width: 24, height: Math.round(24 * vb.height / vb.width),
-      viewBox: `0 0 ${vb.width} ${vb.height}`, fill: 'none', 'aria-hidden': true,
-      children: jsx('path', { d, fill: token('--dsw-alias-label-primary') }),
-    }, 'fish');
-    return jsx(tag, { ...original, disabled: tag === 'button' && !start,
-      style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 5,
-        flexGrow: true, height: 24, padding: [0, 0, 0, 8], fontSize: 16, fontWeight: 600, lineHeight: 24,
-        ...(tag === 'button' ? { radius: 6, hoverColor: token('--dsw-alias-interactive-bg-hover') } : {}) },
-      children: logo
-        ? [logo, jsx('span', { style: { fontSize: 16, fontWeight: 600, lineHeight: 24 }, children: 'DSHR' }, 'name')]
-        : 'DSHR',
+      children: [
+        ...regions.map((child, index) => React.cloneElement(child, {
+          key: child.props?.['data-window-drag'] ? 'logo' : (child.key ?? index),
+          ...(child.props?.['data-window-drag']
+            ? { style: { ...child.props.style, padding: [0], margin: [0], height: 28, alignItems: 'center' } }
+            : {}),
+        })),
+        scrollRegion && React.cloneElement(scrollRegion, {
+          key: 'scrollRegion',
+          'data-dshr-keep-mounted': true,
+          style: { ...scrollRegion.props.style, hidden: true },
+        }),
+      ],
     });
   }
 
@@ -151,18 +143,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       return jsx('button', { ...props, 'data-dshr-native-slot': 'left-sidebar-toggle',
         style: { ...props.style, ...captionButton() } }, key);
     }
-    if (classes.includes('wtg9ga_brand')) return jsx(SidebarBrand, { original: props, tag }, key);
     if (classes.includes('wtg9ga_newSession')) return jsx(Row, { original: props, start: true }, key);
-    if (classes.includes('wtg9ga_panelList')) {
-      return jsx(tag, { ...props, style: { ...props.style, marginTop: 12, marginBottom: 10 } }, key);
-    }
-    if (classes.includes('wtg9ga_newSessionLabelMask')) {
-      return jsx(tag, { ...props, style: { ...props.style, flexDirection: 'row', alignItems: 'center',
-        justifyContent: 'center', flexGrow: true, minWidth: 0 } }, key);
-    }
-    if (classes.includes('wtg9ga_newSessionContent')) {
-      return jsx(tag, { ...props, style: { ...props.style, flexDirection: 'row', alignItems: 'center',
-        justifyContent: 'center', gap: 6, fullWidth: true } }, key);
+    if (classes.includes('wtg9ga_scrollArea')) {
+      return jsx(tag, { ...props, style: { ...props.style, flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: false, clip: true, margin: [0], padding: [8, 0, 0, 0], gap: 2 } }, key);
     }
     if (classes.includes('wtg9ga_panelRow')) {
       const icon = React.Children.toArray(props.children)[0]?.props.children;
@@ -199,9 +182,29 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     return jsx(entry.component, { ...props, ...owner, renderFactorySlot, t: locale.bind(entry.descriptor.locale),
       usePluginNavigation: select => selectStore(props.hooks.pluginNavigation, present => select(present && plugins)) });
   }
+  function SlotContent({ name }) {
+    const content = React.useContext(sidebarSlots);
+    if (name === 'sidebar.workspaces') return content.workspaces ?? null;
+    if (name === 'sidebar.footer.action') return content.cordis ?? null;
+    if (name === 'sidebar.settings') return content.settings ?? null;
+    return null;
+  }
   const renderSlot = (name, owner, options) => {
     if (name === 'sidebar.session.action') return jsx(SessionAction, { children: options.children });
-    if (name !== panelActions) return null;
+    if (name === 'sidebar.brand.mark') {
+      return brand?.brandMark ? jsx(brand.brandMark.component, owner ?? {}) : (options?.fallback ?? null);
+    }
+    if (name === 'sidebar.brand.name') {
+      return brand?.brandName ? jsx(brand.brandName.component, owner ?? {}) : (options?.fallback ?? null);
+    }
+    if (name === 'sidebar.toggle.badge') {
+      const badge = slots.get('sidebar.toggle.badge');
+      return badge ? jsx(badge.component, owner ?? {}) : (options?.fallback ?? null);
+    }
+    if (name === 'sidebar.workspaces' || name === 'sidebar.footer.action' || name === 'sidebar.settings') {
+      return jsx(SlotContent, { name });
+    }
+    if (name !== panelActions) return options?.fallback ?? null;
     return slots.entriesOfSlot(name).map(entry => jsx(PanelActions, { entry, owner }, entry.descriptor.id));
   };
   const t = locale.bind(sidebar.descriptor.locale);
@@ -236,6 +239,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
           } else context.emit('settings/document-updated');
       };
       const remote = {
+        pluginRegistryProbe: {
+          fastest: async () => ({ ok: false }),
+        },
         pluginInventory: { list() {
           if (!snapshot) refreshInventory();
           return read('capabilities');
@@ -273,7 +279,25 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         async describe() {
           const response = await forms;
           if (!current()) return { ok: false, error: { message: '插件页面已关闭。' } };
-          await mount(response?.enabled ?? [], { slots, locale: context.locale, configForms: context.configForms });
+          const services = response?.services ?? [];
+          const endpoints = { ...remote };
+          if (services.includes('models')) {
+            const models = (operation, fields = {}) => request('pluginManager', 'models', { operation, ...fields });
+            const changeKey = async (operation, ref, value) => {
+              const result = await models(operation, { ref, value });
+              if (result.ok) context.emit('credentials/record-updated', ref);
+              return result;
+            };
+            endpoints.models = {
+              catalog: () => models('modelCatalog'),
+            };
+            endpoints.credentials = {
+              describe: refs => models('describe', { refs }),
+              set: (ref, value) => changeKey('set', ref, value),
+              unset: ref => changeKey('unset', ref),
+            };
+          }
+          await mount(response?.enabled ?? [], { slots, locale: context.locale, configForms: context.configForms, remote: endpoints });
           return response ?? { ok: false, error: { message: '无法读取插件设置。' } };
         },
         async mutate(ns, ops, expectedRevision) {
@@ -314,17 +338,18 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { flexDirection: 'column', fullWidth: true, flexGrow: true, minHeight: 0 },
       children: jsx(instance.component, instance.props) });
   }
-  return function renderNavigation(snapshot) {
+  return function renderNavigation(snapshot, slotContent = {}) {
     const navigation = snapshot.sidebarNavigation;
-    const sidebarView = navigation && jsx(canNavigate.Provider, { value: { ...navigation, selected: snapshot.selected }, children: jsx(sidebar.component, {
-      ...actions, t, collapsed: navigation.collapsed === true, drawer: false, width: navigation.width,
-      useRemoteAccess: () => !navigation.collapsed || navigation.start,
-      usePanels: select => select(hooks.panels.getSnapshot()),
-      ...bindClientHooks({ entryPins: hooks.entryPins, shortcuts: hooks.shortcuts }),
-      useEntryActions: select => select(hooks.entryActions.getSnapshot()),
-      usePanelInfo: select => select({ activePanelId: navigation.active }),
-      renderSlot, renderFactorySlot,
-    }) });
+    const sidebarView = navigation && jsx(canNavigate.Provider, { value: { ...navigation, selected: snapshot.selected },
+      children: jsx(sidebarSlots.Provider, { value: slotContent, children: jsx(sidebar.component, {
+        ...actions, t, collapsed: navigation.collapsed === true, drawer: false, width: navigation.width,
+        useRemoteAccess: () => !navigation.collapsed || navigation.start,
+        usePanels: select => select(hooks.panels.getSnapshot()),
+        ...bindClientHooks({ entryPins: hooks.entryPins, shortcuts: hooks.shortcuts }),
+        useEntryActions: select => select(hooks.entryActions.getSnapshot()),
+        usePanelInfo: select => select({ activePanelId: navigation.active }),
+        renderSlot, renderFactorySlot,
+      }) }) });
     return snapshot.manager ? jsx(React.Fragment, { children: [
       sidebarView, jsx(Main, { generation: snapshot.manager, revision: snapshot.profileRevision }, snapshot.manager),
     ] }) : sidebarView;

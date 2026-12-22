@@ -6,6 +6,7 @@ import { brandFrameSlot } from './react-brand-frame.mjs';
 export const composerWorkspaceSeat = 'conversation.hero.workspace';
 export const composerWorkspaceAnchor = 'composer-workspace-picker';
 const welcomeSeat = 'conversation.hero.welcome';
+export const sessionHeaderSeat = 'conversation.session.header';
 const titleSeat = 'conversation.session.header.title';
 const directoryFlow = composerWorkspaceSeat + '.directoryFlow';
 const unavailable = '当前无法选择工作区。';
@@ -83,8 +84,14 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
   const noSession = select => select(undefined);
   const noStatus = select => select(new Map());
 
-  function SessionTitle({ view, snapshot }) {
-    const { session, title, rename } = snapshot;
+  function SessionTitle({ view, snapshot, headerState, slotRenderers }) {
+    const session = snapshot?.session ?? headerState?.session;
+    const title = snapshot?.title ?? '';
+    const rename = Boolean(snapshot?.rename);
+    const hideChrome = Boolean(headerState?.hideChrome);
+    const tabs = React.useMemo(() => (headerState?.tabs
+      ? [{ id: 'chat', label: '对话' }, { id: 'trajectory', label: '轨迹' }]
+      : [{ id: 'chat', label: '对话' }]), [headerState?.tabs]);
     const store = React.useMemo(() => bindStore(header.descriptor.store), [session]);
     const { hooks, ...services } = React.useMemo(() => header.descriptor.inject(session, store.actions), [session, store]);
     const useContextMenu = () => ({ getTriggerProps: ({ value }) => ({
@@ -95,17 +102,47 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
         }
       } : undefined,
     }) });
-    // The right-hand header contributions are already mounted in the GPUI window.
-    return jsx('div', { 'data-dshr-seat': titleSeat,
-      children: jsx(header.component, {
-        ...services, sessionId: session, t: headerText, useStore: store.useStore, useContextMenu,
-        useSessions: select => select({ byId: { [session]: { id: session, displayTitle: title } } }),
-        useConversationViews: select => selectSnapshot(hooks.conversationViews, select),
-        useEntryPins: select => selectSnapshot(hooks.entryPins, select),
-        useEntryActions: select => selectSnapshot(hooks.entryActions, select),
-        renderSlot: (_, __, options) => options?.fallback ?? null,
-        renderFactorySlot: noop,
-      }),
+    const selectView = id => {
+      if (id === 'trajectory' && !headerState?.trajectoryEnabled) return;
+      if (headerState && id !== headerState.view) {
+        host.invoke(view, 'workspace', 'action', { operation: 'selectTranscriptView', session, view: id });
+      }
+    };
+    const renderHeaderSlot = (name, owner, options) => {
+      if (slotRenderers) {
+        if (name === 'conversation.session.header.utilities') return slotRenderers.utilities?.() ?? null;
+        if (name === 'conversation.session.header.corner') return slotRenderers.corner?.() ?? null;
+        if (name === 'conversation.session.header.views.actions') return slotRenderers.viewsActions?.(owner) ?? null;
+        if (name === 'conversation.session.header.actions') return slotRenderers.actions?.() ?? null;
+      }
+      return options?.fallback ?? null;
+    };
+    const renderHeaderFactory = (name, owner) => {
+      if (name === 'contextMenu.button' && owner?.target?.kind === 'sessionHeader' && slotRenderers?.moreMenu) {
+        return slotRenderers.moreMenu();
+      }
+      return null;
+    };
+    const headerNode = jsx(header.component, {
+      ...services, sessionId: session, hideChrome, t: headerText,
+      useStore: select => select({ view: headerState?.view ?? 'chat' }),
+      selectView,
+      useContextMenu,
+      useSessions: select => select({ byId: session ? { [session]: { id: session, displayTitle: title } } : {} }),
+      useConversationViews: select => select(headerState ? tabs : selectSnapshot(hooks.conversationViews, v => v)),
+      useEntryPins: select => selectSnapshot(hooks.entryPins, select),
+      useEntryActions: select => selectSnapshot(hooks.entryActions, select),
+      renderSlot: renderHeaderSlot,
+      renderFactorySlot: renderHeaderFactory,
+    });
+    if (!headerState) {
+      return jsx('div', { 'data-dshr-seat': titleSeat, children: headerNode });
+    }
+    return jsx('div', {
+      'data-dshr-seat': sessionHeaderSeat,
+      className: hideChrome ? 'an3WzG_header an3WzG_headerBlank' : 'an3WzG_header',
+      style: { flexDirection: 'column', fullWidth: true, paddingRight: 12 },
+      children: jsx('div', { 'data-dshr-seat': titleSeat, style: { flexDirection: 'column', fullWidth: true }, children: headerNode }),
     });
   }
 
@@ -131,8 +168,12 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
 
   return {
     headerMoreLabel: contentText('header.more'),
-    renderSessionTitle(view, snapshot) {
+    renderSessionTitle(view, snapshot, slotRenderers) {
       const title = snapshot.sessionTitle;
+      const headerState = snapshot.sessionHeader;
+      if (headerState && headerState.session === snapshot.selected) {
+        return jsx(SessionTitle, { view, snapshot: title?.session === snapshot.selected ? title : null, headerState, slotRenderers }, sessionHeaderSeat);
+      }
       return title && title.session === snapshot.selected
         ? jsx(SessionTitle, { view, snapshot: title }, titleSeat) : null;
     },

@@ -1,6 +1,6 @@
 use std::{
     cell::RefCell,
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, HashSet},
     ops::Range,
     sync::Arc,
 };
@@ -19,8 +19,8 @@ use super::markdown_math::Formula;
 const MAX_SOURCE_BYTES: usize = 32 * 1024;
 const MAX_DIFF_BYTES: usize = 256 * 1024;
 const MAX_FORMULA_BYTES: usize = 8 * 1024;
-const MAX_CACHE_ENTRIES: usize = 128;
-const MAX_CACHE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CACHE_ENTRIES: usize = 512;
+const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Default)]
 pub(super) enum CodeContent {
@@ -76,9 +76,9 @@ struct Request {
 
 #[derive(Default)]
 struct Cache {
+    clock: u64,
     pending: HashSet<Key>,
-    results: HashMap<Key, (Arc<CodeContent>, usize)>,
-    order: VecDeque<Key>,
+    results: HashMap<Key, (Arc<CodeContent>, usize, u64)>,
     retained_bytes: usize,
 }
 
@@ -202,8 +202,17 @@ impl CodeHighlights {
             .detach();
         app.spawn(async move |cx| {
             while let Ok((key, content)) = updates.recv().await {
+                let mut batch = vec![(key, content)];
+                while let Ok(more) = updates.try_recv() {
+                    batch.push(more);
+                }
                 if cx
-                    .update(|app| app.global_mut::<Self>().finish(key, content))
+                    .update(|app| {
+                        let cache = app.global_mut::<Self>();
+                        for (key, content) in batch {
+                            cache.finish(key, content);
+                        }
+                    })
                     .is_err()
                 {
                     break;
@@ -213,7 +222,20 @@ impl CodeHighlights {
         .detach();
     }
 
+    pub(super) fn digest(source: &str) -> [u8; 32] {
+        Sha256::digest(source).into()
+    }
+
     pub(super) fn request(&self, code: &str, language: &str) -> Option<Arc<CodeContent>> {
+        self.request_with_digest(code, Self::digest(code), language)
+    }
+
+    pub(super) fn request_with_digest(
+        &self,
+        code: &str,
+        digest: [u8; 32],
+        language: &str,
+    ) -> Option<Arc<CodeContent>> {
         if language.is_empty() || language.len() > 32 {
             return None;
         }
@@ -225,28 +247,38 @@ impl CodeHighlights {
                 MAX_SOURCE_BYTES,
             )
         };
-        self.get_or_request(code, kind, limit)
+        self.get_or_request(code, digest, kind, limit)
     }
 
     pub(super) fn math(&self, tex: &str, display: bool) -> Option<Arc<CodeContent>> {
-        self.get_or_request(tex, ContentKind::Math { display }, MAX_FORMULA_BYTES)
+        self.math_with_digest(tex, Self::digest(tex), display)
+    }
+
+    pub(super) fn math_with_digest(
+        &self,
+        tex: &str,
+        digest: [u8; 32],
+        display: bool,
+    ) -> Option<Arc<CodeContent>> {
+        self.get_or_request(tex, digest, ContentKind::Math { display }, MAX_FORMULA_BYTES)
     }
 
     fn get_or_request(
         &self,
         code: &str,
+        digest: [u8; 32],
         kind: ContentKind,
         limit: usize,
     ) -> Option<Arc<CodeContent>> {
         if code.is_empty() || code.len() > limit {
             return None;
         }
-        let key = Key {
-            kind,
-            digest: Sha256::digest(code).into(),
-        };
+        let key = Key { kind, digest };
         let mut cache = self.cache.borrow_mut();
-        if let Some((content, _)) = cache.results.get(&key) {
+        cache.clock = cache.clock.wrapping_add(1);
+        let stamp = cache.clock;
+        if let Some((content, _, last_used)) = cache.results.get_mut(&key) {
+            *last_used = stamp;
             return Some(Arc::clone(content));
         }
         if !cache.pending.contains(&key)
@@ -268,19 +300,28 @@ impl CodeHighlights {
         let cache = self.cache.get_mut();
         cache.pending.remove(&key);
         let bytes = content.retained_bytes();
-        while cache.order.len() == MAX_CACHE_ENTRIES
+        if let Some((_, old_bytes, _)) = cache.results.remove(&key) {
+            cache.retained_bytes -= old_bytes;
+        }
+        while cache.results.len() >= MAX_CACHE_ENTRIES
             || cache.retained_bytes + bytes > MAX_CACHE_BYTES
         {
-            let Some(oldest) = cache.order.pop_front() else {
+            let Some(oldest) = cache
+                .results
+                .iter()
+                .min_by_key(|(_, (_, _, used))| *used)
+                .map(|(k, _)| k.clone())
+            else {
                 break;
             };
-            if let Some((_, removed)) = cache.results.remove(&oldest) {
+            if let Some((_, removed, _)) = cache.results.remove(&oldest) {
                 cache.retained_bytes -= removed;
             }
         }
-        cache.order.push_back(key.clone());
+        cache.clock = cache.clock.wrapping_add(1);
+        let stamp = cache.clock;
         cache.retained_bytes += bytes;
-        cache.results.insert(key, (Arc::new(content), bytes));
+        cache.results.insert(key, (Arc::new(content), bytes, stamp));
     }
 }
 

@@ -145,6 +145,11 @@ export function buildDomBoundsExpression(caseId = '') {
     const osTitlebar = document.querySelector('[data-testid*="titlebar"], [class*="titlebar"]');
     const sessionHeader = document.querySelector('.an3WzG_header');
     const sidebar = document.querySelector('aside, [role="complementary"], [data-row-key]')?.closest('aside, nav, div[style*="width"]');
+    const rightbar = [...document.querySelectorAll('[data-rightbar-col], [data-sidebar-right-panel], .acoR2W_panel')].find(el =>
+      isVisible(el) && !el.closest('[data-rightbar-collapsed="true"]'));
+    const sessionPanel = [...document.querySelectorAll('aside[data-session-panel], aside[aria-label="会话面板"]')].find(isVisible);
+    const sidebarFiles = [...document.querySelectorAll('[data-files-page]')].find(isVisible);
+    const sidebarTerminal = [...document.querySelectorAll('.xterm, [data-terminal-body], [data-terminal-screen]')].find(isVisible);
     const mainEl = document.querySelector('main') || composerRoot?.closest('main, [data-conversation-session]');
     const transcript = document.querySelector('[data-conversation-session] [role="log"], [data-conversation-session] [class*="transcript"]');
 
@@ -165,13 +170,17 @@ export function buildDomBoundsExpression(caseId = '') {
     }
     if (sessionHeader && sessionHeader !== osTitlebar) addEl(sessionHeader, 'region:session.header', 'region', false, 'base');
     if (sidebar && sidebar !== document.body && sidebar !== document.getElementById('root')) addEl(sidebar, 'region:sidebar', 'region', false, 'base');
+    if (rightbar && rightbar !== sidebar && rightbar !== mainEl) addEl(rightbar, 'region:sidebar.right', 'region', false, 'base');
+    if (sessionPanel) addEl(sessionPanel, 'region:session.panel', 'region', false, 'base');
+    if (sidebarFiles) addEl(sidebarFiles, 'region:sidebar.files', 'region', false, 'base');
+    if (sidebarTerminal) addEl(sidebarTerminal, 'region:sidebar.terminal', 'region', false, 'base');
     if (mainEl && mainEl !== sidebar) addEl(mainEl, 'region:main', 'region', false, 'base');
     if (transcript) addEl(transcript, 'region:transcript', 'region', false, 'base');
     if (composerRoot) addEl(composerRoot, 'region:composer', 'region', false, 'base');
     if (composerCard) addEl(composerCard, 'region:composer.card', 'region', false, 'base');
     if (composerDock) addEl(composerDock, 'region:composer.dock', 'region', false, 'base');
 
-    const selector = 'button, [role="menuitem"], [role="menuitemradio"], [role="option"], [role="treeitem"], [role="checkbox"], [role="menu"], [role="listbox"], [role="dialog"], [contenteditable="true"], textarea, [data-row-key]';
+    const selector = 'button, [role="menuitem"], [role="menuitemradio"], [role="option"], [role="treeitem"], [role="checkbox"], [role="tab"], [role="switch"], [role="combobox"], [role="menu"], [role="listbox"], [role="dialog"], [contenteditable="true"], textarea, [data-row-key]';
     for (const el of document.querySelectorAll(selector)) {
       if (seenEls.has(el) || !isVisible(el)) continue;
       const role = el.getAttribute('role') || (el.tagName === 'TEXTAREA' || el.getAttribute('contenteditable') === 'true' ? 'textbox' : el.tagName.toLowerCase());
@@ -180,7 +189,8 @@ export function buildDomBoundsExpression(caseId = '') {
       const inMenu = Boolean(el.closest('[role="menu"], [role="listbox"]'));
       const zLayer = inDialog || role === 'dialog' ? 'dialog' : (inMenu || ['menu', 'listbox', 'menuitem', 'menuitemradio', 'option'].includes(role) ? 'popup' : 'base');
       let key = '';
-      if (el.getAttribute('data-row-key')) key = 'row:' + el.getAttribute('data-row-key');
+      if (el.getAttribute('data-shortcut-modal') === 'settings') key = 'dialog:settings';
+      else if (el.getAttribute('data-row-key')) key = 'row:' + el.getAttribute('data-row-key');
       else if (role === 'dialog') key = 'dialog:' + (label.slice(0, 32) || 'modal');
       else if (role === 'menu' || role === 'listbox') {
         key = label.includes('仅可查看') || label.includes('工作区内修改') ? 'popup:permission.menu' : 'popup:menu';

@@ -6,8 +6,8 @@ use crate::child_turns::ActiveSession;
 use crate::compatibility_journal::{AssistantCursor, TurnJournal};
 use crate::compatibility_turns::ActionResult;
 use dshr_agent_core::{InputPlacement, SubmittedContent, SubmittedPrompt};
-use gpui::{Context, Div, Entity, ListAlignment, ListState, div, list, prelude::*, px};
-use rok_ui::prelude::{ActiveTheme, Button, Input, InputState};
+use gpui::{AnyElement, Context, Entity, ListAlignment, ListState, div, list, prelude::*, px};
+use rok_ui::prelude::{ActiveTheme, InputState};
 use std::{sync::Arc, time::Duration};
 
 pub(super) struct ChildPanel {
@@ -20,9 +20,11 @@ pub(super) struct ChildPanel {
     pub(super) full: bool,
     pub(super) rows: Option<TranscriptRows>,
     list: ListState,
+    #[allow(dead_code)]
     input: Entity<InputState>,
     continuable: bool,
     pub(super) running: bool,
+    #[allow(dead_code)]
     submitting: bool,
     error: Option<String>,
 }
@@ -203,6 +205,7 @@ impl Conversation {
         self.child_panel.as_mut().unwrap().observer = Some(observer);
     }
 
+    #[allow(dead_code)]
     fn submit_child(&mut self, ticket: u64, placement: InputPlacement, cx: &mut Context<Self>) {
         let Ok(home) = self.data_home.as_ref().cloned() else {
             return;
@@ -272,16 +275,38 @@ impl Conversation {
         .detach();
     }
 
-    pub(super) fn child_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn right_sidebar_child_snapshot(&self) -> Option<serde_json::Value> {
+        let panel = self
+            .child_panel
+            .as_ref()
+            .filter(|p| self.is_turn_scope(&p.scope))?;
+        Some(serde_json::json!({
+            "open": true,
+            "session": panel.scope.1,
+            "fullscreen": panel.full,
+            "activeKind": "subagent",
+            "subagent": {
+                "title": panel.title,
+                "running": panel.running,
+                "continuable": panel.continuable,
+            },
+        }))
+    }
+
+    pub(super) fn stop_active_child(&mut self, cx: &mut Context<Self>) {
+        if let Some(ticket) = self.child_panel.as_ref().map(|p| p.ticket) {
+            self.stop_child(ticket, cx);
+        }
+    }
+
+    pub(super) fn render_child_transcript_leaf(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let panel = self
             .child_panel
             .as_ref()
             .filter(|p| self.is_turn_scope(&p.scope))?;
         let ticket = panel.ticket;
-        let colors = &cx.theme().colors;
         let owner = cx.entity();
-        let transcript =
-            list(panel.list.clone(), move |index, _, cx| {
+        let transcript = list(panel.list.clone(), move |index, _, cx| {
                 let this = owner.read(cx);
                 let Some(row) = this
                     .child_panel
@@ -357,121 +382,14 @@ impl Conversation {
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
                 .min_h_0()
                 .min_w_0()
-                .border_l_1()
-                .border_color(colors.border)
-                .bg(colors.background)
-                .when(panel.full, |pane| pane.flex_1())
-                .when(!panel.full, |pane| pane.w(px(420.)).flex_shrink_0())
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .p_2()
-                        .border_b_1()
-                        .border_color(colors.border)
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_sm()
-                                .child(panel.title.clone()),
-                        )
-                        .when(panel.running, |line| {
-                            line.child(Button::new("child-stop").small().label("停止").on_click(
-                                cx.listener(move |this, _, _, cx| {
-                                    this.stop_child(ticket, cx);
-                                }),
-                            ))
-                        })
-                        .child(
-                            Button::new("child-expand")
-                                .small()
-                                .ghost()
-                                .label(if panel.full { "侧栏" } else { "展开" })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Some(panel) = this.child_view(ticket) {
-                                        panel.full = !panel.full;
-                                        cx.notify();
-                                    }
-                                })),
-                        )
-                        .child(
-                            Button::new("child-back")
-                                .small()
-                                .ghost()
-                                .label(if panel.full { "返回会话" } else { "关闭" })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.child_view(ticket).is_some() {
-                                        this.child_panel = None;
-                                        this.dismiss_plugin_panel(cx);
-                                    }
-                                })),
-                        ),
-                )
-                .when(panel.rows.is_none() && panel.error.is_none(), |pane| {
-                    pane.child(div().p_4().child("正在读取子会话…"))
-                })
-                .child(transcript)
                 .when_some(panel.error.clone(), |pane, error| {
                     pane.child(div().p_2().text_sm().child(error))
                 })
-                .when(panel.continuable, |pane| {
-                    pane.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .p_2()
-                            .gap_2()
-                            .child(Input::new(&panel.input))
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap_2()
-                                    .justify_end()
-                                    .when(panel.running && !panel.submitting, |line| {
-                                        line.child(
-                                            Button::new("child-steer")
-                                                .small()
-                                                .label("立即引导")
-                                                .on_click(cx.listener(move |this, _, _, cx| {
-                                                    this.submit_child(
-                                                        ticket,
-                                                        InputPlacement::Steer,
-                                                        cx,
-                                                    )
-                                                })),
-                                        )
-                                    })
-                                    .child(
-                                        Button::new("child-send")
-                                            .small()
-                                            .label(if panel.submitting {
-                                                "发送中…"
-                                            } else if panel.running {
-                                                "排队发送"
-                                            } else {
-                                                "发送"
-                                            })
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                this.submit_child(ticket, InputPlacement::Queue, cx)
-                                            })),
-                                    ),
-                            ),
-                    )
-                })
-                .when(!panel.continuable && panel.rows.is_some(), |pane| {
-                    pane.child(
-                        div()
-                            .p_3()
-                            .text_sm()
-                            .text_color(colors.muted_foreground)
-                            .child("此子会话仅供查看"),
-                    )
-                }),
+                .child(transcript)
+                .into_any_element(),
         )
     }
 }

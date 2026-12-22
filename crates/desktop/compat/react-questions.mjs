@@ -114,6 +114,7 @@ export function createQuestionClient(host) {
       if (!matched) return null;
       const panel = React.createElement(composer.component, {
         matched, ...draftStore, t: locale.bind(composer.descriptor.locale),
+        appendToDraft: () => {},
         useQuestionCard: (_key, select) => select(React.useSyncExternalStore(card.subscribe, card.getSnapshot)),
         renderSlot: (slot, props) => slot === 'conversation.plan-review.actions' && previewAction
           ? React.createElement(previewAction.component, {

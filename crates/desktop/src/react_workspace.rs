@@ -21,9 +21,10 @@ use super::{
     folder_label,
     react_canvas::{CanvasFrame, CanvasSurface, decode_canvas_asset},
     react_host::{
-        Event, FloatingPanel, FocusStyle, HostedRowDrag, Key, MenuScrolls, Node, PopupAnchor,
-        PortalPlacement, Presentation, ReactClient, RequestReceipt, RowDragKind, Scroll, Surface,
-        TextField, anchored_portal_at, composing, modal_overlay, reveal_scroll_target,
+        Event, FloatingPanel, FocusStyle, Geometry, HostedRowDrag, Key, MenuScrolls, Node,
+        PopupAnchor, PortalPlacement, Presentation, ReactClient, RequestReceipt, RowDragKind,
+        Scroll, Surface, TextField, anchored_portal_at, composing, modal_overlay,
+        reveal_scroll_target,
     },
     react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame},
     same_workspace,
@@ -35,7 +36,8 @@ use super::{
 };
 
 const COMPOSER_WORKSPACE_SEAT: &str = "conversation.hero.workspace";
-const SESSION_TITLE_SEAT: &str = "conversation.session.header.title";
+const SESSION_HEADER_SEAT: &str = "conversation.session.header";
+const SESSION_PANEL_ASIDE_SEAT: &str = "conversation.chat.aside";
 const LEFT_SIDEBAR_NAVIGATION: &str = "sidebar.navigation";
 const LEFT_SIDEBAR_CAPTION: &str = "sidebar.caption";
 const LEFT_SIDEBAR_TOGGLE: &str = "left-sidebar-toggle";
@@ -201,6 +203,59 @@ enum SidebarAction {
     SessionHeaderAction {
         session: String,
         action: SessionHeaderAction,
+    },
+    SelectTranscriptView {
+        session: String,
+        view: String,
+    },
+    WorkspaceFiles {
+        request: u64,
+        action: String,
+        #[serde(default, rename = "session")]
+        _session: Option<String>,
+        #[serde(default)]
+        folder: Option<String>,
+        #[serde(default)]
+        query: Option<String>,
+        #[serde(default, rename = "includeHidden")]
+        include_hidden: bool,
+        #[serde(default, rename = "excludedPaths")]
+        excluded_paths: Vec<String>,
+    },
+    RightSidebarLayout {
+        open: bool,
+        #[serde(default)]
+        active_kind: Option<String>,
+        #[serde(default)]
+        fullscreen: Option<bool>,
+    },
+    TerminalShells {
+        request: u64,
+        #[serde(default, rename = "session")]
+        _session: Option<String>,
+    },
+    RightSidebarTerminal {
+        action: String,
+        #[serde(default)]
+        id: Option<String>,
+        #[serde(default)]
+        path: Option<String>,
+        #[serde(default)]
+        name: Option<String>,
+    },
+    RightSidebarBrowser {
+        action: String,
+        #[serde(default)]
+        url: Option<String>,
+        #[serde(default)]
+        direction: Option<i8>,
+    },
+    RightSidebarSubagent {
+        action: String,
+    },
+    RightSidebarFile {
+        name: String,
+        dir: bool,
     },
     ReadSubagentCatalog {
         session: String,
@@ -372,6 +427,7 @@ pub(super) struct ReactWorkspace {
     pub(super) settings: Option<(u64, super::profile_services::Settings)>,
     login_generation: Option<u64>,
     panel_reads: HashMap<u64, tokio::sync::oneshot::Sender<()>>,
+    pending_terminal_shells: Vec<RequestReceipt>,
     #[cfg(test)]
     registry_reply: Option<Value>,
     schedule_read: Option<RequestReceipt>,
@@ -385,6 +441,9 @@ pub(super) struct ReactWorkspace {
     requested_focus: Option<u32>,
     anchors: HashMap<String, PopupAnchor>,
     rows: HashMap<u32, PopupAnchor>,
+    geometries: HashMap<u32, Geometry>,
+    last_viewport: Option<(f32, f32)>,
+    last_sync_hash: Option<u64>,
     drag: Option<SidebarDrag>,
     scroller: ScrollHandle,
     menu_scrolls: MenuScrolls,
@@ -475,6 +534,7 @@ impl ReactWorkspace {
             settings: None,
             login_generation: None,
             panel_reads: HashMap::new(),
+            pending_terminal_shells: Vec::new(),
             #[cfg(test)]
             registry_reply: None,
             schedule_read: None,
@@ -488,6 +548,9 @@ impl ReactWorkspace {
             requested_focus: None,
             anchors: HashMap::new(),
             rows: HashMap::new(),
+            geometries: HashMap::new(),
+            last_viewport: None,
+            last_sync_hash: None,
             drag: None,
             scroller: ScrollHandle::new(),
             menu_scrolls: MenuScrolls::default(),
@@ -1278,6 +1341,23 @@ impl Conversation {
                 "enabled":self.can_open_session_plugins(),
                 "expanded":self.embedded_sidebar_open || self.child_panel.is_some() || self.document_fullscreen().is_some(),
             })),
+            "sessionHeader":selected.as_ref().map(|scope| {
+                let open = self.trajectory_is_open(scope);
+                let blank = self.is_blank_conversation();
+                let tabs = !blank && (open
+                    || (!self.is_archived()
+                        && (self.turn_started
+                            || self.sessions.iter().any(|entry| {
+                                entry.workspace == scope.0 && entry.id == scope.1
+                            }))));
+                json!({
+                    "session":scope.1,
+                    "hideChrome":blank,
+                    "view":if open { "trajectory" } else { "chat" },
+                    "tabs":tabs,
+                    "trajectoryEnabled":open || self.can_open_session_plugins(),
+                })
+            }),
             "sessionTitle":selected.as_ref().filter(|_| !self.is_blank_conversation()).map(|(workspace, session)| json!({
                 "session":session,
                 "title":self.title_for(session).map(str::to_owned).unwrap_or_else(|| {
@@ -1327,9 +1407,19 @@ impl Conversation {
                 }
             })
         });
+        let vp = window.viewport_size();
+        let vp_key = (f32::from(vp.width).round(), f32::from(vp.height).round());
+        if workspace.tree.is_some() && workspace.last_viewport != Some(vp_key) {
+            workspace.last_viewport = Some(vp_key);
+            workspace.send(json!({
+                "kind": "viewport",
+                "viewportWidth": vp_key.0,
+                "viewportHeight": vp_key.1,
+            }));
+        }
         workspace
             .left_sidebar
-            .resize(window.viewport_size().width.into());
+            .resize(vp.width.into());
         if workspace.left_sidebar.collapsed()
             && workspace.snapshot["sidebarNavigation"]["collapsed"] != true
         {
@@ -1370,45 +1460,145 @@ impl Conversation {
         if self.react_workspace.tree.is_some() {
             self.prepare_workspace_applications(cx);
         }
-        let mut snapshot = self.workspace_sidebar_snapshot();
-        snapshot["dark"] = json!(dark);
-        let client = &mut self.react_workspace;
-        if reloading
-            || snapshot["manager"] != client.snapshot["manager"]
-            || snapshot["settingsGeneration"] != client.snapshot["settingsGeneration"]
+        let fast_hash = if reloading
+            || self.react_workspace.tree.is_none()
+            || self.react_workspace.drag.is_some()
+            || self.title_editor.is_some()
+            || self.archive_confirm.is_some()
+            || self.archive_notice.is_some()
+            || self.embedded_sidebar_open
+            || self.child_panel.is_some()
+            || self.document_fullscreen().is_some()
+            || self.workspace_panel.is_some()
+            || self.react_workspace.subagent_projections.is_some()
+            || self.schedule_task.is_some()
         {
-            client.panel_reads.clear();
-            client.login_generation = None;
-            client.profile_watch = None;
-            client.manager = None;
-        }
-        if let Some(drag) = client.drag.take_if(|_| !cx.has_active_drag()) {
-            client.row_drag_event(drag.source, "dragEnd", px(0.), &[]);
-        }
-        if reloading {
-            client.restore_dialog_focus |= client.shortcut_origin.is_some();
-            client.shortcut_keys.clear();
-            client.dark = Some(dark);
-            client.client.serial += 1;
-            client.snapshot = snapshot;
-            client.tree = None;
-            client.tree_patch.clear();
-            client.menu_scrolls.bind(None, &client.anchors);
-            client.canvas.clear();
-            client.picked_workspace = None;
-            client.schedule_read = None;
-            client.requested_focus = None;
-            client.drag = None;
-            client.cancel_search();
-            client.show();
-        } else if client.snapshot != snapshot {
-            if snapshot["emptyHero"] != true || snapshot["selected"] != client.snapshot["selected"]
-            {
-                client.canvas.clear();
+            None
+        } else {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            dark.hash(&mut hasher);
+            selected.hash(&mut hasher);
+            self.can_change_selection().hash(&mut hasher);
+            self.can_navigate().hash(&mut hasher);
+            self.can_open_session_plugins().hash(&mut hasher);
+            self.can_rename_title().hash(&mut hasher);
+            self.is_archived().hash(&mut hasher);
+            self.is_blank_conversation().hash(&mut hasher);
+            self.turn_started.hash(&mut hasher);
+            self.messages.len().hash(&mut hasher);
+            self.agent_preset_locked.hash(&mut hasher);
+            self.settings_generation().hash(&mut hasher);
+            self.panel_generation.hash(&mut hasher);
+            self.react_workspace.profile_revision.hash(&mut hasher);
+            self.schedule_revision.hash(&mut hasher);
+            self.manager_panel_open().hash(&mut hasher);
+            self.schedule_panel_open().hash(&mut hasher);
+            self.embedded_plugin_page
+                .as_ref()
+                .map(std::mem::discriminant)
+                .hash(&mut hasher);
+            self.react_workspace.view_preferences.hash(&mut hasher);
+            std::mem::discriminant(&self.archive_filter).hash(&mut hasher);
+            self.left_sidebar_width().to_bits().hash(&mut hasher);
+            self.react_workspace.left_sidebar.collapsed().hash(&mut hasher);
+            self.data_home.is_ok().hash(&mut hasher);
+            self.session.as_ref().ok().hash(&mut hasher);
+            self.ui_preferences.disabled_clients.names().hash(&mut hasher);
+            if let Some(scope) = &selected {
+                self.trajectory_is_open(scope).hash(&mut hasher);
+                self.title_for(&scope.1).hash(&mut hasher);
             }
-            client.snapshot = snapshot;
-            client.send(json!({"kind":"update", "snapshot":client.snapshot}));
+            let paths = self.workspace_paths();
+            paths.len().hash(&mut hasher);
+            for path in &paths {
+                path.hash(&mut hasher);
+                self.workspace_title(path).hash(&mut hasher);
+                self.workspace_expanded(path).hash(&mut hasher);
+            }
+            self.sessions.len().hash(&mut hasher);
+            for entry in &self.sessions {
+                entry.id.hash(&mut hasher);
+                entry.workspace.hash(&mut hasher);
+                entry.created_at.hash(&mut hasher);
+                self.display_title(&entry.id).hash(&mut hasher);
+                let flags = self.workspace_state.flags(&entry.id);
+                flags.pinned.hash(&mut hasher);
+                flags.archived.hash(&mut hasher);
+                self.workspace_state.pin_position(&entry.id).hash(&mut hasher);
+                std::mem::discriminant(&self.navigation_turn_status(&(entry.workspace.clone(), entry.id.clone()))).hash(&mut hasher);
+            }
+            self.background_turns.len().hash(&mut hasher);
+            for scope in self.background_turns.keys() {
+                scope.hash(&mut hasher);
+                std::mem::discriminant(&self.navigation_turn_status(scope)).hash(&mut hasher);
+            }
+            if let Some(scope) = &selected {
+                std::mem::discriminant(&self.navigation_turn_status(scope)).hash(&mut hasher);
+            }
+            self.workspace_open
+                .snapshot(self.workspace_open_scope().is_some() || !paths.is_empty())
+                .to_string()
+                .hash(&mut hasher);
+            Some(hasher.finish())
+        };
+        let skip_snapshot = fast_hash.is_some()
+            && self.react_workspace.last_sync_hash == fast_hash
+            && self.react_workspace.client.worker.is_some()
+            && self.react_workspace.client.error.is_none();
+        if !skip_snapshot {
+            let mut snapshot = self.workspace_sidebar_snapshot();
+            snapshot["dark"] = json!(dark);
+            if let Some(right) = self
+                .right_sidebar_child_snapshot()
+                .or_else(|| self.right_sidebar_document_snapshot())
+                .or_else(|| self.right_sidebar_workspace_snapshot(cx))
+            {
+                snapshot["rightSidebar"] = right;
+            } else {
+                snapshot["rightSidebar"] = json!({ "open": false });
+            }
+            let client = &mut self.react_workspace;
+            client.last_sync_hash = fast_hash;
+            if reloading
+                || snapshot["manager"] != client.snapshot["manager"]
+                || snapshot["settingsGeneration"] != client.snapshot["settingsGeneration"]
+            {
+                client.panel_reads.clear();
+                client.login_generation = None;
+                client.profile_watch = None;
+                client.manager = None;
+            }
+            if let Some(drag) = client.drag.take_if(|_| !cx.has_active_drag()) {
+                client.row_drag_event(drag.source, "dragEnd", px(0.), &[]);
+            }
+            if reloading {
+                client.restore_dialog_focus |= client.shortcut_origin.is_some();
+                client.shortcut_keys.clear();
+                client.dark = Some(dark);
+                client.client.serial += 1;
+                client.snapshot = snapshot;
+                client.tree = None;
+                client.tree_patch.clear();
+                client.menu_scrolls.bind(None, &client.anchors);
+                client.canvas.clear();
+                client.picked_workspace = None;
+                client.schedule_read = None;
+                client.requested_focus = None;
+                client.drag = None;
+                client.cancel_search();
+                client.show();
+            } else if client.snapshot != snapshot {
+                if snapshot["emptyHero"] != true
+                    || snapshot["selected"] != client.snapshot["selected"]
+                {
+                    client.canvas.clear();
+                }
+                client.snapshot = snapshot;
+                client.send(json!({"kind":"update", "snapshot":client.snapshot}));
+            }
         }
+        let client = &mut self.react_workspace;
         client.canvas.retire(window);
         if let Some(id) = client.requested_focus.take() {
             let rename = client.rename_input.id == Some(id);
@@ -1579,18 +1769,32 @@ impl Conversation {
         client.tree = tree;
         client.flush_quota_notice();
         super::react_host::prune_hover_sources(cx, "react-workspace", client.tree.as_deref());
+        let mut geometries = std::mem::take(&mut client.geometries);
+        if let Some(root) = client.tree.as_ref() {
+            root.visit(&mut |node| {
+                if node.measure {
+                    client
+                        .geometries
+                        .insert(node.id, geometries.remove(&node.id).unwrap_or_default());
+                }
+            });
+        }
         let mut fields = std::mem::take(&mut client.panel_inputs);
         let mut scrolls = std::mem::take(&mut client.panel_scrolls);
         let mut documents = std::mem::take(&mut client.panel_documents);
         let mut icons = std::mem::take(&mut client.panel_icons);
-        if let Some(panel) = client.tree.as_ref().and_then(|root| {
-            root.find(|node| {
-                matches!(
+        let mut panel_roots = Vec::new();
+        if let Some(root) = client.tree.as_ref() {
+            root.visit(&mut |node| {
+                if matches!(
                     node.seat.as_deref(),
-                    Some("workspace.main" | "workspace.settings")
-                )
-            })
-        }) {
+                    Some("workspace.main" | "workspace.settings" | "sidebar.right")
+                ) {
+                    panel_roots.push(node);
+                }
+            });
+        }
+        for panel in panel_roots {
             panel.visit(&mut |node| {
                 let id = node.id;
                 if node.style.scroll {
@@ -1626,13 +1830,21 @@ impl Conversation {
                         let field = TextField::with_mask(input.multiline, input.masked, cx);
                         cx.subscribe(&field.state, move |this, _, event, _| {
                             let client = &mut this.react_workspace;
-                            if let InputEvent::Changed(value) = event
-                                && let Some(id) = client
-                                    .panel_inputs
-                                    .get_mut(&id)
-                                    .and_then(|field| field.edited(value))
-                            {
-                                client.event(id, "change", json!({"value":value.as_ref()}));
+                            match event {
+                                InputEvent::Changed(value) => {
+                                    if let Some(id) = client
+                                        .panel_inputs
+                                        .get_mut(&id)
+                                        .and_then(|field| field.edited(value))
+                                    {
+                                        client.event(id, "change", json!({"value":value.as_ref()}));
+                                    }
+                                }
+                                InputEvent::Submitted(_) => {
+                                    if client.panel_inputs.contains_key(&id) {
+                                        client.event(id, "key", json!({"key":"Enter"}));
+                                    }
+                                }
                             }
                         })
                         .detach();
@@ -2334,11 +2546,240 @@ impl Conversation {
                         .sidebar_corner_scope()
                         .is_some_and(|(_, id)| id == session)
                 {
-                    self.open_embedded_sidebar(cx);
+                    if self.open_embedded_sidebar(cx)
+                        && let Some(panel) = self.workspace_panel.as_mut()
+                    {
+                        panel.initial_guide = true;
+                        cx.notify();
+                    }
                 }
             }
             SidebarAction::SessionHeaderAction { session, action } => {
                 self.run_session_header_action(&session, action, cx)
+            }
+            SidebarAction::SelectTranscriptView { session, view } => {
+                if let Some(scope) = self.selected_scope()
+                    && scope.1 == session
+                {
+                    let open = self.trajectory_is_open(&scope);
+                    let want_open = view == "trajectory";
+                    if open != want_open && (open || self.can_open_session_plugins()) {
+                        self.toggle_trajectory(scope, None, cx);
+                    }
+                }
+            }
+            SidebarAction::WorkspaceFiles {
+                request,
+                action,
+                _session: _,
+                folder,
+                query,
+                include_hidden,
+                excluded_paths,
+            } => {
+                let receipt = self.react_workspace.receipt(request);
+                let home = self.data_home.as_ref().ok().cloned();
+                let root = self.selected_scope().map(|(ws, _)| ws);
+                let folder = folder.map(PathBuf::from).unwrap_or_default();
+                if action == "list"
+                    && let (Some(home), Some(root)) = (home.clone(), root.clone())
+                {
+                    let bg = cx.background_spawn(async move {
+                        super::workspace_panel::list_files(&home, &root, &folder)
+                    });
+                    cx.spawn(async move |owner, cx| {
+                        let result = bg.await;
+                        let _ = owner.update(cx, |this, _| {
+                            let reply = match result {
+                                Ok(entries) => json!({
+                                    "ok": true,
+                                    "entries": entries.into_iter().map(|(name, dir)| json!({ "name": name, "dir": dir })).collect::<Vec<_>>(),
+                                }),
+                                Err(error) => {
+                                    let code = match error.kind() {
+                                        std::io::ErrorKind::PermissionDenied => "workspace-file/outside-workspace",
+                                        std::io::ErrorKind::NotFound => "workspace-file/not-found",
+                                        _ => "io",
+                                    };
+                                    json!({ "ok": false, "error": { "code": code, "message": error.to_string() } })
+                                }
+                            };
+                            this.finish_workspace_request(receipt, |_| Some(reply));
+                        });
+                    })
+                    .detach();
+                } else if action == "search"
+                    && let (Some(home), Some(root)) = (home, root)
+                {
+                    let query = query.unwrap_or_default();
+                    let bg = cx.background_spawn(async move {
+                        super::workspace_panel::search_files(
+                            &home,
+                            &root,
+                            &query,
+                            include_hidden,
+                            &excluded_paths,
+                        )
+                    });
+                    cx.spawn(async move |owner, cx| {
+                        let result = bg.await;
+                        let _ = owner.update(cx, |this, _| {
+                            let reply = match result {
+                                Ok((matches, truncated)) => json!({
+                                    "ok": true,
+                                    "matches": matches.into_iter().map(|(path, dir)| json!({
+                                        "path": path,
+                                        "type": if dir { "directory" } else { "file" },
+                                    })).collect::<Vec<_>>(),
+                                    "truncated": truncated,
+                                    "incomplete": false,
+                                }),
+                                Err(error) => {
+                                    let code = match error.kind() {
+                                        std::io::ErrorKind::PermissionDenied => "workspace-file/outside-workspace",
+                                        std::io::ErrorKind::NotFound => "workspace-file/not-found",
+                                        _ => "io",
+                                    };
+                                    json!({ "ok": false, "error": { "code": code, "message": error.to_string() } })
+                                }
+                            };
+                            this.finish_workspace_request(receipt, |_| Some(reply));
+                        });
+                    })
+                    .detach();
+                } else {
+                    self.finish_workspace_request(receipt, |_| Some(json!({ "ok": true, "entries": [], "matches": [], "truncated": false, "incomplete": false })));
+                }
+            }
+            SidebarAction::RightSidebarLayout {
+                open,
+                active_kind,
+                fullscreen,
+            } => {
+                if !open {
+                    self.embedded_sidebar.update(cx, |v, _| v.hide(false));
+                    self.child_panel = None;
+                    self.close_documents(cx);
+                    self.hide_workspace_panel();
+                    cx.notify();
+                    return;
+                }
+                if let Some(full) = fullscreen {
+                    self.embedded_sidebar_fullscreen = full;
+                    if let Some(panel) = self.child_panel.as_mut() {
+                        panel.full = full;
+                    }
+                    if self.document_fullscreen().is_some() {
+                        self.set_document_fullscreen(full);
+                    }
+                }
+                if let Some(kind) = active_kind.as_deref() {
+                    match kind {
+                        "files" => {
+                            if let Some(scope) = self.selected_scope() {
+                                self.child_panel = None;
+                                self.close_documents(cx);
+                                self.show_folder(scope, Default::default(), cx);
+                            }
+                        }
+                        "terminal" => {
+                            self.child_panel = None;
+                            self.close_documents(cx);
+                            if self.workspace_panel.is_none() {
+                                self.open_embedded_sidebar(cx);
+                            }
+                            self.terminal_action_current(
+                                dshr_agent_core::manual_terminal::Action::Open,
+                                cx,
+                            );
+                        }
+                        "browser" => {
+                            self.child_panel = None;
+                            self.close_documents(cx);
+                            if self.workspace_panel.is_none() {
+                                self.open_embedded_sidebar(cx);
+                            }
+                            self.open_browser_mode(cx);
+                        }
+                        "guide" => {
+                            self.show_guide_mode(cx);
+                        }
+                        "clearDocument" => {
+                            self.close_documents(cx);
+                        }
+                        _ => {}
+                    }
+                }
+                cx.notify();
+            }
+            SidebarAction::TerminalShells {
+                request,
+                _session: _,
+            } => {
+                let receipt = self.react_workspace.receipt(request);
+                match self.discover_terminal_shells(cx) {
+                    Ok(Some(shells)) => {
+                        self.finish_workspace_request(receipt, |_| {
+                            Some(json!({ "ok": true, "shells": shells }))
+                        });
+                    }
+                    Ok(None) => {
+                        self.react_workspace.pending_terminal_shells.push(receipt);
+                    }
+                    Err(error) => {
+                        self.finish_workspace_request(receipt, |_| {
+                            Some(json!({ "ok": false, "error": error }))
+                        });
+                    }
+                }
+            }
+            SidebarAction::RightSidebarTerminal {
+                action: op,
+                id,
+                path,
+                name,
+            } => {
+                use dshr_agent_core::manual_terminal::Action;
+                match op.as_str() {
+                    "create" => self.create_terminal_from_sidebar(path, cx),
+                    "select" => {
+                        if let Some(id) = id {
+                            self.terminal_action_current(Action::Select(id), cx);
+                        }
+                    }
+                    "rename" => {
+                        if let Some(name) = name {
+                            self.terminal_action_current(Action::Rename(name), cx);
+                        }
+                    }
+                    "close" => self.terminal_action_current(Action::Close, cx),
+                    _ => {}
+                }
+            }
+            SidebarAction::RightSidebarBrowser {
+                action: op,
+                url,
+                direction,
+            } => match op.as_str() {
+                "navigate" => {
+                    if let Some(raw) = url {
+                        self.navigate_browser_url(&raw, cx);
+                    }
+                }
+                "history" => {
+                    self.embedded_sidebar
+                        .read(cx)
+                        .history(direction.unwrap_or(0));
+                }
+                _ => {}
+            },
+            SidebarAction::RightSidebarSubagent { action } => {
+                if action == "stop" {
+                    self.stop_active_child(cx);
+                }
+            }
+            SidebarAction::RightSidebarFile { name, dir } => {
+                self.open_workspace_entry(&name, dir, cx);
             }
             SidebarAction::ToggleLeftSidebar => self.toggle_left_sidebar(cx),
             _ if !self.can_change_selection() => {}
@@ -2684,6 +3125,20 @@ impl Conversation {
             return false;
         };
         client.send(receipt.message(result))
+    }
+
+    pub(super) fn flush_terminal_shells(&mut self, result: Result<Vec<Value>, String>) {
+        let pending = std::mem::take(&mut self.react_workspace.pending_terminal_shells);
+        if pending.is_empty() {
+            return;
+        }
+        let payload = match result {
+            Ok(shells) => json!({ "ok": true, "shells": shells }),
+            Err(error) => json!({ "ok": false, "error": error }),
+        };
+        for receipt in pending {
+            self.finish_workspace_request(receipt, |_| Some(payload.clone()));
+        }
     }
 
     fn run_hosted_schedule_request(
@@ -3367,38 +3822,28 @@ impl Conversation {
             )
     }
 
-    pub(super) fn react_workspace_sidebar(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn handle_sidebar_search_escape(
+        &self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let client = &self.react_workspace;
-        let tree = client
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("sidebar.workspaces"))?;
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
-                    let client = &this.react_workspace;
-                    if let Some(id) = client.input.id
-                        && client
-                            .input
-                            .state
-                            .read(cx)
-                            .focus_handle_ref()
-                            .is_focused(window)
-                        && event.keystroke.key == "escape"
-                        && !composing(&client.input.state, window, cx)
-                        && let Some(key) = Key::from_event(event)
-                    {
-                        client.event(id, "key", key.fields());
-                        cx.stop_propagation();
-                    }
-                }))
-                .child(self.render_workspace_node(tree, false, cx))
-                .into_any_element(),
-        )
+        if let Some(id) = client.input.id
+            && client
+                .input
+                .state
+                .read(cx)
+                .focus_handle_ref()
+                .is_focused(window)
+            && event.keystroke.key == "escape"
+            && !composing(&client.input.state, window, cx)
+            && let Some(key) = Key::from_event(event)
+        {
+            client.event(id, "key", key.fields());
+            return true;
+        }
+        false
     }
 
     pub(super) fn react_sidebar_navigation(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -3407,6 +3852,9 @@ impl Conversation {
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
+                .min_h_0()
+                .w_full()
                 .child(self.render_workspace_surface(node, false, None, true, cx))
                 .into_any_element(),
         )
@@ -3558,20 +4006,6 @@ impl Conversation {
             .find(|node| node.seat.as_deref() == Some("sidebar.settings"))
     }
 
-    pub(super) fn react_sidebar_settings(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.sidebar_settings_node()?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
-    pub(super) fn react_cordis_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self
-            .react_workspace
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("sidebar.cordis"))?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
     pub(super) fn request_sidebar_settings_focus(&mut self) -> bool {
         let Some(id) = self
             .sidebar_settings_node()
@@ -3584,50 +4018,22 @@ impl Conversation {
         true
     }
 
-    pub(super) fn react_sidebar_corner(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        self.sidebar_corner_scope()?;
-        let node = self
-            .react_workspace
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("conversation.session.header.corner"))?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
-    pub(super) fn react_session_header_menu(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self
-            .react_workspace
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("conversation.session.header.more"))?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
-    pub(super) fn react_session_title(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn react_session_header(&self, cx: &Context<Self>) -> Option<AnyElement> {
         self.session.as_ref().ok()?;
         let node = self
             .react_workspace
             .tree
             .as_ref()?
-            .find(|node| node.seat.as_deref() == Some(SESSION_TITLE_SEAT))?;
+            .find(|node| node.seat.as_deref() == Some(SESSION_HEADER_SEAT))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
-    pub(super) fn react_subagent_catalog(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn react_session_panel_aside(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let node = self
             .react_workspace
             .tree
             .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("subagent.catalog"))?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
-    pub(super) fn react_job_list(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self
-            .react_workspace
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("jobs.list"))?;
+            .find(|node| node.seat.as_deref() == Some(SESSION_PANEL_ASIDE_SEAT))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
@@ -3646,25 +4052,6 @@ impl Conversation {
             .tree
             .as_ref()?
             .find(|node| node.seat.as_deref() == Some("workspace.main"))?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
-    pub(super) fn react_schedule_catalog(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self
-            .react_workspace
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("schedule.header"))?;
-        Some(self.render_workspace_node(node, false, cx))
-    }
-
-    #[allow(dead_code)]
-    pub(super) fn react_workspace_open_control(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self
-            .react_workspace
-            .tree
-            .as_ref()?
-            .find(|node| node.seat.as_deref() == Some("workspace.open-in-app"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
@@ -3878,6 +4265,40 @@ impl Conversation {
         self.render_workspace_surface(node, portal, None, false, cx)
     }
 
+    pub(super) fn react_right_sidebar(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let node = self.left_sidebar_seat("sidebar.right")?;
+        let full = self
+            .child_panel
+            .as_ref()
+            .map(|p| p.full)
+            .or_else(|| self.document_fullscreen())
+            .unwrap_or(self.embedded_sidebar_fullscreen);
+        let viewport = self.react_workspace.last_viewport.map_or(1280., |(w, _)| w);
+        let width = (viewport * 0.45).clamp(300., (viewport * 0.7).max(300.));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .min_h_0()
+                .min_w_0()
+                .overflow_hidden()
+                .when(full, |d| d.flex_1())
+                .when(!full, |d| d.w(px(width)).flex_shrink_0())
+                .child(self.render_workspace_surface(node, false, None, true, cx)),
+        )
+    }
+
+    pub(super) fn hosted_browser_slot_mounted(&self) -> bool {
+        self.react_workspace.tree.as_ref().is_some_and(|root| {
+            root.find(|node| {
+                node.native_slot
+                    .as_deref()
+                    .is_some_and(|slot| slot.starts_with("sidebar-browser"))
+            })
+            .is_some()
+        })
+    }
+
     fn render_workspace_surface(
         &self,
         node: &Node,
@@ -3892,7 +4313,13 @@ impl Conversation {
             namespace: "react-workspace",
             show_portals: portal,
             inline_text: false,
-            omit_native_slot: omit_toggle.then_some(LEFT_SIDEBAR_TOGGLE),
+            omit_native_slot: if omit_toggle {
+                Some(LEFT_SIDEBAR_TOGGLE)
+            } else if !self.has_agent_label() {
+                Some("session-header-agent-label")
+            } else {
+                None
+            },
             markdown: None,
             present: &|node| {
                 let anchor = node
@@ -3905,9 +4332,40 @@ impl Conversation {
                     .or_else(|| client.rows.get(&node.id).cloned());
                 #[cfg(test)]
                 let anchor = anchor.or_else(|| client.layout_probes.get(&node.id).cloned());
+                let native = match node.native_slot.as_deref() {
+                    Some("sidebar-terminal") => self.render_terminal_leaf(node.id, cx),
+                    Some("sidebar-browser") => Some(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .w_full()
+                            .child(self.embedded_sidebar.clone())
+                            .into_any_element(),
+                    ),
+                    Some("sidebar-subagent") => self.render_child_transcript_leaf(cx),
+                    Some("sidebar-document" | "sidebar-review") => {
+                        self.render_document_leaf(node.id, cx)
+                    }
+                    Some("session-header-agent-label") => self
+                        .input_control_seat(super::react_input::InputControlSeat::AgentLabel, cx)
+                        .map(IntoElement::into_any_element),
+                    _ => None,
+                };
                 Presentation {
+                    native,
                     viewport,
+                    pointer_serial: serial,
                     bubble_mouse_down: true,
+                    geometry: node
+                        .measure
+                        .then(|| {
+                            Some((
+                                client.geometries.get(&node.id)?,
+                                client.client.worker.clone()?,
+                                serial,
+                            ))
+                        })
+                        .flatten(),
                     row_drag: (!portal && node.row_drag.as_ref().is_some_and(|row| row.source))
                         .then_some(serial),
                     input: client
@@ -3977,6 +4435,17 @@ impl Conversation {
                         json!({"reducedMotion":reduced_motion()}),
                     ),
                     Event::Pointer(event) => client.event(id, event, Value::Null),
+                    Event::PointerPosition(event, position, down) => client.event(
+                        id,
+                        event,
+                        json!({
+                            "detail": {
+                                "clientX": f32::from(position.x),
+                                "clientY": f32::from(position.y),
+                                "buttons": u8::from(down),
+                            }
+                        }),
+                    ),
                     Event::RowDragStart => this.start_sidebar_drag(id),
                     event => {
                         let keys = [

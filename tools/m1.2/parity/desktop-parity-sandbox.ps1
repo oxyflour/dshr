@@ -12,8 +12,16 @@ New-Item -ItemType Directory -Path $out,"$stage\tools\m1.2\parity","$stage\tools
 Write-Host $out
 $nativeSource = if ($NativeBinary) { (Resolve-Path -LiteralPath $NativeBinary).Path } else { "$repo\target\debug\dshr.exe" }
 Copy-Item $nativeSource "$stage\dshr.exe"
+$libnodeCandidates = @(
+    (Join-Path (Split-Path $nativeSource) 'libnode.dll'),
+    "$repo\target\debug\libnode.dll",
+    "$repo\target\libnode-v24.10.0\libnode.dll"
+)
+$libnodeSource = $libnodeCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $libnodeSource) { throw "Missing libnode.dll (checked: $($libnodeCandidates -join ', '))" }
+Copy-Item -LiteralPath $libnodeSource "$stage\libnode.dll"
 Copy-Item "$PSScriptRoot\desktop-parity-guest.py","$PSScriptRoot\desktop-parity-ready.mjs","$PSScriptRoot\dom-bounds-extractor.mjs" "$stage\tools\m1.2\parity"
-Copy-Item "$shared\desktop_job.py","$shared\desktop_input.py" "$stage\tools\m1.4"
+Copy-Item "$shared\desktop_job.py" "$stage\tools\m1.4"
 $src = New-Item -ItemType Directory -Path "$stage\crates\plugin-host\src"
 foreach ($module in 'code_highlight','executor-protocol','call-frame','attachments') {
     Copy-Item "$repo\crates\plugin-host\src\$module.mjs" $src.FullName
@@ -31,7 +39,6 @@ function Copy-TestRuntime($source, $dest, $excluded) {
     if ($LASTEXITCODE -ge 8) { throw "Copy failed: $source" }
 }
 Copy-TestRuntime $python "$stage\python" @('site-packages','__pycache__','test','Doc','Scripts','libs','include','tcl')
-Copy-TestRuntime "$python\Lib\site-packages\PIL" "$stage\PIL" @('__pycache__')
 Copy-Item "$env:windir\System32\vcruntime140*.dll","$env:windir\System32\msvcp140*.dll" $stage -Exclude '*d.dll'
 # GPUI debug builds load shaders relative to the compile-time crate directory.
 $shader = (Resolve-Path "$repo\target\m1-core-cargo-home\registry\src\*\gpui-0.2.2\src\platform\windows").Path
@@ -236,9 +243,11 @@ if ((Resolve-Path -LiteralPath $stage).Path -eq "$root\input" -and
     }
 }
 Get-Content "$out\guest.log" -ErrorAction SilentlyContinue
-& "$python\python.exe" -B -X utf8 "$PSScriptRoot\desktop-parity-report.py" $out
-$reportExit = $LASTEXITCODE
+$bboxExit = 0
 if (Get-ChildItem "$out\*-bounds.json" -ErrorAction SilentlyContinue) {
     & node "$PSScriptRoot\bbox-parity.mjs" batch $out
+    $bboxExit = $LASTEXITCODE
 }
-if ($reportExit -or [int](Get-Content "$out\exit.txt")) { throw "Parity incomplete or failed, see $out\index.html" }
+& "$python\python.exe" -B -X utf8 "$PSScriptRoot\desktop-parity-report.py" $out
+$reportExit = $LASTEXITCODE
+if ($reportExit -or $bboxExit -or [int](Get-Content "$out\exit.txt")) { throw "Parity incomplete or failed, see $out\index.html" }

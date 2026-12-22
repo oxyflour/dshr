@@ -76,6 +76,7 @@ enum Command {
         name: String,
         enabled: bool,
     },
+    Models(dshr_agent_core::ModelSettings),
 }
 
 struct Install {
@@ -273,6 +274,7 @@ impl Manager {
             let cards = loaded.cards().await.ok();
             let forms = cards.as_ref().map(|data| {
                 json!({"ok":true, "enabled":data.enabled(),
+                "services":["models","credentials"],
                 "value":{"writable":true, "namespaces":data.namespaces()}})
             });
             *watch = Some(loaded.watch());
@@ -306,6 +308,12 @@ impl Manager {
             Command::SetPluginEnabled { id, enabled } => snapshot.set_enabled(&id, enabled).await,
             Command::SetBundleEnabled { name, enabled } => {
                 snapshot.set_bundle_enabled(&name, enabled).await
+            }
+            Command::Models(command) => {
+                let cards = cards.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+                cards
+                    .models(&crate::compatibility_host::desktop_installation()?, command)
+                    .await
             }
             Command::InstallBundle { spec, options } => {
                 self.install(snapshot, &spec, options).await
@@ -416,9 +424,12 @@ impl Settings {
                             "standard" | "chat" | "ptc" | "minimal" | "cordis"
                         ) {
                         let exe = crate::compatibility_host::desktop_installation()?;
-                        let mut archive = crate::react_archive::Archive::open(
+                        let shared_archive = crate::react_archive::Archive::open_shared(
                             &exe.with_file_name("resources/app.asar"),
                         )?;
+                        let mut archive = shared_archive
+                            .lock()
+                            .map_err(|_| io::Error::other("archive lock poisoned"))?;
                         archive.verified(
                             &format!(
                                 "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/{id}.patch.yml"

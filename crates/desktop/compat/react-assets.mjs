@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { deepStrictEqual } from 'node:assert';
+import { Script } from 'node:vm';
 import { inspectDesktopArchive, readDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
 
-export { inspectDesktopArchive };
+export { inspectDesktopArchive, Script };
 export const readShortcuts = home => readFile(join(home, 'keybindings.json'), 'utf8');
 export function verifiedBase64(archive, path, digest) {
   const bytes = archive.readBytes(path);

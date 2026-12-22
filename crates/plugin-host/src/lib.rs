@@ -56,6 +56,7 @@ pub use attachments::UpstreamAttachments;
 pub use executor::{
     ToolWorker, register_embedded_node_worker, tool_worker_environment, with_process_spawn,
 };
+pub const ASAR_VFS_SOURCE: &str = include_str!("asar-vfs.mjs");
 pub use files::UpstreamFileTools;
 pub use human_commands::{HumanCommandExecutor, execute_human_command, feedback_telemetry_config};
 pub use instructions::UpstreamInstructions;

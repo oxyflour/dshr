@@ -4,8 +4,8 @@ use dshr_agent_core::{
     manual_terminal::{self, Action, Request, Selection, Update},
     win_file,
 };
-use gpui::{Context, Div, Entity, FocusHandle, Keystroke, div, prelude::*, px};
-use rok_ui::prelude::{ActiveTheme, Button, Input, InputState};
+use gpui::{AnyElement, Context, Entity, FocusHandle, Keystroke, div, prelude::*, px};
+use rok_ui::prelude::InputState;
 use std::{
     io,
     path::{Path, PathBuf},
@@ -26,6 +26,34 @@ struct Terminal {
     current: Option<String>,
     writable: bool,
     error: Option<String>,
+    active: bool,
+    needs_focus: bool,
+    last_size: Option<(u16, u16)>,
+    cell_metrics: Option<(f32, f32)>,
+}
+
+fn terminal_cursor_prefix(screen: &vt100::Screen, row: u16, col: u16) -> String {
+    let mut prefix = String::new();
+    for c in 0..col {
+        if let Some(cell) = screen.cell(row, c) {
+            if cell.is_wide_continuation() {
+                continue;
+            }
+            let text = cell.contents();
+            if text.is_empty() {
+                prefix.push(' ');
+            } else {
+                prefix.push_str(&text);
+            }
+        } else {
+            prefix.push(' ');
+        }
+    }
+    prefix
+}
+
+fn terminal_font() -> gpui::Font {
+    gpui::font("Consolas")
 }
 
 pub(super) struct Panel {
@@ -39,8 +67,35 @@ pub(super) struct Panel {
     pub(super) catalog: Option<Vec<String>>,
     web: bool,
     browsing: bool,
+    pub(super) initial_guide: bool,
     _search: gpui::Subscription,
     observer: Option<gpui::Task<()>>,
+}
+
+impl Panel {
+    pub(super) fn is_browsing(&self) -> bool {
+        self.web && self.browsing
+    }
+}
+
+pub(super) fn resolve_relative_folder(root: &Path, folder: &Path) -> io::Result<PathBuf> {
+    if folder.as_os_str().is_empty() || folder == Path::new(".") {
+        return Ok(PathBuf::new());
+    }
+    if folder.is_absolute() {
+        let root_dir = win_file::physical_directory(root)?;
+        let root_clean = win_file::unprefixed(&root_dir)?;
+        let target_dir = win_file::physical_directory(folder)?;
+        let target_clean = win_file::unprefixed(&target_dir)?;
+        let rel = win_file::relative::relative(&root_clean, &target_clean)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::PermissionDenied, "目录位于工作区之外"))?;
+        return Ok(rel);
+    }
+    Ok(folder.to_path_buf())
+}
+
+pub(super) fn list_files(home: &Path, root: &Path, folder: &Path) -> io::Result<Vec<(String, bool)>> {
+    entries(home, root, folder)
 }
 
 fn entries(home: &Path, root: &Path, folder: &Path) -> io::Result<Vec<(String, bool)>> {
@@ -53,8 +108,9 @@ fn entries(home: &Path, root: &Path, folder: &Path) -> io::Result<Vec<(String, b
         workspace_read::Access::File,
         &cancel,
     ))?;
+    let rel = resolve_relative_folder(root, folder)?;
     let base = win_file::physical_directory(root)?;
-    let parent = win_file::relative::Parent::open(&base, folder, false)?;
+    let parent = win_file::relative::Parent::open(&base, &rel, false)?;
     let mut result = vec![];
     for entry in std::fs::read_dir(parent.location()?)? {
         let entry = entry?;
@@ -69,6 +125,103 @@ fn entries(home: &Path, root: &Path, folder: &Path) -> io::Result<Vec<(String, b
     }
     result.sort_by_cached_key(|(name, dir)| (!*dir, name.to_lowercase()));
     Ok(result)
+}
+
+pub(super) fn search_files_in_root(
+    root: &Path,
+    query: &str,
+    include_hidden: bool,
+    excluded_paths: &[String],
+) -> io::Result<(Vec<(String, bool)>, bool)> {
+    const MAX_MATCHES: usize = 200;
+    const MAX_VISITED: usize = 8000;
+    let needle = query.trim().to_lowercase();
+    let base = win_file::physical_directory(root)?;
+    let root_path = base;
+    let excluded: Vec<String> = excluded_paths
+        .iter()
+        .map(|raw| raw.trim().trim_matches('/').replace('\\', "/").to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let is_excluded = |rel: &str, name: &str| -> bool {
+        let rel_l = rel.to_lowercase();
+        let name_l = name.to_lowercase();
+        excluded
+            .iter()
+            .any(|pat| name_l == *pat || rel_l == *pat || rel_l.starts_with(&format!("{pat}/")))
+    };
+    let mut stack = vec![(root_path, String::new())];
+    let mut matches = Vec::new();
+    let mut visited = 0usize;
+    let mut truncated = false;
+    while let Some((dir, prefix)) = stack.pop() {
+        let Ok(read_dir) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut children = Vec::new();
+        for entry in read_dir.flatten() {
+            use std::os::windows::fs::MetadataExt;
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if meta.file_attributes() & 0x400 != 0 {
+                continue;
+            }
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            if !include_hidden && name.starts_with('.') {
+                continue;
+            }
+            let rel = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if is_excluded(&rel, &name) {
+                continue;
+            }
+            children.push((entry.path(), name, rel, meta.is_dir()));
+        }
+        children.sort_by_cached_key(|(_, name, _, dir)| (!*dir, name.to_lowercase()));
+        for (path, _name, rel, is_dir) in children {
+            visited += 1;
+            if visited > MAX_VISITED {
+                truncated = true;
+                return Ok((matches, truncated));
+            }
+            if needle.is_empty() || rel.to_lowercase().contains(&needle) {
+                matches.push((rel.clone(), is_dir));
+                if matches.len() >= MAX_MATCHES {
+                    truncated = true;
+                    return Ok((matches, truncated));
+                }
+            }
+            if is_dir {
+                stack.push((path, rel));
+            }
+        }
+    }
+    Ok((matches, truncated))
+}
+
+pub(super) fn search_files(
+    home: &Path,
+    root: &Path,
+    query: &str,
+    include_hidden: bool,
+    excluded_paths: &[String],
+) -> io::Result<(Vec<(String, bool)>, bool)> {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let cancel = Cancellation::default();
+    let _lease = rt.block_on(workspace_read::authorize(
+        home,
+        workspace_read::Access::File,
+        &cancel,
+    ))?;
+    search_files_in_root(root, query, include_hidden, excluded_paths)
 }
 
 fn input(key: &Keystroke) -> Option<String> {
@@ -112,6 +265,10 @@ impl Terminal {
                 if self.current != selected {
                     self.parser = vt100::Parser::default();
                     self.writable = false;
+                    self.last_size = None;
+                    if selected.is_some() {
+                        self.needs_focus = true;
+                    }
                 }
                 self.current = selected;
                 self.error = None;
@@ -231,6 +388,7 @@ impl Conversation {
             _search: cx.observe(&search, |_, _, cx| cx.notify()),
             web: false,
             browsing: false,
+            initial_guide: false,
             catalog: None,
             scope,
             ticket,
@@ -318,6 +476,7 @@ impl Conversation {
             terminal: None,
             web: false,
             browsing: false,
+            initial_guide: false,
             catalog: Some(vec![]),
             _search: cx.observe(&search, |_, _, cx| cx.notify()),
             search,
@@ -355,15 +514,29 @@ impl Conversation {
                         if !this.is_turn_scope(&(owner.workspace, owner.session)) {
                             return;
                         }
-                        if let Some(terminal) = this
-                            .workspace_panel
-                            .as_mut()
-                            .filter(|p| p.ticket == owner.generation)
-                            .and_then(|p| p.terminal.as_mut())
-                        {
+                    if let Some(panel) = this
+                        .workspace_panel
+                        .as_mut()
+                        .filter(|p| p.ticket == owner.generation)
+                    {
+                        if let Some(terminal) = panel.terminal.as_mut() {
+                            let is_catalog = matches!(event, Update::Catalog { .. });
+                            let is_error = matches!(event, Update::Error(_));
                             terminal.update(event);
+                            if is_catalog {
+                                let shells: Vec<serde_json::Value> = terminal
+                                    .shells
+                                    .iter()
+                                    .map(|(path, name)| serde_json::json!({ "path": path, "name": name }))
+                                    .collect();
+                                this.flush_terminal_shells(Ok(shells));
+                            } else if is_error {
+                                let msg = terminal.error.clone().unwrap_or_else(|| "终端错误".into());
+                                this.flush_terminal_shells(Err(msg));
+                            }
                             cx.notify();
                         }
+                    }
                     })
                     .is_err()
                 {
@@ -372,6 +545,7 @@ impl Conversation {
             }
             if let Ok(Err(error)) = task.await {
                 let _ = view.update(cx, |this, cx| {
+                    this.flush_terminal_shells(Err(error.to_string()));
                     this.status = Some(error.to_string());
                     cx.notify()
                 });
@@ -401,6 +575,7 @@ impl Conversation {
             panel.observer = None;
             panel.catalog = None;
             panel.web = false;
+            panel.initial_guide = false;
             panel.terminal = Some(Terminal {
                 focus: cx.focus_handle(),
                 parser: vt100::Parser::default(),
@@ -409,6 +584,10 @@ impl Conversation {
                 current: None,
                 writable: false,
                 error: None,
+                active: true,
+                needs_focus: true,
+                last_size: None,
+                cell_metrics: None,
             });
             panel.search = cx.new(|cx| InputState::new(cx).with_placeholder("终端名称"));
         }
@@ -419,413 +598,555 @@ impl Conversation {
         }
         cx.notify();
     }
-    pub(super) fn workspace_view(&self, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn open_browser_mode(&mut self, cx: &mut Context<Self>) {
+        let Some(owner) = self.terminal_selection() else {
+            return;
+        };
+        if let Some(service) = &self.terminal_service {
+            let _ = service.requests.try_send(Request(owner, Action::Hide));
+        }
+        let p = self.workspace_panel.as_mut().unwrap();
+        p.observer = None;
+        p.terminal = None;
+        p.catalog = None;
+        p.web = true;
+        p.browsing = false;
+        p.initial_guide = false;
+        p.error = None;
+        p.search = cx.new(|cx| InputState::new(cx).with_placeholder("https://"));
+        self.embedded_sidebar.update(cx, |v, _| v.hide(false));
+        cx.notify();
+    }
+
+    pub(super) fn show_guide_mode(&mut self, cx: &mut Context<Self>) {
+        self.child_panel = None;
+        self.close_documents(cx);
+        if self.workspace_panel.is_none() && !self.open_embedded_sidebar(cx) {
+            return;
+        }
+        if let Some(panel) = self.workspace_panel.as_mut() {
+            panel.initial_guide = true;
+            panel.web = false;
+            if let Some(t) = panel.terminal.as_mut() {
+                t.active = false;
+            }
+        }
+        cx.notify();
+    }
+
+    pub(super) fn discover_terminal_shells(&mut self, cx: &mut Context<Self>) -> Result<Option<Vec<serde_json::Value>>, String> {
+        if let Some(cached) = self
+            .workspace_panel
+            .as_ref()
+            .and_then(|p| p.terminal.as_ref())
+            .filter(|t| !t.shells.is_empty())
+            .map(|t| {
+                t.shells
+                    .iter()
+                    .map(|(path, name)| serde_json::json!({ "path": path, "name": name }))
+                    .collect::<Vec<_>>()
+            })
+        {
+            return Ok(Some(cached));
+        }
+        if self.workspace_panel.is_none() && !self.open_embedded_sidebar(cx) {
+            return Err("无法打开工作区侧栏".into());
+        }
+        self.start_terminals(cx).map_err(|e| e.to_string())?;
+        let Some(owner) = self.terminal_selection() else {
+            return Err("当前会话不可用".into());
+        };
+        let panel = self.workspace_panel.as_mut().unwrap();
+        if panel.terminal.is_none() {
+            panel.terminal = Some(Terminal {
+                focus: cx.focus_handle(),
+                parser: vt100::Parser::default(),
+                tabs: vec![],
+                shells: vec![],
+                current: None,
+                writable: false,
+                error: None,
+                active: false,
+                needs_focus: false,
+                last_size: None,
+                cell_metrics: None,
+            });
+        }
+        if let Some(service) = &self.terminal_service {
+            service
+                .requests
+                .try_send(Request(owner, Action::Open))
+                .map_err(|_| "终端连接繁忙或已关闭".to_owned())?;
+        }
+        Ok(None)
+    }
+
+    pub(super) fn create_terminal_from_sidebar(
+        &mut self,
+        shell_path: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.child_panel = None;
+        self.close_documents(cx);
+        if self.workspace_panel.is_none() && !self.open_embedded_sidebar(cx) {
+            return;
+        }
+        let Some(ticket) = self.workspace_panel.as_ref().map(|p| p.ticket) else {
+            return;
+        };
+        let need_open = self
+            .workspace_panel
+            .as_ref()
+            .and_then(|p| p.terminal.as_ref())
+            .is_none();
+        if need_open {
+            self.terminal_action(ticket, Action::Open, cx);
+        } else if let Some(panel) = self.workspace_panel.as_mut() {
+            panel.observer = None;
+            panel.catalog = None;
+            panel.web = false;
+            panel.initial_guide = false;
+            if let Some(t) = panel.terminal.as_mut() {
+                t.active = true;
+                t.needs_focus = true;
+            }
+        }
+        self.terminal_action(ticket, Action::Create(shell_path), cx);
+    }
+
+    pub(super) fn take_terminal_focus_request(&mut self) -> Option<FocusHandle> {
+        let t = self.workspace_panel.as_mut()?.terminal.as_mut()?;
+        if t.needs_focus && t.current.is_some() {
+            t.needs_focus = false;
+            Some(t.focus.clone())
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn right_sidebar_workspace_snapshot(&self, cx: &gpui::App) -> Option<serde_json::Value> {
         let p = self
             .workspace_panel
             .as_ref()
             .filter(|p| self.is_turn_scope(&p.scope))?;
-        let colors = &cx.theme().colors;
-        let ticket = p.ticket;
-        let full = self.embedded_sidebar_fullscreen;
-        let mut pane =
-            div()
-                .flex()
-                .flex_col()
-                .min_h_0()
-                .min_w_0()
-                .border_l_1()
-                .border_color(colors.border)
-                .bg(colors.background)
-                .when(full, |d| d.flex_1())
-                .when(!full, |d| d.w(px(500.)).flex_shrink_0())
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .p_2()
-                        .border_b_1()
-                        .border_color(colors.border)
-                        .child(Button::new("panel-files").small().label("文件").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                if let Some(p) =
-                                    this.workspace_panel.as_ref().filter(|p| p.ticket == ticket)
-                                {
-                                    this.show_folder(p.scope.clone(), p.folder.clone(), cx)
-                                }
-                            }),
-                        ))
-                        .child(
-                            Button::new("panel-terminal")
-                                .small()
-                                .label("终端")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.terminal_action(ticket, Action::Open, cx)
-                                })),
-                        )
-                        .child(Button::new("panel-web").small().label("浏览器").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                if let Some(owner) =
-                                    this.terminal_selection().filter(|o| o.generation == ticket)
-                                {
-                                    if let Some(service) = &this.terminal_service {
-                                        let _ =
-                                            service.requests.try_send(Request(owner, Action::Hide));
-                                    }
-                                    let p = this.workspace_panel.as_mut().unwrap();
-                                    p.observer = None;
-                                    p.terminal = None;
-                                    p.catalog = None;
-                                    p.web = true;
-                                    p.browsing = false;
-                                    p.error = None;
-                                    p.search = cx
-                                        .new(|cx| InputState::new(cx).with_placeholder("https://"));
-                                    this.embedded_sidebar.update(cx, |v, _| v.hide(false));
-                                    cx.notify();
-                                }
-                            }),
-                        ))
-                        .child(Button::new("panel-catalog").small().label("插件").on_click(
-                            cx.listener(move |this, _, _, cx| this.show_session_catalog(cx)),
-                        ))
-                        .child(div().flex_1())
-                        .child(
-                            Button::new("panel-mode")
-                                .ghost()
-                                .small()
-                                .label(if full { "停靠" } else { "展开" })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.embedded_sidebar_fullscreen = !full;
-                                    if this
-                                        .workspace_panel
-                                        .as_ref()
-                                        .is_some_and(|p| p.terminal.is_some())
-                                    {
-                                        this.terminal_action(
-                                            ticket,
-                                            Action::Resize(if full { 60 } else { 100 }, 28),
-                                            cx,
-                                        );
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button::new("panel-dismiss")
-                                .ghost()
-                                .small()
-                                .label("关闭")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.embedded_sidebar.update(cx, |v, _| v.hide(false));
-                                    this.hide_workspace_panel();
-                                    cx.notify();
-                                })),
-                        ),
-                );
-        if let Some(rows) = &p.catalog {
-            let query = p.search.read(cx).text().to_lowercase();
-            let title = self
-                .agent_preset
-                .as_ref()
-                .map(|(_, name)| name.as_str())
-                .unwrap_or("默认预设");
-            return Some(
-                pane.child(div().p_2().child(format!("会话插件 · {title}")))
-                    .child(div().p_2().child(Input::new(&p.search)))
-                    .children(p.error.clone().map(|e| div().p_2().child(e)))
-                    .child(
-                        div()
-                            .id("session-plugin-list")
-                            .flex_1()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .children(
-                                rows.iter()
-                                    .filter(|s| s.to_lowercase().contains(&query))
-                                    .map(|s| div().px_3().py_1().text_sm().child(s.clone())),
-                            ),
-                    )
-                    .child(
-                        Button::new("panel-manager")
-                            .small()
-                            .label("管理插件")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_plugins(
-                                    crate::compatibility_host::PluginsPage::Manager,
-                                    cx,
-                                )
-                            })),
-                    ),
-            );
-        }
-        if p.web {
-            return Some(
-                pane.child(
-                    div()
-                        .flex()
-                        .gap_1()
-                        .p_2()
-                        .children([("后退", -1), ("前进", 1), ("刷新", 0)].into_iter().map(
-                            |(label, d)| {
-                                Button::new(label).small().ghost().label(label).on_click(
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.embedded_sidebar.read(cx).history(d)
-                                    }),
-                                )
-                            },
-                        ))
-                        .child(div().flex_1().child(Input::new(&p.search)))
-                        .child(
-                            Button::new("browse")
-                                .small()
-                                .label("打开")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Some(p) = this
-                                        .workspace_panel
-                                        .as_mut()
-                                        .filter(|p| p.web && p.ticket == ticket)
-                                    {
-                                        if let Some(url) =
-                                            url::Url::parse(p.search.read(cx).text().trim())
-                                                .ok()
-                                                .filter(crate::web_compat::external)
-                                        {
-                                            p.browsing = true;
-                                            p.error = None;
-                                            this.embedded_sidebar
-                                                .update(cx, |v, cx| v.navigate(url, cx));
-                                        } else {
-                                            p.error =
-                                                Some("请输入完整的 HTTP 或 HTTPS 地址".into());
-                                        }
-                                        cx.notify();
-                                    }
-                                })),
-                        ),
-                )
-                .children(p.error.clone().map(|e| div().p_2().child(e)))
-                .when(p.browsing, |d| {
-                    d.child(div().flex_1().child(self.embedded_sidebar.clone()))
-                }),
-            );
-        }
-        if let Some(t) = &p.terminal {
-            let focus = t.focus.clone();
-            pane = pane
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_1()
-                        .p_2()
-                        .child(
-                            Button::new("default-shell")
-                                .small()
-                                .label("新建终端")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.terminal_action(ticket, Action::Create(None), cx)
-                                })),
-                        )
-                        .children(t.shells.iter().enumerate().map(|(i, (path, name))| {
-                            let path = path.clone();
-                            Button::new(("shell", i))
-                                .small()
-                                .ghost()
-                                .label(name.clone())
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.terminal_action(
-                                        ticket,
-                                        Action::Create(Some(path.clone())),
-                                        cx,
-                                    )
-                                }))
-                        })),
-                )
-                .child(div().flex().flex_wrap().gap_1().px_2().children(
-                    t.tabs.iter().enumerate().map(|(i, (id, name))| {
-                        let selected = t.current.as_ref() == Some(id);
-                        let id = id.clone();
-                        Button::new(("terminal-tab", i))
-                            .small()
-                            .when(!selected, |b| b.ghost())
-                            .label(name.clone())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.terminal_action(ticket, Action::Select(id.clone()), cx)
-                            }))
-                    }),
-                ))
-                .children(t.error.clone().map(|e| div().p_2().child(e)));
-            if t.current.is_some() {
-                let screen = t.parser.screen();
-                let (rows, cols) = screen.size();
-                let cursor = screen.cursor_position();
-                let lines = screen.rows(0, cols).enumerate().map(|(i, line)| {
-                    let mut row = div().h(px(18.)).whitespace_nowrap().child(line);
-                    if i == cursor.0 as usize && !screen.hide_cursor() {
-                        row = row.relative().child(
-                            div()
-                                .absolute()
-                                .left(px(cursor.1 as f32 * 7.7))
-                                .w(px(2.))
-                                .h(px(17.))
-                                .bg(gpui::rgb(0x93c5fd)),
-                        );
-                    }
-                    row
-                });
-                pane = pane
-                    .child(
-                        div()
-                            .flex()
-                            .p_2()
-                            .gap_1()
-                            .child(div().flex_1().child(Input::new(&p.search)))
-                            .child(
-                                Button::new("rename-terminal")
-                                    .small()
-                                    .label("改名")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if let Some(p) = &this.workspace_panel {
-                                            let title = p.search.read(cx).text().to_string();
-                                            this.terminal_action(ticket, Action::Rename(title), cx)
-                                        }
-                                    })),
-                            )
-                            .child(
-                                Button::new("close-terminal")
-                                    .small()
-                                    .label("结束")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.terminal_action(ticket, Action::Close, cx)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("terminal-screen")
-                            .flex_1()
-                            .min_h_0()
-                            .min_w_0()
-                            .overflow_scroll()
-                            .p_2()
-                            .bg(gpui::rgb(0x111827))
-                            .text_color(gpui::rgb(0xe5e7eb))
-                            .font_family("Consolas")
-                            .text_size(px(14.))
-                            .line_height(px(18.))
-                            .track_focus(&t.focus)
-                            .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
-                                window.focus(&focus)
-                            })
-                            .on_key_down(cx.listener(
-                                move |this, event: &gpui::KeyDownEvent, _, cx| {
-                                    if let Some(data) = input(&event.keystroke) {
-                                        cx.stop_propagation();
-                                        if this
-                                            .workspace_panel
-                                            .as_ref()
-                                            .and_then(|p| p.terminal.as_ref())
-                                            .is_some_and(|t| t.writable)
-                                        {
-                                            this.terminal_action(ticket, Action::Input(data), cx);
-                                        }
-                                    }
-                                },
-                            ))
-                            .child(
-                                div()
-                                    .w(px(cols as f32 * 7.8))
-                                    .h(px(rows as f32 * 18.))
-                                    .children(lines),
-                            ),
-                    );
-            }
+        let active_kind = if p.web {
+            "browser"
+        } else if p.terminal.as_ref().is_some_and(|t| t.active) {
+            "terminal"
+        } else if p.initial_guide {
+            "guide"
         } else {
-            let query = p.search.read(cx).text().to_lowercase();
-            let files = div()
-                .id(("workspace-files", ticket))
+            "files"
+        };
+        let terminal = p.terminal.as_ref().map(|t| {
+            serde_json::json!({
+                "current": t.current,
+                "tabs": t.tabs.iter().map(|(id, name)| serde_json::json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+                "shells": t.shells.iter().map(|(path, name)| serde_json::json!({ "path": path, "name": name })).collect::<Vec<_>>(),
+                "error": t.error,
+            })
+        });
+        let browser = p.web.then(|| {
+            serde_json::json!({
+                "url": p.search.read(cx).text().to_string(),
+                "browsing": p.browsing,
+            })
+        });
+        Some(serde_json::json!({
+            "open": true,
+            "session": p.scope.1,
+            "fullscreen": self.embedded_sidebar_fullscreen,
+            "activeKind": active_kind,
+            "folder": p.folder.to_string_lossy(),
+            "terminal": terminal,
+            "browser": browser,
+        }))
+    }
+
+    pub(super) fn render_terminal_leaf(
+        &self,
+        node_id: u32,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let p = self
+            .workspace_panel
+            .as_ref()
+            .filter(|p| self.is_turn_scope(&p.scope))?;
+        let ticket = p.ticket;
+        let t = p.terminal.as_ref()?;
+        let wrap_probe = |el: AnyElement, label: &str| -> AnyElement {
+            #[cfg(any(test, feature = "render-probe"))]
+            {
+                crate::conversation::bbox_probe::wrap(
+                    el,
+                    "region:sidebar.terminal",
+                    "region",
+                    label.to_owned(),
+                    false,
+                    "base",
+                )
+            }
+            #[cfg(not(any(test, feature = "render-probe")))]
+            {
+                let _ = label;
+                el
+            }
+        };
+        if t.current.is_none() {
+            let text = t
+                .error
+                .clone()
+                .unwrap_or_else(|| "正在启动终端…".to_owned());
+            let probe_label = t.error.as_deref().unwrap_or("终端 (启动中)");
+            return Some(wrap_probe(
+                div()
+                    .id(("terminal-screen", node_id as usize))
+                    .w_full()
+                    .h_full()
+                    .flex_1()
+                    .min_h_0()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(gpui::rgb(0x111827))
+                    .text_color(gpui::rgb(0x9ca3af))
+                    .text_sm()
+                    .child(text)
+                    .into_any_element(),
+                probe_label,
+            ));
+        }
+        let focus = t.focus.clone();
+        let screen = t.parser.screen();
+        let (rows, cols) = screen.size();
+        let cursor = screen.cursor_position();
+        let (cell_w, line_h) = t.cell_metrics.unwrap_or((8.0, 18.0));
+        let lines = screen.rows(0, cols).enumerate().map(|(i, line)| {
+            let mut row = div().h(px(line_h)).whitespace_nowrap().child(line);
+            if i == cursor.0 as usize && !screen.hide_cursor() {
+                let prefix = terminal_cursor_prefix(screen, cursor.0, cursor.1);
+                row = row.relative().child(
+                    gpui::canvas(
+                        move |_, window, _| {
+                            if prefix.is_empty() {
+                                return px(0.);
+                            }
+                            let run = gpui::TextRun {
+                                len: prefix.len(),
+                                font: terminal_font(),
+                                color: gpui::rgb(0xe5e7eb).into(),
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            };
+                            window
+                                .text_system()
+                                .shape_line(prefix.into(), px(14.), &[run], None)
+                                .width
+                        },
+                        move |bounds, cursor_x, window, _| {
+                            let cursor_h = (bounds.size.height - px(2.)).max(px(1.));
+                            window.paint_quad(gpui::fill(
+                                gpui::Bounds::new(
+                                    gpui::point(bounds.origin.x + cursor_x, bounds.origin.y + px(1.)),
+                                    gpui::size(px(2.), cursor_h),
+                                ),
+                                gpui::rgb(0x93c5fd),
+                            ));
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            }
+            row
+        });
+        let resize_owner = cx.entity().downgrade();
+        let last_size = t.last_size;
+        let prev_metrics = t.cell_metrics;
+        let auto_focus = t.needs_focus.then(|| t.focus.clone());
+        let focus_owner = cx.entity().downgrade();
+        Some(wrap_probe(
+            div()
+                .id(("terminal-screen", node_id as usize))
+                .w_full()
+                .h_full()
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scroll()
-                .children(
-                    p.files
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, (name, _))| name.to_lowercase().contains(&query))
-                        .map(|(i, (name, dir))| {
-                            let path = p.folder.join(name);
-                            let is_dir = *dir;
-                            div()
-                                .id(("workspace-entry", i))
-                                .px_3()
-                                .py_1()
-                                .cursor_pointer()
-                                .text_sm()
-                                .hover(|s| s.bg(gpui::rgba(0x80808022)))
-                                .child(if is_dir {
-                                    format!("▸  {name}")
-                                } else {
-                                    format!("    {name}")
-                                })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let Some(p) = this
-                                        .workspace_panel
-                                        .as_ref()
-                                        .filter(|p| p.ticket == ticket)
-                                    else {
-                                        return;
-                                    };
-                                    let scope = p.scope.clone();
-                                    if is_dir {
-                                        this.show_folder(scope, path.clone(), cx)
-                                    } else if let Some(file) =
-                                        scope.0.join(&path).to_str().and_then(|s| {
-                                            crate::file_preview::FilePreview::new(s.into(), None)
-                                        })
-                                    {
-                                        this.open_workspace_sidebar(&scope, file, cx);
-                                    }
-                                }))
-                        }),
-                );
-            pane = pane
+                .min_w_0()
+                .relative()
+                .overflow_scroll()
+                .p_2()
+                .bg(gpui::rgb(0x111827))
+                .text_color(gpui::rgb(0xe5e7eb))
+                .font_family("Consolas")
+                .text_size(px(14.))
+                .line_height(px(line_h))
+                .track_focus(&t.focus)
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
+                    window.focus(&focus)
+                })
+                .on_key_down(cx.listener(
+                    move |this, event: &gpui::KeyDownEvent, _, cx| {
+                        if let Some(data) = input(&event.keystroke) {
+                            cx.stop_propagation();
+                            if this
+                                .workspace_panel
+                                .as_ref()
+                                .and_then(|p| p.terminal.as_ref())
+                                .is_some_and(|t| t.writable)
+                            {
+                                this.terminal_action(ticket, Action::Input(data), cx);
+                            }
+                        }
+                    },
+                ))
                 .child(
-                    div()
-                        .flex()
-                        .gap_1()
-                        .items_center()
-                        .p_2()
-                        .when(p.folder.parent().is_some(), |d| {
-                            d.child(
-                                Button::new("parent")
-                                    .small()
-                                    .ghost()
-                                    .label("上一级")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                    gpui::canvas(
+                        move |bounds, window, _| {
+                            const SAMPLE: &str = "0000000000000000";
+                            let run = gpui::TextRun {
+                                len: SAMPLE.len(),
+                                font: terminal_font(),
+                                color: gpui::rgb(0xe5e7eb).into(),
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            };
+                            let shaped = window
+                                .text_system()
+                                .shape_line(SAMPLE.into(), px(14.), &[run], None);
+                            let measured_cell_w =
+                                (f32::from(shaped.width) / SAMPLE.len() as f32).max(1.0);
+                            let measured_line_h =
+                                (f32::from(shaped.ascent) + f32::from(shaped.descent))
+                                    .ceil()
+                                    .max(16.0);
+                            let w = (f32::from(bounds.size.width) - 16.).max(0.);
+                            let h = (f32::from(bounds.size.height) - 16.).max(0.);
+                            let next_cols = ((w / measured_cell_w).floor() as u16).max(40);
+                            let next_rows = ((h / measured_line_h).floor() as u16).max(12);
+                            ((next_cols, next_rows), (measured_cell_w, measured_line_h))
+                        },
+                        move |_, (next, measured), window, cx| {
+                            let auto_focus = auto_focus.clone();
+                            let focus_owner = focus_owner.clone();
+                            let resize_owner = resize_owner.clone();
+                            let metrics_changed = prev_metrics.is_none_or(|(pw, ph)| {
+                                (pw - measured.0).abs() > 0.05 || (ph - measured.1).abs() > 0.05
+                            });
+                            window.defer(cx, move |window, cx| {
+                                if let Some(handle) = auto_focus.as_ref() {
+                                    window.focus(handle);
+                                    let _ = focus_owner.update(cx, |this, _| {
+                                        let _ = this.take_terminal_focus_request();
+                                    });
+                                }
+                                if last_size != Some(next) || metrics_changed {
+                                    let _ = resize_owner.update(cx, |this, cx| {
                                         if let Some(p) = this
                                             .workspace_panel
-                                            .as_ref()
+                                            .as_mut()
                                             .filter(|p| p.ticket == ticket)
-                                            && let Some(parent) = p.folder.parent()
+                                            && let Some(t) = p.terminal.as_mut()
                                         {
-                                            this.show_folder(p.scope.clone(), parent.to_owned(), cx)
+                                            let mut changed = false;
+                                            if t.cell_metrics.is_none_or(|(pw, ph)| {
+                                                (pw - measured.0).abs() > 0.05
+                                                    || (ph - measured.1).abs() > 0.05
+                                            }) {
+                                                t.cell_metrics = Some(measured);
+                                                changed = true;
+                                            }
+                                            if t.last_size != Some(next) {
+                                                t.last_size = Some(next);
+                                                if t.current.is_some() {
+                                                    this.terminal_action(
+                                                        ticket,
+                                                        Action::Resize(next.0, next.1),
+                                                        cx,
+                                                    );
+                                                }
+                                                changed = true;
+                                            }
+                                            if changed {
+                                                cx.notify();
+                                            }
                                         }
-                                    })),
-                            )
-                        })
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_sm()
-                                .child(p.scope.0.join(&p.folder).display().to_string()),
-                        ),
+                                    });
+                                }
+                            });
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
                 )
-                .child(div().px_2().pb_2().child(Input::new(&p.search)))
-                .children(p.error.clone().map(|e| div().p_2().child(e)))
-                .child(files);
+                .child(
+                    div()
+                        .w(px(cols as f32 * cell_w))
+                        .h(px(rows as f32 * line_h))
+                        .children(lines),
+                )
+                .into_any_element(),
+            "终端",
+        ))
+    }
+
+    pub(super) fn navigate_browser_url(&mut self, raw: &str, cx: &mut Context<Self>) {
+        if let Some(p) = self.workspace_panel.as_mut().filter(|p| p.web) {
+            p.search.update(cx, |state, cx| state.set_text(raw.to_owned(), cx));
+            if let Some(url) = url::Url::parse(raw.trim())
+                .ok()
+                .filter(crate::web_compat::external)
+            {
+                p.browsing = true;
+                p.error = None;
+                self.embedded_sidebar.update(cx, |v, cx| v.navigate(url, cx));
+            } else {
+                p.error = Some("请输入完整的 HTTP 或 HTTPS 地址".into());
+            }
+            cx.notify();
         }
-        Some(pane)
+    }
+
+    pub(super) fn terminal_action_current(&mut self, action: Action, cx: &mut Context<Self>) {
+        if let Some(ticket) = self.workspace_panel.as_ref().map(|p| p.ticket) {
+            self.terminal_action(ticket, action, cx);
+        }
+    }
+
+    pub(super) fn open_workspace_entry(&mut self, name: &str, is_dir: bool, cx: &mut Context<Self>) {
+        let Some(scope) = self
+            .workspace_panel
+            .as_ref()
+            .map(|p| p.scope.clone())
+            .or_else(|| self.selected_scope())
+        else {
+            return;
+        };
+        let current_folder = self
+            .workspace_panel
+            .as_ref()
+            .map(|p| p.folder.clone())
+            .unwrap_or_default();
+        let candidate = PathBuf::from(name);
+        let rel = if name == ".." {
+            current_folder
+                .parent()
+                .map(Path::to_owned)
+                .unwrap_or_default()
+        } else if candidate.is_absolute() {
+            match win_file::physical_directory(&scope.0).and_then(|base| {
+                let root_clean = win_file::unprefixed(&base)?;
+                let full_clean = win_file::resolve_file_path(&root_clean, &candidate)?;
+                win_file::relative::relative(&root_clean, &full_clean)
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::PermissionDenied, "outside workspace"))
+            }) {
+                Ok(rel) => rel,
+                Err(_) => return,
+            }
+        } else if is_dir {
+            current_folder.join(candidate)
+        } else {
+            let trimmed = name.trim_start_matches(['/', '\\']);
+            if trimmed.contains('/') || trimmed.contains('\\') {
+                PathBuf::from(trimmed)
+            } else {
+                current_folder.join(trimmed)
+            }
+        };
+        if is_dir {
+            self.show_folder(scope, rel, cx);
+        } else if let Some(file) = scope
+            .0
+            .join(&rel)
+            .to_str()
+            .and_then(|s| crate::file_preview::FilePreview::new(s.into(), None))
+        {
+            self.open_workspace_sidebar(&scope, file, cx);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_relative_folder_handles_empty_absolute_and_escape() -> io::Result<()> {
+        let root_dir = tempfile::tempdir()?;
+        let outside = tempfile::tempdir()?;
+        let sub = root_dir.path().join("src").join("nested");
+        std::fs::create_dir_all(&sub)?;
+
+        assert_eq!(resolve_relative_folder(root_dir.path(), Path::new(""))?, PathBuf::new());
+        assert_eq!(resolve_relative_folder(root_dir.path(), Path::new("."))?, PathBuf::new());
+        assert_eq!(resolve_relative_folder(root_dir.path(), root_dir.path())?, PathBuf::new());
+        assert_eq!(
+            resolve_relative_folder(root_dir.path(), &sub)?,
+            PathBuf::from("src").join("nested")
+        );
+        assert_eq!(
+            resolve_relative_folder(root_dir.path(), Path::new("src/nested"))?,
+            PathBuf::from("src/nested")
+        );
+        let mixed = format!("{}/src/nested", root_dir.path().display());
+        assert_eq!(
+            resolve_relative_folder(root_dir.path(), Path::new(&mixed))?,
+            PathBuf::from("src").join("nested")
+        );
+        let err = resolve_relative_folder(root_dir.path(), outside.path()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        Ok(())
+    }
+
+    #[test]
+    fn search_files_matches_substrings_and_respects_hidden_and_excludes() -> io::Result<()> {
+        let root_dir = tempfile::tempdir()?;
+        std::fs::create_dir_all(root_dir.path().join("src"))?;
+        std::fs::create_dir_all(root_dir.path().join("node_modules/pkg"))?;
+        std::fs::write(root_dir.path().join("README.md"), "hi")?;
+        std::fs::write(root_dir.path().join("src/main.rs"), "fn main() {}")?;
+        std::fs::write(root_dir.path().join(".secret.txt"), "hidden")?;
+        std::fs::write(root_dir.path().join("node_modules/pkg/index.js"), "")?;
+
+        let (found, truncated) = search_files_in_root(
+            root_dir.path(),
+            "main",
+            false,
+            &["node_modules".into()],
+        )?;
+        assert!(!truncated);
+        assert_eq!(found, vec![("src/main.rs".to_owned(), false)]);
+
+        let (hidden_off, _) = search_files_in_root(root_dir.path(), "secret", false, &[])?;
+        assert!(hidden_off.is_empty());
+
+        let (hidden_on, _) = search_files_in_root(root_dir.path(), "secret", true, &[])?;
+        assert_eq!(hidden_on, vec![(".secret.txt".to_owned(), false)]);
+
+        let (excluded, _) = search_files_in_root(
+            root_dir.path(),
+            "index",
+            false,
+            &["node_modules".into()],
+        )?;
+        assert!(excluded.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn terminal_cursor_prefix_handles_ascii_spaces_and_cjk() {
+        let mut parser = vt100::Parser::new(4, 24, 0);
+        parser.process(b"ab  \xe4\xbd\xa0\xe5\xa5\xbdxy");
+        let screen = parser.screen();
+        assert_eq!(terminal_cursor_prefix(screen, 0, 0), "");
+        assert_eq!(terminal_cursor_prefix(screen, 0, 2), "ab");
+        assert_eq!(terminal_cursor_prefix(screen, 0, 4), "ab  ");
+        assert_eq!(terminal_cursor_prefix(screen, 0, 6), "ab  你");
+        assert_eq!(terminal_cursor_prefix(screen, 0, 8), "ab  你好");
+        assert_eq!(terminal_cursor_prefix(screen, 0, 10), "ab  你好xy");
     }
 }
 

@@ -48,14 +48,23 @@ export function createControlDocument(document, current, dispatch, focus, scroll
       this.variables = new Map();
       this.observers = new Set();
       this.geometryObservers = new Set();
-      this.style = { setProperty: (key, value) => {
-        if (this.variables.get(key) === value) return;
-        this.variables.set(key, value);
-        invalidate(view);
-      } };
+      this.style = {
+        setProperty: (key, value) => {
+          if (this.variables.get(key) === value) return;
+          this.variables.set(key, value);
+          invalidate(view);
+        },
+        removeProperty: key => {
+          const previous = this.variables.get(key) ?? '';
+          if (this.variables.delete(key)) invalidate(view);
+          return previous;
+        },
+        getPropertyValue: key => this.variables.get(key) ?? '',
+      };
     }
     get node() { return this.view.nodes.get(this.id); }
     get ownerDocument() { return document; }
+    get isConnected() { return this.view.nodes.has(this.id); }
     get dataset() {
       return Object.fromEntries(Object.entries(this.node?.selectorAttributes ?? {}).map(([name, value]) =>
         [name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), value]));
@@ -87,6 +96,7 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     get offsetHeight() { return this.clientHeight; }
     get scrollTop() { return this.geometry?.top ?? 0; }
     hasAttribute(name) { return this.attributes.has(name) || this.node?.domAttributes?.includes(name) === true; }
+    getAnimations() { return []; }
     getAttribute(name) { return this.attributes.get(name) ?? this.node?.selectorAttributes?.[name] ?? null; }
     setAttribute(name, value) {
       if (this.attributes.get(name) === value) return;
@@ -184,6 +194,8 @@ export function createControlDocument(document, current, dispatch, focus, scroll
       const role = /\[role="([^"]+)"\]/.exec(term)?.[1];
       if (role && role !== node.domRole) return false;
       if (term.includes('[aria-checked="true"]') && !node.selected) return false;
+      if (/\[hidden\](?![\w-])/.test(term) && !node.hidden) return false;
+      if (term.includes('[aria-hidden="true"]') && node.selectorAttributes?.['aria-hidden'] !== 'true') return false;
       const data = /\[((?:data-[\w-]+|aria-haspopup))(?:="([^"]*)")?\]/.exec(term);
       if (data && (data[2] === undefined ? !node.domAttributes?.includes(data[1])
         : node.selectorAttributes?.[data[1]] !== data[2])) return false;
@@ -206,6 +218,7 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     const path = ancestry(view, id);
     const event = parent => ({
       type: name.toLowerCase(), target, currentTarget: view.elements.get(parent), ...fields,
+      composedPath() { return path.map(nodeId => view.elements.get(nodeId)).filter(Boolean); },
       preventDefault() { prevented = true; },
       stopPropagation() { stopped = true; if (state) state.stopped = true; },
       get defaultPrevented() { return prevented; },
@@ -238,11 +251,32 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     const node = [...view.nodes.values()].find(node => node.domId === id);
     return node ? view.elements.get(node.id) ?? null : null;
   };
+  document.querySelectorAll = selector => {
+    const view = current();
+    if (!view) return [];
+    const found = [];
+    for (const node of view.nodes.values()) {
+      if (matches(node, selector)) {
+        found.push(view.elements.get(node.id) ?? attach(view, node.id, node.tag));
+      }
+    }
+    return found;
+  };
+  document.querySelector = selector => document.querySelectorAll(selector)[0] ?? null;
   document.addEventListener = (key, listener, options) => add(listeners, key, listener, options);
   document.removeEventListener = (key, listener) => listeners.get(key)?.delete(listener);
+  function composedPathFor(target) {
+    if (!target) return [];
+    const view = target.view;
+    if (!view || !view.nodes.has(target.id)) return [target];
+    return ancestry(view, target.id).map(nodeId => view.elements.get(nodeId)).filter(Boolean);
+  }
   function documentPress(target) {
+    const path = composedPathFor(target);
     for (const kind of ['mousedown', 'pointerdown']) {
-      for (const listener of [...(listeners.get(kind) ?? [])]) listener({ target });
+      for (const listener of [...(listeners.get(kind) ?? [])]) {
+        listener({ type: kind, target, composedPath: () => path });
+      }
     }
   }
   return {
@@ -264,6 +298,7 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     },
     fileDrag({ phase, files = [] }) {
       const event = { target: document.body, clientX: 0, clientY: 0, preventDefault() {},
+        composedPath: () => [document.body],
         dataTransfer: { types: ['Files'], files, items: [] } };
       for (const listener of [...(listeners.get(phase) ?? [])]) listener(event);
     },
@@ -298,7 +333,10 @@ export function createControlDocument(document, current, dispatch, focus, scroll
       const target = view.elements.get(id);
       if (name === 'click') {
         if (target?.disabled) return;
-        for (const listener of [...(listeners.get('mousedown') ?? [])]) listener({ target });
+        const path = composedPathFor(target);
+        for (const listener of [...(listeners.get('mousedown') ?? [])]) {
+          listener({ type: 'mousedown', target, composedPath: () => path });
+        }
         moveFocus(target ?? null, false);
       }
       const fields = name.startsWith('pointer')
@@ -311,8 +349,10 @@ export function createControlDocument(document, current, dispatch, focus, scroll
       try {
         bubble(view, id, name, { detail, ...fields });
         if (name === 'pointerUp') {
+          const el = view.elements.get(id);
+          const path = composedPathFor(el);
           for (const listener of [...listeners.get('pointerup') ?? []]) {
-            listener({ target: view.elements.get(id), ...fields });
+            listener({ type: 'pointerup', target: el, composedPath: () => path, ...fields });
           }
         }
       } finally {
@@ -357,8 +397,9 @@ export function createControlDocument(document, current, dispatch, focus, scroll
       let handled = bubble(view, id, 'keyDown', { key, inputValue, shiftKey: shift, ctrlKey: control, metaKey: platform, altKey: alt,
         repeat, keyCode: composing ? 229 : undefined, nativeEvent: { isComposing: composing } }, state);
       if (!handled && !composing && !state.stopped) {
+        const path = composedPathFor(element);
         for (const listener of [...(listeners.get('keydown') ?? [])]) {
-          listener({ target: element, key, preventDefault() { handled = true; },
+          listener({ target: element, key, composedPath: () => path, preventDefault() { handled = true; },
             stopPropagation() { state.stopped = true; }, get defaultPrevented() { return handled; } });
           if (handled || state.stopped) break;
         }

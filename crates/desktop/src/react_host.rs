@@ -41,7 +41,7 @@ use react_svg::{HostedSvg, SvgSway};
 
 #[path = "react_client.rs"]
 mod react_client;
-pub(super) use react_client::{ReactClient, open_syntax};
+pub(super) use react_client::{ReactClient, open_syntax, prewarm_ui_runtime};
 
 #[derive(Default)]
 struct HostedKeyboardFocus(bool);
@@ -118,6 +118,9 @@ pub(super) struct Node {
     zoom_frame: bool,
     #[serde(default, rename = "zoomScroll")]
     pub(super) zoom_scroll: bool,
+    #[allow(dead_code)]
+    #[serde(default, rename = "virtualList")]
+    pub(super) virtual_list: bool,
     #[serde(default)]
     pub(super) measure: bool,
     #[serde(default, rename = "pointerTarget")]
@@ -250,6 +253,45 @@ impl gpui::Render for RowDragPreview {
     }
 }
 
+fn deserialize_flex_grow<'de, D>(deserializer: D) -> Result<Option<f32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct FlexGrowVisitor;
+    impl serde::de::Visitor<'_> for FlexGrowVisitor {
+        type Value = Option<f32>;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("a boolean, number, or null for flexGrow")
+        }
+
+        fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+            Ok(value.then_some(1.0))
+        }
+
+        fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
+            Ok((value.is_finite() && value > 0.0).then_some(value as f32))
+        }
+
+        fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+            Ok((value > 0).then_some(value as f32))
+        }
+
+        fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+            Ok((value > 0).then_some(value as f32))
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+    }
+    deserializer.deserialize_any(FlexGrowVisitor)
+}
+
 #[derive(Deserialize)]
 pub(super) struct NodeInput {
     pub(super) value: String,
@@ -336,11 +378,12 @@ pub(super) struct Style {
     column_gap: Option<f32>,
     radius: Option<f32>,
     corners: Option<[Option<f32>; 4]>,
-    height: Option<f32>,
+    pub(super) height: Option<f32>,
     height_fraction: Option<f32>,
     min_height: Option<f32>,
     min_height_fraction: Option<f32>,
     max_height: Option<f32>,
+    max_height_fraction: Option<f32>,
     max_width_fraction: Option<f32>,
     width: Option<f32>,
     viewport_inset_x: Option<f32>,
@@ -352,8 +395,8 @@ pub(super) struct Style {
     margin_left_auto: bool,
     #[serde(default)]
     margin_right_auto: bool,
-    #[serde(default)]
-    flex_grow: bool,
+    #[serde(default, deserialize_with = "deserialize_flex_grow")]
+    flex_grow: Option<f32>,
     #[serde(default)]
     flex_none: bool,
     #[serde(default)]
@@ -388,7 +431,7 @@ pub(super) struct Style {
     left_border_color: Option<u32>,
     right_border_width: Option<f32>,
     right_border_color: Option<u32>,
-    hover_color: Option<u32>,
+    pub(super) hover_color: Option<u32>,
     hover_text_color: Option<u32>,
     highlight_color: Option<u32>,
     border_width: Option<f32>,
@@ -613,9 +656,15 @@ impl Node {
         {
             return None;
         }
+        let is_icon = self.svg.is_some();
+        let is_tab_label = super::bbox_probe::in_tab()
+            && self.text.as_deref().is_some_and(|t| !t.trim().is_empty())
+            && !matches!(self.role, Some(Role::Button));
         let interesting = self.seat.is_some()
             || is_composer_card
             || is_approval_node
+            || is_icon
+            || is_tab_label
             || self.row_key.is_some()
             || self.native_slot.is_some()
             || self.portal
@@ -642,6 +691,10 @@ impl Node {
             .collect();
         let role: &'static str = if is_composer_card {
             "region"
+        } else if is_icon && !matches!(self.role, Some(Role::Button)) {
+            "icon"
+        } else if is_tab_label {
+            "tab-label"
         } else if self.input.is_some() {
             "textbox"
         } else if self.row_key.is_some() || self.dom_role.as_deref() == Some("treeitem") {
@@ -658,6 +711,9 @@ impl Node {
                 Some("option") => "option",
                 Some("treeitem") => "treeitem",
                 Some("checkbox") => "checkbox",
+                Some("tab") => "tab",
+                Some("switch") => "switch",
+                Some("combobox") => "combobox",
                 _ if self.seat.is_some() || self.native_slot.is_some() => "region",
                 _ => "container",
             }
@@ -680,10 +736,19 @@ impl Node {
             "region:composer.card".into()
         } else if is_approval_node && role != "button" {
             format!("react-approval:{}", self.id)
+        } else if role == "icon" {
+            format!("icon:{namespace}:{}", self.id)
+        } else if role == "tab-label" {
+            let short: String = label.chars().take(48).collect();
+            format!("tab-label:{short}")
         } else if let Some(slot) = &self.native_slot {
             format!("slot:{slot}")
         } else if let Some(seat) = &self.seat {
-            format!("seat:{seat}")
+            match seat.as_str() {
+                "session.panel" => "region:session.panel".into(),
+                "sidebar.files" => "region:sidebar.files".into(),
+                _ => format!("seat:{seat}"),
+            }
         } else if let Some(row_key) = &self.row_key {
             format!("row:{row_key}")
         } else if (self.portal || self.anchored_menu || matches!(role, "menu" | "listbox"))
@@ -693,8 +758,12 @@ impl Node {
         } else if self.anchored_menu || matches!(role, "menu" | "listbox") {
             "popup:menu".into()
         } else if role == "dialog" {
-            let short: String = label.chars().take(32).collect();
-            format!("dialog:{}", if short.is_empty() { "modal" } else { &short })
+            if namespace == "react-workspace" && label.starts_with("设置") {
+                "dialog:settings".into()
+            } else {
+                let short: String = label.chars().take(32).collect();
+                format!("dialog:{}", if short.is_empty() { "modal" } else { &short })
+            }
         } else if self.input.is_some() {
             format!("{namespace}:input")
         } else if role == "button" && z_layer == "base" && label.starts_with("访问模式") {
@@ -718,10 +787,11 @@ impl Node {
             || self.handles("click")
             || matches!(
                 role,
-                "menuitem" | "menuitemradio" | "option" | "treeitem" | "checkbox"
+                "menuitem" | "menuitemradio" | "option" | "treeitem" | "checkbox" | "tab" | "switch" | "combobox"
             ))
             && !self.disabled;
         let scrollable_child = role == "treeitem"
+            || super::bbox_probe::in_scrollable()
             || (z_layer == "popup"
                 && matches!(role, "button" | "menuitem" | "menuitemradio" | "option"));
         Some(super::bbox_probe::HostedBboxMeta {
@@ -822,6 +892,8 @@ impl Node {
             } else {
                 element.flex().flex_col()
             };
+        } else if style.flex_none && style.full_width {
+            element = element.flex().flex_col();
         }
         match style.align_items.as_deref() {
             Some("center") => element = element.items_center(),
@@ -851,34 +923,37 @@ impl Node {
         if style.clip {
             element = element.overflow_hidden();
         }
+        let anchored_portal = self.portal && style.position_anchor.is_some();
         match style.position.as_deref() {
             Some("relative") => element = element.relative(),
-            Some("absolute" | "fixed") => element = element.absolute(),
+            Some("absolute" | "fixed") if !anchored_portal => element = element.absolute(),
             _ => {}
         }
-        if style.fill {
+        if style.fill && !anchored_portal {
             element = element.inset_0();
         }
-        if let Some(top) = style.top {
-            element = element.top(px(top));
-        } else if style.center_y {
-            element = element.top(relative(0.5));
-            if style.translate_half_height
-                && let Some(height) = style.height
-            {
-                element = element.mt(px(-height / 2.));
+        if !anchored_portal {
+            if let Some(top) = style.top {
+                element = element.top(px(top));
+            } else if style.center_y {
+                element = element.top(relative(0.5));
+                if style.translate_half_height
+                    && let Some(height) = style.height
+                {
+                    element = element.mt(px(-height / 2.));
+                }
             }
-        }
-        if let Some(right) = style.right {
-            element = element.right(px(right));
-        }
-        if let Some(bottom) = style.bottom {
-            element = element.bottom(px(bottom));
-        }
-        if let Some(left) = style.left {
-            element = element.left(px(left));
-        } else if let Some(left) = style.left_fraction {
-            element = element.left(relative(left));
+            if let Some(right) = style.right {
+                element = element.right(px(right));
+            }
+            if let Some(bottom) = style.bottom {
+                element = element.bottom(px(bottom));
+            }
+            if let Some(left) = style.left {
+                element = element.left(px(left));
+            } else if let Some(left) = style.left_fraction {
+                element = element.left(relative(left));
+            }
         }
         // Taffy 0.9.0 divides negative intrinsic flex_fraction by max(1, flex_shrink * basis)
         // and multiplies by max(1, flex_shrink) * basis (`flexbox.rs:1091 vs 1127`), collapsing
@@ -935,8 +1010,11 @@ impl Node {
         if let Some(gap) = style.column_gap {
             element = element.gap_x(px(gap));
         }
-        if style.flex_grow {
+        if let Some(grow) = style.flex_grow {
             element = element.flex_1();
+            if (grow - 1.0).abs() > f32::EPSILON {
+                element.style().flex_grow = Some(grow);
+            }
         } else if style.flex_none {
             element = element.flex_none();
         }
@@ -1078,6 +1156,8 @@ fn apply_box_chrome<E: Styled>(mut element: E, style: &Style) -> E {
     }
     if let Some(height) = style.max_height {
         element = element.max_h(px(height));
+    } else if let Some(height) = style.max_height_fraction {
+        element = element.max_h(relative(height));
     }
     if let Some(size) = style.font_size {
         element = element.text_size(px(size));
@@ -1105,30 +1185,19 @@ fn apply_box_chrome<E: Styled>(mut element: E, style: &Style) -> E {
     if let Some(background) = style.background_color {
         element = element.bg(rgba(background));
     }
-    let mut stroke_border: Option<(f32, u32)> = None;
     let mut remaining_shadows = Vec::new();
     if let Some(shadows) = &style.box_shadow {
         for shadow in shadows {
-            if style.border_color.is_none()
-                && shadow.x == 0.
-                && shadow.y == 0.
-                && shadow.blur == 0.
-                && shadow.spread > 0.
-            {
-                stroke_border = Some((shadow.spread, shadow.color));
-            } else {
-                remaining_shadows.push(gpui::BoxShadow {
-                    color: rgba(shadow.color).into(),
-                    offset: point(px(shadow.x), px(shadow.y)),
-                    blur_radius: px(shadow.blur),
-                    spread_radius: px(shadow.spread),
-                });
-            }
+            remaining_shadows.push(gpui::BoxShadow {
+                color: rgba(shadow.color).into(),
+                offset: point(px(shadow.x), px(shadow.y)),
+                blur_radius: px(shadow.blur),
+                spread_radius: px(shadow.spread),
+            });
         }
     }
     if style.border_width == Some(0.)
         && style.border_color.is_none()
-        && stroke_border.is_none()
         && style.top_border_width.is_none()
         && style.bottom_border_width.is_none()
         && style.left_border_width.is_none()
@@ -1137,14 +1206,6 @@ fn apply_box_chrome<E: Styled>(mut element: E, style: &Style) -> E {
         element = element.border_0();
     } else if let Some(border) = style.border_color {
         let width = Some(px(style.border_width.unwrap_or(1.)).into());
-        let edges = &mut element.style().border_widths;
-        edges.top = width;
-        edges.right = width;
-        edges.bottom = width;
-        edges.left = width;
-        element = element.border_color(rgba(border));
-    } else if let Some((spread, border)) = stroke_border {
-        let width = Some(px(spread).into());
         let edges = &mut element.style().border_widths;
         edges.top = width;
         edges.right = width;
@@ -2217,6 +2278,148 @@ fn session_row_timestamp_and_section_header_layout() {
     received.recv().unwrap();
 }
 
+#[test]
+fn docked_markdown_preview_fills_width() {
+    use gpui::{AnyWindowHandle, WindowBounds, WindowOptions, point, size};
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&workspace).unwrap();
+
+    struct PreviewProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+        md: Markdown,
+        scroll_20: ScrollHandle,
+        probes: HashMap<u32, ScrollHandle>,
+    }
+    impl gpui::Render for PreviewProbeView {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let tree = &self.tree;
+            let md = &self.md;
+            let scroll_20 = &self.scroll_20;
+            let probes = &self.probes;
+            self.host.update(cx, |_, host_cx| {
+                let owner = host_cx.entity();
+                let present = |node: &Node| Presentation {
+                    bounds_probe: (node.id != 20).then(|| probes.get(&node.id)).flatten(),
+                    scroll: (node.id == 20).then_some(Scroll {
+                        handle: Some(scroll_20),
+                        max_height: None,
+                        shrink: true,
+                    }),
+                    markdown: node.markdown.as_ref().map(|_| MarkdownPresentation {
+                        quote_transcript: false,
+                        renderer: md,
+                        resources: None,
+                        font_size: 14.,
+                    }),
+                    ..Default::default()
+                };
+                let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+                div()
+                    .w(px(580.))
+                    .h(px(672.))
+                    .flex()
+                    .flex_col()
+                    .child(
+                        Surface {
+                            namespace: "react-tool-card",
+                            show_portals: false,
+                            inline_text: true,
+                            omit_native_slot: None,
+                            markdown: None,
+                            present: &present,
+                            on_event,
+                        }
+                        .render_on(tree, &owner, host_cx),
+                    )
+            })
+        }
+    }
+
+    let (send, received) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::new(point(px(0.), px(0.)), size(px(800.), px(800.)));
+            let tree: Node = serde_json::from_value(json!({
+                "id": 22, "tag": "div", "events": [],
+                "style": { "fullWidth": true, "flexDirection": "column", "flexGrow": true, "minWidth": 0.0, "heightFraction": 1.0, "minHeight": 0.0 },
+                "children": [
+                    {
+                        "id": 21, "tag": "div", "events": [],
+                        "style": { "fullWidth": true, "flexGrow": true, "minWidth": 0.0, "minHeight": 0.0, "flexDirection": "row", "position": "relative" },
+                        "children": [
+                            {
+                                "id": 20, "tag": "div", "events": [], "previewBody": true, "previewWrap": true,
+                                "style": { "flexGrow": true, "minWidth": 0.0, "minHeight": 0.0, "scroll": true, "flexDirection": "column", "fullWidth": true, "noWrap": false },
+                                "children": [
+                                    {
+                                        "id": 32, "tag": "div", "events": [],
+                                        "style": { "minWidth": 0.0, "fullWidth": true, "noWrap": false, "padding": [10.0, 12.0], "flexNone": true },
+                                        "children": [
+                                            {
+                                                "id": 31, "tag": "div", "events": [],
+                                                "markdown": "# History Workspace\n\nSample parity file.\n",
+                                                "style": { "fullWidth": true },
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }))
+            .unwrap();
+            let mut probes = HashMap::new();
+            for id in [22u32, 21, 32, 31] {
+                probes.insert(id, ScrollHandle::new());
+            }
+            let scroll_20 = ScrollHandle::new();
+            let host = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |_, cx| {
+                        cx.new(|_| PreviewProbeView {
+                            host: host.clone(),
+                            tree,
+                            md: Markdown::default(),
+                            scroll_20: scroll_20.clone(),
+                            probes: probes.clone(),
+                        })
+                    },
+                )
+                .expect("open hidden window");
+            let handle: AnyWindowHandle = window.into();
+            handle.update(app, |_, window, cx| { window.draw(cx).clear(); }).unwrap();
+            let b22 = probes[&22].bounds();
+            let b21 = probes[&21].bounds();
+            let b20 = scroll_20.bounds();
+            let b32 = probes[&32].bounds();
+            let b31 = probes[&31].bounds();
+            println!("b22={b22:?}\nb21={b21:?}\nb20={b20:?}\nb32={b32:?}\nb31={b31:?}");
+            assert!(
+                b31.size.width > px(400.) && b31.size.height < px(150.),
+                "markdown preview collapsed: b22={b22:?} b21={b21:?} b20={b20:?} b32={b32:?} b31={b31:?}"
+            );
+            let _ = send.send(());
+            app.quit();
+        });
+    received.recv().unwrap();
+}
+
 pub(super) struct MarkdownPresentation<'a> {
     pub(super) quote_transcript: bool,
     pub(super) renderer: &'a Markdown,
@@ -2234,6 +2437,39 @@ enum FlowItem {
     },
 }
 
+#[derive(Default)]
+pub(super) struct VirtualLists {
+    states: HashMap<u32, gpui::ListState>,
+}
+
+#[allow(dead_code)]
+impl VirtualLists {
+    pub(super) fn sync(&mut self, id: u32, item_count: usize) -> gpui::ListState {
+        if let Some(state) = self.states.get(&id) {
+            if state.item_count() != item_count {
+                state.reset(item_count);
+            }
+            return state.clone();
+        }
+        let state = gpui::ListState::new(item_count, gpui::ListAlignment::Top, px(160.));
+        self.states.insert(id, state.clone());
+        state
+    }
+
+    pub(super) fn retain_only(&mut self, active: &HashSet<u32>) {
+        self.states.retain(|id, _| active.contains(id));
+    }
+
+    pub(super) fn render(
+        state: gpui::ListState,
+        render_item: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> AnyElement {
+        gpui::list(state, render_item)
+            .size_full()
+            .into_any_element()
+    }
+}
+
 #[derive(IntoElement)]
 struct InlineFlow {
     items: Vec<FlowItem>,
@@ -2243,6 +2479,32 @@ struct InlineFlow {
 
 impl RenderOnce for InlineFlow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Pure-text fast path: let GPUI's native text shaper wrap in one pass
+        // instead of creating a flex item + layout_line call per CJK character.
+        if !self
+            .items
+            .iter()
+            .any(|item| matches!(item, FlowItem::Element { .. }))
+        {
+            let mut combined = String::new();
+            for item in self.items {
+                if let FlowItem::Text(text) = item {
+                    combined.push_str(&text);
+                }
+            }
+            let inner = match self.selection.as_ref() {
+                Some((_, selection)) => selection.styled(combined, Vec::new(), 0, cx).into_any_element(),
+                None => combined.into_any_element(),
+            };
+            let flow = div().min_w_0().child(inner);
+            return if let Some((id, selection)) = self.selection {
+                selection
+                    .attach(flow.id(("transcript-select", id as usize)))
+                    .into_any_element()
+            } else {
+                flow.into_any_element()
+            };
+        }
         let style = window.text_style();
         let font_size = style.font_size.to_pixels(window.rem_size());
         let line_height = style
@@ -2294,17 +2556,29 @@ impl RenderOnce for InlineFlow {
                 let content = part.strip_suffix('\n').unwrap_or(part);
                 let content = content.strip_suffix('\r').unwrap_or(content);
                 let mut start = 0;
-                for (end, _) in unicode_linebreak::linebreaks(content) {
+                let breaks: Vec<usize> = unicode_linebreak::linebreaks(content)
+                    .map(|(end, _)| end)
+                    .collect();
+                for end in breaks {
                     if end <= start {
                         continue;
                     }
-                    let text = &content[start..end];
+                    let slice = &content[start..end];
+                    let is_last = end == content.len();
+                    let chunk_chars = slice.chars().count();
+                    let ends_break = slice
+                        .chars()
+                        .last()
+                        .is_some_and(|ch| ch.is_ascii_whitespace() || ch.is_ascii_punctuation());
+                    if !is_last && !ends_break && chunk_chars < 12 {
+                        continue;
+                    }
                     let element = self.selection.as_ref().map_or_else(
-                        || text.to_owned().into_any_element(),
+                        || slice.to_owned().into_any_element(),
                         |(_, selection)| {
                             selection
                                 .styled(
-                                    text.to_owned(),
+                                    slice.to_owned(),
                                     Vec::new(),
                                     std::mem::take(&mut preceding_breaks),
                                     cx,
@@ -2315,12 +2589,36 @@ impl RenderOnce for InlineFlow {
                     pieces.push(
                         div()
                             .flex_none()
-                            .w(measure_text(text))
+                            .w(measure_text(slice))
                             .max_w(relative(1.))
                             .child(element)
                             .into_any_element(),
                     );
                     start = end;
+                }
+                if start < content.len() {
+                    let slice = &content[start..];
+                    let element = self.selection.as_ref().map_or_else(
+                        || slice.to_owned().into_any_element(),
+                        |(_, selection)| {
+                            selection
+                                .styled(
+                                    slice.to_owned(),
+                                    Vec::new(),
+                                    std::mem::take(&mut preceding_breaks),
+                                    cx,
+                                )
+                                .into_any_element()
+                        },
+                    );
+                    pieces.push(
+                        div()
+                            .flex_none()
+                            .w(measure_text(slice))
+                            .max_w(relative(1.))
+                            .child(element)
+                            .into_any_element(),
+                    );
                 }
                 if part.ends_with('\n') {
                     preceding_breaks += 1;
@@ -2340,11 +2638,86 @@ impl RenderOnce for InlineFlow {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone)]
 pub(super) struct PointerOwner {
     namespace: &'static str,
     serial: u64,
     id: u32,
+    dispatch: Rc<EventHandler>,
+}
+
+impl PartialEq for PointerOwner {
+    fn eq(&self, other: &Self) -> bool {
+        self.namespace == other.namespace && self.serial == other.serial && self.id == other.id
+    }
+}
+
+impl Eq for PointerOwner {}
+
+pub(super) fn pointer_capture_canvas(cx: &Context<Conversation>) -> impl IntoElement + use<> {
+    let owner = cx.weak_entity();
+    let active = move |cx: &App| {
+        owner
+            .upgrade()
+            .filter(|view| view.read(cx).hosted_pointer.is_some())
+    };
+    canvas(
+        |_, _, _| (),
+        move |_, (), window, _| {
+            let moving = active.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let Some(view) = moving(cx) else { return };
+                view.update(cx, |this, cx| {
+                    let Some(pointer) = this.hosted_pointer.clone() else {
+                        return;
+                    };
+                    if event.pressed_button == Some(MouseButton::Left) {
+                        (pointer.dispatch)(
+                            this,
+                            pointer.id,
+                            Event::PointerPosition("pointerMove", event.position, true),
+                            window,
+                            cx,
+                        );
+                        cx.stop_propagation();
+                    } else {
+                        this.hosted_pointer = None;
+                        (pointer.dispatch)(
+                            this,
+                            pointer.id,
+                            Event::PointerPosition("pointerUp", event.position, false),
+                            window,
+                            cx,
+                        );
+                    }
+                });
+            });
+            let release = active.clone();
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+                    return;
+                }
+                let Some(view) = release(cx) else { return };
+                view.update(cx, |this, cx| {
+                    let Some(pointer) = this.hosted_pointer.take() else {
+                        return;
+                    };
+                    (pointer.dispatch)(
+                        this,
+                        pointer.id,
+                        Event::PointerPosition("pointerUp", event.position, false),
+                        window,
+                        cx,
+                    );
+                });
+            });
+        },
+    )
+    .absolute()
+    .size_0()
 }
 
 pub(super) struct Surface<'a> {
@@ -2412,6 +2785,8 @@ impl Surface<'_> {
             return text.clone().into_any_element();
         }
         let presentation = (self.present)(node);
+        #[cfg(any(test, feature = "render-probe"))]
+        let is_scrollable = presentation.scroll.is_some() || node.style.scroll;
         let id = node.id;
         let native_input = presentation.input.is_some() && node.input.is_some();
         let mut element = node.element_box(self.namespace, !native_input);
@@ -2475,13 +2850,16 @@ impl Surface<'_> {
             );
         }
         if let Some(scroll) = presentation.scroll {
-            if node.zoom_scroll || node.preview_body && !node.preview_wrap {
+            let horizontal_preview = node.preview_body
+                && !node.preview_wrap
+                && node.find(|child| child.markdown.is_some()).is_none();
+            if node.zoom_scroll || horizontal_preview {
                 element = element.overflow_y_scroll().overflow_x_scroll();
             } else {
                 element = element.overflow_hidden().overflow_y_scroll();
             }
-            // DSH-ADAPT[preview-body] 既有文件预览仅在关闭自动换行时使用单行横向滚动。
-            if node.preview_body && !node.preview_wrap {
+            // DSH-ADAPT[preview-body] 既有文件预览仅在关闭自动换行且非 Markdown 时使用单行横向滚动。
+            if horizontal_preview {
                 element = element.whitespace_nowrap();
             }
             if scroll.shrink {
@@ -2704,7 +3082,9 @@ impl Surface<'_> {
                 namespace: self.namespace,
                 serial: presentation.pointer_serial,
                 id,
+                dispatch: self.on_event.clone(),
             };
+            let down_pointer = pointer.clone();
             let send = self.on_event.clone();
             let up = send.clone();
             // GPUI runs outside releases in capture, before the real target's mouse-up.
@@ -2713,7 +3093,7 @@ impl Surface<'_> {
                                 event: &MouseUpEvent,
                                 window: &mut Window,
                                 cx: &mut Context<Conversation>| {
-                if this.hosted_pointer == Some(pointer) {
+                if this.hosted_pointer.as_ref() == Some(&pointer) {
                     this.hosted_pointer = None;
                     up(
                         this,
@@ -2729,7 +3109,7 @@ impl Surface<'_> {
                     MouseButton::Left,
                     hosted_listener(owner, move |this, event: &MouseDownEvent, window, cx| {
                         if this.hosted_pointer.is_none() {
-                            this.hosted_pointer = Some(pointer);
+                            this.hosted_pointer = Some(down_pointer.clone());
                             send(
                                 this,
                                 id,
@@ -2765,7 +3145,7 @@ impl Surface<'_> {
         if let Some(input) = presentation.input.zip(node.input.as_ref()) {
             if node.style.width.is_none()
                 && node.style.width_fraction.is_none()
-                && !node.style.flex_grow
+                && node.style.flex_grow.is_none()
             {
                 element = element.w_full();
             }
@@ -2819,6 +3199,10 @@ impl Surface<'_> {
                     Some(surface.render_on(child, owner, cx))
                 };
                 return element
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .min_w_0()
                     .child(
                         markdown.renderer.render_with_fences(
                             text,
@@ -2870,11 +3254,35 @@ impl Surface<'_> {
         if children.iter().any(|child| child.style.z_index.is_some()) {
             children.sort_by_key(|child| child.style.z_index.unwrap_or_default());
         }
-        let element = element.children(node.text.iter().cloned()).children(
-            children
+        #[cfg(any(test, feature = "render-probe"))]
+        let rendered_children: Vec<AnyElement> = {
+            let _scroll_guard = if super::bbox_probe::is_active() && is_scrollable {
+                Some(super::bbox_probe::enter_scrollable())
+            } else {
+                None
+            };
+            let _tab_guard = if super::bbox_probe::is_active()
+                && node.dom_role.as_deref() == Some("tab")
+            {
+                Some(super::bbox_probe::enter_tab())
+            } else {
+                None
+            };
+            let out = children
                 .into_iter()
-                .map(|child| self.render_on(child, owner, cx)),
-        );
+                .map(|child| self.render_on(child, owner, cx))
+                .collect();
+            drop((_tab_guard, _scroll_guard));
+            out
+        };
+        #[cfg(not(any(test, feature = "render-probe")))]
+        let rendered_children: Vec<AnyElement> = children
+            .into_iter()
+            .map(|child| self.render_on(child, owner, cx))
+            .collect();
+        let element = element
+            .children(node.text.iter().cloned())
+            .children(rendered_children);
         if let Some(pulse) = node.style.opacity_pulse.filter(|pulse| pulse.seconds > 0.) {
             return element
                 .with_animation(
@@ -3093,7 +3501,6 @@ pub(super) fn anchored_portal_at(
         PortalPlacement::Right => px(6.),
     };
     let popup = div()
-        .max_w(relative(0.94))
         .occlude()
         .on_mouse_down_out(hosted_listener(
             owner,
@@ -3247,4 +3654,30 @@ fn element_box_separates_native_input_chrome_from_outer_wrapper() {
     node.style.border_color = None;
     let borderless_style = apply_box_chrome(div(), &node.style).style().clone();
     assert_eq!(borderless_style.border_widths.top, Some(gpui::AbsoluteLength::Pixels(px(0.))));
+}
+
+#[cfg(test)]
+#[test]
+fn virtual_list_node_deserializes_and_syncs_state() {
+    let node: Node = serde_json::from_value(serde_json::json!({
+        "id": 901,
+        "virtualList": true,
+        "style": {},
+        "children": [
+            { "id": 902, "text": "a", "style": {}, "children": [], "events": [] },
+            { "id": 903, "text": "b", "style": {}, "children": [], "events": [] }
+        ],
+        "events": []
+    }))
+    .unwrap();
+    assert!(node.virtual_list);
+    assert_eq!(node.children.len(), 2);
+
+    let mut lists = VirtualLists::default();
+    let state = lists.sync(node.id, node.children.len());
+    assert_eq!(state.item_count(), 2);
+    let updated = lists.sync(node.id, 5);
+    assert_eq!(updated.item_count(), 5);
+    lists.retain_only(&HashSet::new());
+    assert_eq!(lists.states.len(), 0);
 }

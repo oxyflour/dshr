@@ -28,12 +28,53 @@ fn main() {
         "cargo:rerun-if-changed={}",
         include_node.join("node.h").display()
     );
+    let libnode_lib = libnode_root.join("libnode.lib");
+    println!("cargo:rerun-if-changed={}", libnode_lib.display());
+
+    // Generate PE export forwarders so native .node addons that delay-load
+    // NODE.EXE/node.exe via GetModuleHandle(NULL) resolve N-API and libuv
+    // symbols directly against libnode.dll.
+    let lib_bytes = std::fs::read(&libnode_lib).expect("read libnode.lib");
+    let needle = b"\0libnode.dll\0";
+    let mut symbols = std::collections::BTreeSet::new();
+    let mut pos = 0;
+    while let Some(rel) = lib_bytes[pos..].windows(needle.len()).position(|w| w == needle) {
+        let end = pos + rel;
+        let mut start = end;
+        while start > 0 && lib_bytes[start - 1] != 0 {
+            start -= 1;
+        }
+        if let Ok(sym) = std::str::from_utf8(&lib_bytes[start..end])
+            && (sym.starts_with("napi_") || sym.starts_with("node_api_") || sym.starts_with("uv_"))
+            && sym
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            symbols.insert(sym.to_owned());
+        }
+        pos = end + needle.len();
+    }
+    assert!(
+        !symbols.is_empty(),
+        "no napi_/node_api_/uv_ symbols extracted from {}",
+        libnode_lib.display()
+    );
+    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let mut exports_inc = String::new();
+    for sym in &symbols {
+        exports_inc.push_str(&format!(
+            "#pragma comment(linker, \"/export:{sym}=libnode.{sym}\")\n"
+        ));
+    }
+    std::fs::write(out_dir.join("libnode_exports.inc"), exports_inc)
+        .expect("write libnode_exports.inc");
 
     let mut build = cc::Build::new();
     build
         .cpp(true)
         .file("src/bridge.cpp")
         .include(&include_node)
+        .include(&out_dir)
         .flag_if_supported("/std:c++20")
         .flag_if_supported("/EHsc")
         .flag_if_supported("/MD")

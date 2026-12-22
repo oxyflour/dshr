@@ -17,7 +17,7 @@ export function installConfigForms(host, context) {
 
 export function registerSidebarSettings(host, locale, shortcutReference) {
   const { jsx } = host;
-  const slots = createSlots([sidebarSettingsSeat]);
+  const slots = createSlots([sidebarSettingsSeat, 'settings.trigger', 'settings.launcher', 'settings.notice']);
   const settings = React.createContext(null);
   const catalog = createSnapshotStore(empty);
 
@@ -27,7 +27,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
   function PagedList({ rows, list }) {
     const [page, setPage] = React.useState(0);
     const total = Math.ceil(rows.length / pageSize);
-    const move = (label, target) => jsx(host.primitives.Button, { 'aria-label': label,
+    const move = (label, target) => jsx(host.primitives.Button, { variant: 'outline', 'aria-label': label,
       disabled: target < 0 || target >= total, onClick: () => setPage(target), children: label }, label);
     return jsx('div', { style: { fullWidth: true, flexDirection: 'column', flexNone: true, gap: 8 },
       children: [
@@ -38,114 +38,8 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       ] });
   }
 
-  const extend = (base, extra) => Object.defineProperties({}, {
-    ...Object.getOwnPropertyDescriptors(base),
-    ...Object.getOwnPropertyDescriptors(extra),
-  });
-  const row = { flexDirection: 'row', alignItems: 'center', gap: 10, fullWidth: true };
-  const card = { flexDirection: 'column', get backgroundColor() { return host.token('--dsw-alias-bg-layer-1'); }, radius: 10, padding: [14, 16], fullWidth: true };
-  const secondary = { get color() { return host.token('--dsw-alias-label-secondary'); }, fontSize: 13 };
-  const styles = {
-    AnXs9G_navTitle: { fontSize: 18, fontWeight: 600, padding: [6, 10, 16, 10] },
-    AnXs9G_navList: { gap: 4, fullWidth: true },
-    AnXs9G_navCell: { ...row, radius: 8, padding: [9, 10] },
-    AnXs9G_active: { get backgroundColor() { return host.token('--dsw-alias-bg-skeleton'); } },
-    RmVo8q_section: { gap: 18, fullWidth: true },
-    RmVo8q_group: { gap: 6, fullWidth: true },
-    RmVo8q_groupTitle: { fontSize: 13, fontWeight: 600, padding: [12, 0, 5, 0] },
-    RmVo8q_card: extend(card, { padding: [0, 16] }),
-    RmVo8q_title: { fontSize: 20, fontWeight: 600 },
-    jxYm2G_description: secondary, uYSObG_description: secondary,
-    jrmgQW_section: { gap: 16, fullWidth: true },
-    jrmgQW_sectionHeader: { flexDirection: 'column', gap: 4, fullWidth: true },
-    jrmgQW_title: { fontSize: 20, fontWeight: 600 },
-    jrmgQW_intro: secondary,
-    jrmgQW_rows: { flexDirection: 'column', gap: 10, fullWidth: true },
-    jrmgQW_list: { flexDirection: 'column', gap: 10, fullWidth: true },
-    jrmgQW_rowCard: card,
-    jrmgQW_rowHead: row,
-    jrmgQW_rowIdentity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexGrow: true, minWidth: 0 },
-    jrmgQW_rowActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexNone: true },
-    jrmgQW_editor: { flexDirection: 'column', gap: 14, fullWidth: true },
-    jrmgQW_editorHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, fullWidth: true },
-    jrmgQW_field: { flexDirection: 'column', gap: 6, fullWidth: true },
-    jrmgQW_fieldPair: { fullWidth: true },
-    jrmgQW_fieldLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, noWrap: true, fullWidth: true },
-    jrmgQW_helpButton: { flexNone: true },
-    jrmgQW_keyInput: { position: 'relative', fullWidth: true },
-    jrmgQW_keyDisplay: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, fullWidth: true },
-    jrmgQW_keyDisplayValue: { flexGrow: true, minWidth: 0, noWrap: true, clip: true },
-    jrmgQW_fold: { flexDirection: 'column', gap: 12, fullWidth: true },
-    jrmgQW_foldHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 28, fullWidth: true },
-    jrmgQW_foldToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true, noWrap: true },
-    jrmgQW_foldTitle: { noWrap: true, flexNone: true },
-    jrmgQW_foldActions: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true },
-    jrmgQW_textAction: { flexNone: true, noWrap: true },
-    jrmgQW_foldBody: { flexDirection: 'column', gap: 12, fullWidth: true },
-    jrmgQW_modelEmpty: { fullWidth: true },
-    jrmgQW_modelList: { flexDirection: 'column', gap: 12, fullWidth: true },
-    jrmgQW_modelField: { flexDirection: 'column', gap: 6, minWidth: 0, fullWidth: true },
-    jrmgQW_editorFooter: { flexDirection: 'column', gap: 12, fullWidth: true },
-    jrmgQW_editorNotes: { flexDirection: 'column', gap: 4, minWidth: 0, fullWidth: true },
-    jrmgQW_editorActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fullWidth: true },
-    jrmgQW_primaryButton: { flexNone: true, noWrap: true },
-    jrmgQW_secondaryButton: { flexNone: true, noWrap: true },
-    jrmgQW_dangerButton: { flexNone: true, noWrap: true },
-    jrmgQW_addButton: { flexNone: true, noWrap: true },
-    jrmgQW_addModelButton: { flexNone: true, noWrap: true },
-    jrmgQW_addBlock: { flexDirection: 'column', gap: 12, fullWidth: true },
-    jrmgQW_addCard: extend(card, { gap: 14 }),
-    jrmgQW_setupCard: extend(card, { gap: 14 }),
-    jrmgQW_addModes: { flexDirection: 'column', alignItems: 'flex-start', gap: 8, fullWidth: true },
-    jrmgQW_addPanel: { flexDirection: 'column', gap: 14, fullWidth: true },
-    jrmgQW_addActions: { flexDirection: 'row', alignItems: 'center', fullWidth: true },
-    jrmgQW_modelEntry: { flexDirection: 'column', gap: 8, padding: [8, 10], radius: 10, borderWidth: 1, fullWidth: true },
-    jrmgQW_modelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, fullWidth: true },
-    jrmgQW_modelInputTypes: { flexDirection: 'column', gap: 6, fullWidth: true },
-    jrmgQW_modelInputChoices: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, fullWidth: true },
-    jrmgQW_form: { flexDirection: 'column', gap: 12, fullWidth: true },
-    jrmgQW_footer: { flexDirection: 'column', alignItems: 'stretch', gap: 10, fullWidth: true },
-    jrmgQW_actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fullWidth: true },
-    Wsg8iW_section: { flexDirection: 'column', gap: 16, fullWidth: true },
-    Wsg8iW_sectionHeader: { flexDirection: 'column', gap: 4, fullWidth: true },
-    Wsg8iW_group: { flexDirection: 'column', gap: 10, fullWidth: true },
-    Wsg8iW_cards: { fullWidth: true },
-    Wsg8iW_card: { flexDirection: 'column', fullWidth: true },
-    Wsg8iW_cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, fullWidth: true },
-    Wsg8iW_cardIdentity: { flexDirection: 'row', alignItems: 'center', gap: 6, flexGrow: true, minWidth: 0 },
-    Wsg8iW_cardName: { noWrap: true, minWidth: 0 },
-    Wsg8iW_cardId: { noWrap: true, flexNone: true },
-    Wsg8iW_cardMain: { flexDirection: 'column', gap: 8, fullWidth: true },
-    Wsg8iW_cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, fullWidth: true },
-    Wsg8iW_iconButton: { flexNone: true },
-    Wsg8iW_creatorButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, fullWidth: true, noWrap: true },
-  };
-  function styleFor(className) {
-    const trimmed = className?.trim();
-    if (!trimmed) return;
-    const merged = {};
-    let matched = false;
-    for (const token of trimmed.split(/\s+/)) {
-      if (!styles[token]) continue;
-      Object.defineProperties(merged, Object.getOwnPropertyDescriptors(styles[token]));
-      matched = true;
-    }
-    if (styles[trimmed]) {
-      Object.defineProperties(merged, Object.getOwnPropertyDescriptors(styles[trimmed]));
-      matched = true;
-    }
-    return matched ? merged : undefined;
-  }
   function nativeItem(tag, props, key) {
-    if (['jxYm2G_row', 'uYSObG_row'].includes(props.className)) {
-      const [copy, ...controls] = React.Children.toArray(props.children);
-      return jsx(tag, { ...props, style: row, children: [
-        React.cloneElement(copy, { style: { ...copy.props.style, flexDirection: 'column', flexGrow: true, minWidth: 0 } }),
-        ...controls,
-      ] }, key);
-    }
-    const style = styleFor(props.className);
-    return jsx(tag, style ? { ...props, style: extend(style, props.style ?? {}) } : props, key);
+    return jsx(tag, props, key);
   }
   function renderContribution(tag, props, key) {
     if (tag === 'ul') {
@@ -173,7 +67,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       finally { setBusy(false); }
     };
     const button = (label, action) => jsx(host.primitives.Button, {
-      'aria-label': label, disabled: busy, onClick: run(action), children: label,
+      variant: 'outline', 'aria-label': label, disabled: busy, onClick: run(action), children: label,
     }, label);
     const leave = async () => {
       if (!confirm && await hasRunningAccountTasks()) { setConfirm(true); return; }
@@ -191,47 +85,63 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
           : pending ? button('取消登录', () => cancel(attempt.id)) : button('登录 DeepSeek', start)] });
   }
 
-  function SettingsTrigger({ original }) {
-    const { enabled, open } = React.useContext(settings);
-    const MoreIcon = host.primitives.IconEllipsisOutlineMedium ?? host.primitives.IconEllipsisOutlineRegular;
-    return jsx('button', { ...original, disabled: !enabled, 'aria-expanded': open,
-      title: open ? undefined : original['aria-label'],
-      style: { ...original.style, fullWidth: true, flexGrow: false, height: 32, padding: [6, 12],
-        gap: 8, radius: 12,
-        flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center',
-        hoverColor: host.token('--dsw-alias-interactive-bg-hover') },
-      children: [
-        jsx(MoreIcon, { size: 14, style: { flexNone: true, color: host.token('--dsw-alias-label-primary') } }, 'icon'),
-        jsx('span', { style: { fontSize: 14, lineHeight: 20, color: host.token('--dsw-alias-label-primary') }, children: '更多' }, 'label'),
-      ],
+  function SettingsTriggerButton(props) {
+    const current = React.useContext(settings);
+    return jsx('button', {
+      ...props,
+      disabled: current ? !current.enabled : props.disabled,
+      'aria-expanded': current ? Boolean(current.open) : props['aria-expanded'],
+      title: current?.open ? undefined : (props.title ?? props['aria-label']),
     });
   }
 
   function render(tag, props, key) {
     if (tag === 'button' && props.className?.split(/\s+/).includes('AnXs9G_trigger')) {
-      return jsx(SettingsTrigger, { original: props }, key);
+      return jsx(SettingsTriggerButton, props, key);
     }
     if (tag === 'div' && props.className?.split(/\s+/).includes('AnXs9G_triggerRow')) {
       return jsx(tag, { ...props, 'data-dshr-seat': sidebarSettingsSeat,
-        style: { ...props.style, flexDirection: 'column', fullWidth: true, margin: [0] } }, key);
+        style: { ...props.style, fullWidth: true, margin: [0] } }, key);
+    }
+    if (props.className === 'AnXs9G_overlay') {
+      return jsx(tag, {
+        ...props,
+        'data-dshr-seat': 'workspace.settings',
+        style: {
+          ...props.style,
+          position: 'relative',
+          fullWidth: true,
+          heightFraction: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+      }, key);
     }
     if (props['data-shortcut-modal'] === 'settings') {
       const [title, nav, header, options] = props.children;
-      const column = (children, style) => jsx('div', { style: { flexDirection: 'column', minHeight: 0,
-        heightFraction: 1, ...style }, children });
-      return jsx(tag, { ...props, className: undefined, 'data-dshr-seat': 'workspace.settings',
-        style: { flexDirection: 'row', fullWidth: true, heightFraction: 1, minHeight: 0 },
-        children: [column([title, nav], { width: 188, flexNone: true, padding: [14],
-          corners: [12, 0, 0, 12], backgroundColor: host.token('--dsw-alias-bg-layer-1') }),
-          column([header, options], { flexGrow: true, minWidth: 0, padding: [14, 22] })] }, key);
+      const column = (children, style) => jsx('div', {
+        style: { flexDirection: 'column', minHeight: 0, heightFraction: 1, clip: true, ...style },
+        children,
+      });
+      return jsx(tag, {
+        ...props,
+        style: {
+          ...props.style,
+          flexDirection: 'row',
+          overflow: 'hidden',
+          clip: true,
+        },
+        children: [
+          column([title, nav], { width: 212, flexNone: true }),
+          column([header, React.isValidElement(options)
+            ? React.cloneElement(options, {
+              style: { ...options.props?.style, flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: true, fullWidth: true },
+            })
+            : options], { flexGrow: true, minWidth: 0 }),
+        ],
+      }, key);
     }
-    if (props.className === 'AnXs9G_overlay') return props.children[1];
-    if (props.className === 'AnXs9G_header') return jsx(tag, { ...props, style: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', fullWidth: true, height: 32, padding: [0], flexNone: true } }, key);
-    if (props.className === 'AnXs9G_options') return jsx(tag, { ...props, style: {
-      flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: true, fullWidth: true } }, key);
     if (props.className === 'AnXs9G_close') return jsx(tag, { ...props, 'aria-label': t('close') }, key);
-    if (props.className === 'AnXs9G_hiddenLabel') return null;
     return nativeItem(tag, props, key);
   }
 
@@ -258,8 +168,33 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
   const entry = slots.get(sidebarSettingsSeat);
   const hooks = entry.descriptor.inject().hooks;
   const t = locale.bind(entry.descriptor.locale);
-  const renderSlot = (name, _props, options) => {
-    if (name === 'settings.launcher') return options.fallback;
+  const renderSlot = (name, props, options) => {
+    if (name === 'settings.trigger') {
+      const trigger = slots.get('settings.trigger');
+      if (trigger) {
+        const injected = trigger.descriptor.inject?.() ?? {};
+        return jsx(trigger.component, { ...injected, ...props, t: locale.bind(trigger.descriptor.locale ?? entry.descriptor.locale) });
+      }
+      return options?.fallback ?? null;
+    }
+    if (name === 'settings.launcher') {
+      const registered = slots.get('settings.launcher');
+      if (registered) {
+        const injected = registered.descriptor.inject?.() ?? {};
+        const { hooks: launcherHooks, ...rest } = injected;
+        return jsx(registered.component, { ...rest, ...bindClientHooks(launcherHooks), ...props, t: locale.bind(registered.descriptor.locale ?? entry.descriptor.locale) });
+      }
+      return options?.fallback ?? null;
+    }
+    if (name === 'settings.notice') {
+      const notice = slots.get('settings.notice');
+      if (notice) {
+        const injected = notice.descriptor.inject?.() ?? {};
+        const { hooks: noticeHooks, ...rest } = injected;
+        return jsx(notice.component, { ...rest, ...bindClientHooks(noticeHooks), ...props, renderSlot, t: locale.bind(notice.descriptor.locale ?? entry.descriptor.locale) });
+      }
+      return null;
+    }
     return null;
   };
 
@@ -463,15 +398,15 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     return jsx(instance.entry.component, { ...instance.props, useSessions: select => select(sessions) });
   }
 
-  return function renderSidebarSettings(view, snapshot) {
+  function renderSidebarSettings(view, snapshot) {
     const state = snapshot.sidebarSettings;
-    if (!state) return null;
+    if (!state) return { launcher: null, modal: null };
     const open = () => {
       const current = view.state.getSnapshot().sidebarSettings;
       if (current?.enabled && !current.open) host.invoke(view, 'workspace', 'action', { operation: 'openDesktopSettings' });
     };
-    const launcher = jsx(settings.Provider, { value: state, children: jsx(entry.component, {
-      wide: true, t, renderSlot, useDocumentPortal,
+    const launcher = !snapshot.sidebarNavigation?.collapsed && jsx(settings.Provider, { value: state, children: jsx(entry.component, {
+      wide: true, t, renderSlot, useDocumentPortal: () => () => null,
       useStore: select => select({ open: false }),
       actions: { open, openSection: open, close: noop },
       useSessions: select => select(snapshot.sessions),
@@ -481,7 +416,9 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       useDesktopUpdate: select => select(hooks.desktopUpdate.getSnapshot()),
       useConnectionState: select => select(connection.state.getSnapshot()),
     }) });
-    return [!snapshot.sidebarNavigation?.collapsed && launcher, state.open && snapshot.settingsGeneration != null
-      && jsx(SettingsWindow, { view, generation: snapshot.settingsGeneration, sessions: snapshot.sessions }, snapshot.settingsGeneration)];
-  };
+    const modal = state.open && snapshot.settingsGeneration != null
+      && jsx(SettingsWindow, { view, generation: snapshot.settingsGeneration, sessions: snapshot.sessions }, snapshot.settingsGeneration);
+    return { launcher: launcher || null, modal: modal || null };
+  }
+  return renderSidebarSettings;
 }

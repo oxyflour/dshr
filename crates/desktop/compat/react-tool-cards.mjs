@@ -162,7 +162,7 @@ export function createToolCardClient(host, archive) {
   const statChat = { legacy: { nodes: [] } };
   const useStatChat = select => select(statChat);
 
-  function Statistics({ view, card }) {
+  const Statistics = React.memo(function Statistics({ view, card }) {
     return jsx('div', { 'data-dshr-seat': card.key,
       style: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
       children: statPills.map(({ descriptor, component }) => jsx(component, {
@@ -171,7 +171,7 @@ export function createToolCardClient(host, archive) {
         useProjection: name => card.statistics[name],
       }, descriptor.id)),
     });
-  }
+  });
 
   function turnUsage(events) {
     if (!events?.length) return undefined;
@@ -210,7 +210,7 @@ export function createToolCardClient(host, archive) {
     return text === key ? commonLabels[key] ?? text : text;
   };
 
-  function TurnProcess({ view, card }) {
+  const TurnProcess = React.memo(function TurnProcess({ view, card }) {
     const { turn, key, process: data } = card;
     const start = data.startTime == null ? undefined : { time: data.startTime };
     const end = { time: data.end.time, data: { reason: { kind: data.end.reason } } };
@@ -224,7 +224,7 @@ export function createToolCardClient(host, archive) {
         },
       }),
     });
-  }
+  });
   const images = slots.factory(imagesContent);
   function imageRenderer(useContextMenu) {
     const renderImages = (name, props) => name === imagesContent ? jsx(images.component, {
@@ -249,9 +249,9 @@ export function createToolCardClient(host, archive) {
   const useAssistantPresentation = select =>
     select(React.useSyncExternalStore(presentation.subscribe, presentation.getSnapshot));
 
-  function ProcessGroup({ card }) {
+  const ProcessGroup = React.memo(function ProcessGroup({ card }) {
     return jsx(groups.Process, { card, t: assistantText, hydrate, usePresentation: useAssistantPresentation });
-  }
+  });
 
   const Assistant = React.memo(function Assistant({ view, card }) {
     const { text, reasoning: isReasoning, running, interrupted, image } = card.assistant;
@@ -423,7 +423,7 @@ export function createToolCardClient(host, archive) {
     ] });
   });
 
-  function Deliverables({ view, card }) {
+  const Deliverables = React.memo(function Deliverables({ view, card }) {
     const projection = { presented: card.files, changes: card.changes };
     return jsx('div', { 'data-dshr-seat': card.key, children: jsx(deliverables.component, {
       ...presentedActions,
@@ -447,7 +447,7 @@ export function createToolCardClient(host, archive) {
       renderSlot: presentedFiles.render,
       openFile: path => host.invoke(view, 'tools', 'file', { card: card.key, path }),
     }) });
-  }
+  });
 
   function Transcript({ view }) {
     const cards = React.useSyncExternalStore(view.store.subscribe, view.store.getSnapshot);
@@ -536,7 +536,7 @@ export function createToolCardClient(host, archive) {
             }
             if (frames.get(child.seat) === encoded) continue;
             frames.set(child.seat, encoded);
-            host.emit(view, 'card', { key: child.seat, tree: child });
+            host.emitRaw(view, '{"kind":"card","serial":' + view.serial + ',"key":' + JSON.stringify(child.seat) + ',"tree":' + encoded + '}');
           }
           for (const key of frames.keys()) if (!activeSeats.has(key)) frames.delete(key);
         } });

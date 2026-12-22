@@ -3,7 +3,7 @@ use std::{
     io,
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     thread,
 };
@@ -52,7 +52,7 @@ fn open_archive_reader() -> io::Result<ReadAssetHandler> {
             .ok_or_else(|| io::Error::other("无效的 DSH 安装目录"))?
             .join("resources/app.asar")
     };
-    let archive = Arc::new(Mutex::new(archive::Archive::open(&path)?));
+    let archive = archive::Archive::open_shared(&path)?;
     Ok(Arc::new(
         move |rel_path: &str, digest: &str, base64: bool| {
             let mut guard = archive
@@ -74,6 +74,19 @@ fn runtime_thread_name(syntax: bool) -> &'static str {
     } else {
         "dshr-node-ui"
     }
+}
+
+static UI_PREWARM_STARTED: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn prewarm_ui_runtime() {
+    if UI_PREWARM_STARTED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let _ = thread::Builder::new()
+        .name("dshr-node-ui-prewarm".into())
+        .spawn(|| {
+            let _ = ensure_runtime(false);
+        });
 }
 
 fn ensure_runtime(syntax: bool) -> io::Result<Arc<SharedRuntime>> {

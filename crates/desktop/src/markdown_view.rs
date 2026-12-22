@@ -1,6 +1,7 @@
 use std::{
     cell::{OnceCell, RefCell},
     ops::Range,
+    rc::Rc,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -9,12 +10,14 @@ use std::{
 
 use dshr_plugin_host::{CodeDiffKind, CodeDiffRow, code_diff_lines};
 use gpui::{
-    AnyElement, App, ClickEvent, ClipboardItem, Div, Entity, FontStyle, FontWeight, HighlightStyle,
-    IntoElement, MouseButton, StrikethroughStyle, StyledImage, StyledText, TextAlign,
-    UnderlineStyle, div, prelude::*, px,
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, Div, Element, ElementId, Entity,
+    FontStyle, FontWeight, GlobalElementId, HighlightStyle, InspectorElementId, IntoElement,
+    LayoutId, MouseButton, Pixels, Point, SharedString, Size, StrikethroughStyle, StyledImage,
+    StyledText, TextAlign, TextRun, TextStyle, UnderlineStyle, WhiteSpace, Window, WrappedLine,
+    div, prelude::*, px,
 };
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
-use rok_ui::prelude::{ActiveTheme, Button, ThemeColors};
+use rok_ui::prelude::{ActiveTheme, ThemeColors};
 use serde::{Deserialize, Serialize};
 
 use crate::file_preview::FilePreview;
@@ -29,7 +32,7 @@ use super::{
 
 #[derive(Default)]
 pub(super) struct Markdown {
-    nodes: OnceCell<Vec<Node>>,
+    parsed: OnceCell<(Vec<Node>, std::collections::HashMap<String, [u8; 32]>)>,
     images: std::collections::HashMap<String, Arc<gpui::RenderImage>>,
     code_wrap: RefCell<Vec<Arc<AtomicBool>>>,
     image_epoch: OnceCell<u64>,
@@ -68,7 +71,7 @@ impl Markdown {
     }
 
     pub(super) fn clear(&mut self) {
-        self.nodes.take();
+        self.parsed.take();
     }
 
     pub(super) fn render(
@@ -108,7 +111,7 @@ impl Markdown {
         cx: &App,
     ) -> AnyElement {
         static NEXT_IMAGE_EPOCH: AtomicU64 = AtomicU64::new(1);
-        let nodes = self.nodes(source);
+        let (nodes, digests) = self.parsed(source);
         let image_epoch = *self
             .image_epoch
             .get_or_init(|| NEXT_IMAGE_EPOCH.fetch_add(1, Ordering::Relaxed));
@@ -118,6 +121,7 @@ impl Markdown {
         let mut renderer = Renderer {
             colors: &cx.theme().colors,
             code_highlights: cx.try_global::<CodeHighlights>(),
+            digests: Some(digests),
             dark: cx.theme().mode.is_dark(),
             images: &self.images,
             code_wrap: &self.code_wrap,
@@ -134,6 +138,8 @@ impl Markdown {
         };
         let markdown = div()
             .id(("markdown", index))
+            .flex()
+            .flex_col()
             .w_full()
             .min_w_0()
             .text_size(px(font_size))
@@ -146,8 +152,44 @@ impl Markdown {
         }
     }
 
+    #[cfg(test)]
     fn nodes(&self, source: &str) -> &[Node] {
-        self.nodes.get_or_init(|| parse(source))
+        &self.parsed(source).0
+    }
+
+    fn parsed(&self, source: &str) -> &(Vec<Node>, std::collections::HashMap<String, [u8; 32]>) {
+        self.parsed.get_or_init(|| {
+            let nodes = parse(source);
+            let mut digests = std::collections::HashMap::new();
+            collect_digests(&nodes, &mut digests);
+            (nodes, digests)
+        })
+    }
+}
+
+fn collect_digests(nodes: &[Node], digests: &mut std::collections::HashMap<String, [u8; 32]>) {
+    for node in nodes {
+        match node {
+            Node::Group(Tag::CodeBlock(_), children) => {
+                let mut code = code_text(children);
+                if code.ends_with('\n') {
+                    code.pop();
+                }
+                if !code.is_empty() && !digests.contains_key(&code) {
+                    let digest = CodeHighlights::digest(&code);
+                    digests.insert(code, digest);
+                }
+            }
+            Node::Group(_, children) => collect_digests(children, digests),
+            Node::Leaf(Event::InlineMath(tex) | Event::DisplayMath(tex)) => {
+                let tex = tex.as_ref();
+                if !tex.is_empty() && !digests.contains_key(tex) {
+                    let digest = CodeHighlights::digest(tex);
+                    digests.insert(tex.to_owned(), digest);
+                }
+            }
+            Node::Leaf(_) => {}
+        }
     }
 }
 
@@ -224,9 +266,409 @@ fn parse(source: &str) -> Vec<Node> {
     root
 }
 
+#[derive(Clone, Default)]
+pub(super) struct MarkdownTextLayout(Rc<RefCell<Option<MarkdownTextLayoutInner>>>);
+
+struct MarkdownTextLayoutInner {
+    lines: Vec<WrappedLine>,
+    line_height: Pixels,
+    wrap_width: Option<Pixels>,
+    size: Option<Size<Pixels>>,
+    bounds: Option<Bounds<Pixels>>,
+}
+
+impl MarkdownTextLayout {
+    pub(super) fn index_for_position(&self, position: Point<Pixels>) -> Result<usize, usize> {
+        let state = self.0.borrow();
+        let Some(state) = state.as_ref() else {
+            return Err(0);
+        };
+        let Some(bounds) = state.bounds else {
+            return Err(0);
+        };
+        if position.y < bounds.top() {
+            return Err(0);
+        }
+        let line_height = state.line_height;
+        let mut line_origin = bounds.origin;
+        let mut line_start_ix = 0;
+        for line in &state.lines {
+            let line_bottom = line_origin.y + line.size(line_height).height;
+            if position.y > line_bottom {
+                line_origin.y = line_bottom;
+                line_start_ix += line.len() + 1;
+            } else {
+                let position_within_line = position - line_origin;
+                return match line.index_for_position(position_within_line, line_height) {
+                    Ok(ix) => Ok(line_start_ix + ix),
+                    Err(ix) => Err(line_start_ix + ix),
+                };
+            }
+        }
+        Err(line_start_ix.saturating_sub(1))
+    }
+
+    #[cfg(test)]
+    pub(super) fn bounds(&self) -> Bounds<Pixels> {
+        self.0
+            .borrow()
+            .as_ref()
+            .and_then(|state| state.bounds)
+            .unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    pub(super) fn position_for_index(&self, index: usize) -> Option<Point<Pixels>> {
+        let state = self.0.borrow();
+        let state = state.as_ref()?;
+        let bounds = state.bounds?;
+        let line_height = state.line_height;
+        let mut line_origin = bounds.origin;
+        let mut line_start_ix = 0;
+        for line in &state.lines {
+            let line_end_ix = line_start_ix + line.len();
+            if index < line_start_ix {
+                break;
+            } else if index > line_end_ix {
+                line_origin.y += line.size(line_height).height;
+                line_start_ix = line_end_ix + 1;
+            } else {
+                let ix_within_line = index - line_start_ix;
+                return Some(line_origin + line.position_for_index(ix_within_line, line_height)?);
+            }
+        }
+        None
+    }
+
+    #[cfg(test)]
+    pub(super) fn wrap_width(&self) -> Option<Option<Pixels>> {
+        let state = self.0.borrow();
+        let state = state.as_ref()?;
+        state.lines.first().map(|line| line.wrap_width)
+    }
+
+    #[cfg(test)]
+    pub(super) fn wrap_count(&self) -> Option<usize> {
+        let state = self.0.borrow();
+        let state = state.as_ref()?;
+        state
+            .lines
+            .first()
+            .map(|line| line.wrap_boundaries.len())
+    }
+}
+
+struct MarkdownText {
+    text: SharedString,
+    highlights: Vec<(Range<usize>, HighlightStyle)>,
+    layout: MarkdownTextLayout,
+}
+
+struct MarkdownTextState {
+    font_size: Pixels,
+    line_height: Pixels,
+    white_space: WhiteSpace,
+    line_clamp: Option<usize>,
+    runs: Vec<TextRun>,
+}
+
+impl MarkdownText {
+    fn new(text: String, highlights: Vec<(Range<usize>, HighlightStyle)>) -> Self {
+        Self {
+            text: text.into(),
+            highlights,
+            layout: MarkdownTextLayout::default(),
+        }
+    }
+
+    fn layout(&self) -> &MarkdownTextLayout {
+        &self.layout
+    }
+
+    fn compute_runs(
+        text: &str,
+        default_style: &TextStyle,
+        highlights: &[(Range<usize>, HighlightStyle)],
+    ) -> Vec<TextRun> {
+        let mut runs = Vec::new();
+        let mut ix = 0;
+        for (range, highlight) in highlights {
+            if ix < range.start {
+                debug_assert!(text.is_char_boundary(range.start));
+                runs.push(default_style.clone().to_run(range.start - ix));
+            }
+            debug_assert!(text.is_char_boundary(range.end));
+            runs.push(
+                default_style
+                    .clone()
+                    .highlight(*highlight)
+                    .to_run(range.len()),
+            );
+            ix = range.end;
+        }
+        if ix < text.len() {
+            runs.push(default_style.to_run(text.len() - ix));
+        }
+        if runs.is_empty() && !text.is_empty() {
+            runs.push(default_style.to_run(text.len()));
+        }
+        runs
+    }
+}
+
+impl Element for MarkdownText {
+    type RequestLayoutState = MarkdownTextState;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        _cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let text_style = window.text_style();
+        let font_size = text_style.font_size.to_pixels(window.rem_size());
+        let line_height = text_style
+            .line_height
+            .to_pixels(font_size.into(), window.rem_size());
+        let runs = Self::compute_runs(&self.text, &text_style, &self.highlights);
+        let white_space = text_style.white_space;
+        let line_clamp = text_style.line_clamp;
+        let text = self.text.clone();
+        let measure_runs = runs.clone();
+        let layout = self.layout.clone();
+
+        let layout_id = window.request_measured_layout(
+            Default::default(),
+            move |known_dimensions, available_space, window, _cx| {
+                let wrap_width = if white_space == WhiteSpace::Normal {
+                    known_dimensions.width.or(match available_space.width {
+                        AvailableSpace::Definite(x) => Some(x),
+                        _ => None,
+                    })
+                } else {
+                    None
+                };
+
+                if let Some(inner) = layout.0.borrow().as_ref()
+                    && inner.size.is_some()
+                    && (wrap_width.is_none() || wrap_width == inner.wrap_width)
+                {
+                    return inner.size.unwrap();
+                }
+
+                let lines: Vec<WrappedLine> = window
+                    .text_system()
+                    .shape_text(text.clone(), font_size, &measure_runs, wrap_width, line_clamp)
+                    .map(|shaped| shaped.into_iter().collect())
+                    .unwrap_or_default();
+
+                let mut size: Size<Pixels> = Size::default();
+                for line in &lines {
+                    let line_size = line.size(line_height);
+                    size.height += line_size.height;
+                    size.width = size.width.max(line_size.width).ceil();
+                }
+
+                layout.0.borrow_mut().replace(MarkdownTextLayoutInner {
+                    lines,
+                    line_height,
+                    wrap_width,
+                    size: Some(size),
+                    bounds: None,
+                });
+
+                size
+            },
+        );
+
+        (
+            layout_id,
+            MarkdownTextState {
+                font_size,
+                line_height,
+                white_space,
+                line_clamp,
+                runs,
+            },
+        )
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        state: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        _cx: &mut App,
+    ) {
+        // GPUI 0.2.2's StyledText leaves lines from speculative Taffy 0px measure probes.
+        // Re-shape against the committed bounds width so painted lines always match bounds.
+        let target_wrap = (state.white_space == WhiteSpace::Normal && bounds.size.width > px(0.))
+            .then_some(bounds.size.width);
+        let mut slot = self.layout.0.borrow_mut();
+        let needs_reshape = match slot.as_ref() {
+            None => true,
+            Some(inner) => match target_wrap {
+                Some(target) => inner
+                    .wrap_width
+                    .is_none_or(|width| (width - target).abs() > px(0.5)),
+                None => inner.wrap_width.is_some(),
+            },
+        };
+        if needs_reshape {
+            let lines: Vec<WrappedLine> = window
+                .text_system()
+                .shape_text(
+                    self.text.clone(),
+                    state.font_size,
+                    &state.runs,
+                    target_wrap,
+                    state.line_clamp,
+                )
+                .map(|shaped| shaped.into_iter().collect())
+                .unwrap_or_default();
+            let mut size: Size<Pixels> = Size::default();
+            for line in &lines {
+                let line_size = line.size(state.line_height);
+                size.height += line_size.height;
+                size.width = size.width.max(line_size.width).ceil();
+            }
+            slot.replace(MarkdownTextLayoutInner {
+                lines,
+                line_height: state.line_height,
+                wrap_width: target_wrap,
+                size: Some(size),
+                bounds: Some(bounds),
+            });
+        } else if let Some(inner) = slot.as_mut() {
+            inner.bounds = Some(bounds);
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _req: &mut Self::RequestLayoutState,
+        _pre: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let slot = self.layout.0.borrow();
+        let Some(inner) = slot.as_ref() else {
+            return;
+        };
+        let Some(bounds) = inner.bounds else {
+            return;
+        };
+        let line_height = inner.line_height;
+        let mut line_origin = bounds.origin;
+        let text_style = window.text_style();
+        for line in &inner.lines {
+            let _ = line.paint_background(
+                line_origin,
+                line_height,
+                text_style.text_align,
+                Some(bounds),
+                window,
+                cx,
+            );
+            let _ = line.paint(
+                line_origin,
+                line_height,
+                text_style.text_align,
+                Some(bounds),
+                window,
+                cx,
+            );
+            line_origin.y += line.size(line_height).height;
+        }
+    }
+}
+
+impl IntoElement for MarkdownText {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+#[derive(Clone)]
+pub(super) enum InlineTextLayout {
+    Styled(gpui::TextLayout),
+    Markdown(MarkdownTextLayout),
+}
+
+impl InlineTextLayout {
+    fn index_for_position(&self, position: Point<Pixels>) -> Result<usize, usize> {
+        match self {
+            Self::Styled(layout) => layout.index_for_position(position),
+            Self::Markdown(layout) => layout.index_for_position(position),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn bounds(&self) -> Bounds<Pixels> {
+        match self {
+            Self::Styled(layout) => layout.bounds(),
+            Self::Markdown(layout) => layout.bounds(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn position_for_index(&self, index: usize) -> Option<Point<Pixels>> {
+        match self {
+            Self::Styled(layout) => layout.position_for_index(index),
+            Self::Markdown(layout) => layout.position_for_index(index),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn wrap_width(&self) -> Option<Option<Pixels>> {
+        match self {
+            Self::Styled(layout) => layout.line_layout_for_index(0).map(|l| l.wrap_width),
+            Self::Markdown(layout) => layout.wrap_width(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn wrap_count(&self) -> Option<usize> {
+        match self {
+            Self::Styled(layout) => layout
+                .line_layout_for_index(0)
+                .map(|l| l.wrap_boundaries.len()),
+            Self::Markdown(layout) => layout.wrap_count(),
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static LAST_PREVIEW_TEXT_LAYOUT: RefCell<Vec<(String, InlineTextLayout)>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+pub(super) fn take_test_text_layouts() -> Vec<(String, InlineTextLayout)> {
+    LAST_PREVIEW_TEXT_LAYOUT.with(|cell| std::mem::take(&mut *cell.borrow_mut()))
+}
+
 struct Renderer<'a> {
     colors: &'a ThemeColors,
     code_highlights: Option<&'a CodeHighlights>,
+    digests: Option<&'a std::collections::HashMap<String, [u8; 32]>>,
     dark: bool,
     images: &'a std::collections::HashMap<String, Arc<gpui::RenderImage>>,
     code_wrap: &'a RefCell<Vec<Arc<AtomicBool>>>,
@@ -250,7 +692,7 @@ impl Renderer<'_> {
     }
 
     fn blocks(&mut self, nodes: &[Node]) -> Div {
-        let mut body = div().min_w_0().flex().flex_col().gap_2();
+        let mut body = div().w_full().min_w_0().flex().flex_col().gap_2();
         let mut start = 0;
         for (index, node) in nodes.iter().enumerate() {
             if let Some(block) = self.block(node) {
@@ -276,6 +718,10 @@ impl Renderer<'_> {
             Node::Leaf(Event::DisplayMath(tex)) => {
                 return Some(self.display_formula(tex).unwrap_or_else(|| {
                     div()
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .min_w_0()
                         .whitespace_normal()
                         .child(format!("$${tex}$$"))
                         .into_any_element()
@@ -291,7 +737,12 @@ impl Renderer<'_> {
             {
                 self.blocks(children)
             }
-            Tag::Paragraph | Tag::HtmlBlock => div().child(self.inline(children)),
+            Tag::Paragraph | Tag::HtmlBlock => div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .min_w_0()
+                .child(self.inline(children)),
             Tag::Heading { level, .. } => {
                 let scale = match level {
                     HeadingLevel::H1 => 1.55,
@@ -301,12 +752,20 @@ impl Renderer<'_> {
                 };
                 let size = self.font_size * scale;
                 div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .min_w_0()
                     .text_size(px(size))
                     .line_height(px(size * 1.35))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.inline(children))
             }
             Tag::BlockQuote(_) => div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .min_w_0()
                 .border_l_2()
                 .border_color(self.colors.border)
                 .pl_3()
@@ -338,7 +797,11 @@ impl Renderer<'_> {
     }
 
     fn formula(&self, tex: &str, id: (&'static str, usize)) -> Option<AnyElement> {
-        let cached = self.code_highlights?.math(tex, true)?;
+        let cache = self.code_highlights?;
+        let cached = match self.digests.and_then(|map| map.get(tex).copied()) {
+            Some(digest) => cache.math_with_digest(tex, digest, true)?,
+            None => cache.math(tex, true)?,
+        };
         let CodeContent::Math(formula, _) = cached.as_ref() else {
             return None;
         };
@@ -408,7 +871,6 @@ impl Renderer<'_> {
 
     fn code(&mut self, kind: &CodeBlockKind<'_>, children: &[Node]) -> Div {
         let source = code_text(children);
-        let copy = source.clone();
         let language = match kind {
             CodeBlockKind::Fenced(info) => info.split_whitespace().next().unwrap_or_default(),
             CodeBlockKind::Indented => "",
@@ -424,81 +886,25 @@ impl Renderer<'_> {
         };
         let wrapped = wrap.load(Ordering::Relaxed);
         let body = self.code_body(&source, language, wrapped);
-        div()
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .rounded_md()
-            .border_1()
-            .border_color(self.colors.border)
-            .bg(self.colors.muted)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .text_color(self.colors.muted_foreground)
-                    .child(
-                        div().child(
-                            if language.is_empty() {
-                                "代码"
-                            } else {
-                                language
-                            }
-                            .to_owned(),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(
-                                Button::new(self.id("wrap-code"))
-                                    .small()
-                                    .ghost()
-                                    .label(if wrapped {
-                                        "取消换行"
-                                    } else {
-                                        "自动换行"
-                                    })
-                                    .on_click(move |_, window, _| {
-                                        wrap.fetch_xor(true, Ordering::Relaxed);
-                                        window.refresh();
-                                    }),
-                            )
-                            .child(
-                                Button::new(self.id("copy-code"))
-                                    .small()
-                                    .ghost()
-                                    .label("复制")
-                                    .on_click(move |_, _, cx| {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(
-                                            copy.clone(),
-                                        ))
-                                    }),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .id(self.id("code"))
-                    .w_full()
-                    .min_w_0()
-                    .when(!wrapped, |body| body.overflow_x_scroll())
-                    .pb_2()
-                    .font_family("Consolas")
-                    .child(body),
-            )
+        div().min_w_0().rounded_md().bg(self.colors.muted).child(
+            div()
+                .id(self.id("code"))
+                .w_full()
+                .min_w_0()
+                .when(!wrapped, |body| body.overflow_x_scroll())
+                .py_2()
+                .font_family("Consolas")
+                .child(body),
+        )
     }
 
     fn code_body(&self, source: &str, language: &str, wrapped: bool) -> AnyElement {
-        let content = self
-            .code_highlights
-            .and_then(|cache| cache.request(source, language));
+        let content = self.code_highlights.and_then(|cache| {
+            match self.digests.and_then(|map| map.get(source).copied()) {
+                Some(digest) => cache.request_with_digest(source, digest, language),
+                None => cache.request(source, language),
+            }
+        });
         if let Some(CodeContent::Diff(rows)) = content.as_deref() {
             return self.diff_code(source, rows, wrapped).into_any_element();
         }
@@ -612,6 +1018,8 @@ impl Renderer<'_> {
                                 };
                                 Some(
                                     div()
+                                        .flex()
+                                        .flex_col()
                                         .flex_1()
                                         .min_w_0()
                                         .px_2()
@@ -645,10 +1053,12 @@ impl Renderer<'_> {
         );
         let mut embedded = Vec::new();
         for (range, tex) in &content.formulas {
-            let Some(cached) = self
-                .code_highlights
-                .and_then(|cache| cache.math(tex, false))
-            else {
+            let Some(cached) = self.code_highlights.and_then(|cache| {
+                match self.digests.and_then(|map| map.get(tex.as_str()).copied()) {
+                    Some(digest) => cache.math_with_digest(tex, digest, false),
+                    None => cache.math(tex, false),
+                }
+            }) else {
                 continue;
             };
             let CodeContent::Math(formula, _) = cached.as_ref() else {
@@ -757,32 +1167,46 @@ impl Renderer<'_> {
         for part in content.text[range].split_inclusive('\n') {
             let chunk = part.strip_suffix('\n').unwrap_or(part);
             let mut start = 0;
+            let emit_chunk = |line: Div, start: usize, end: usize, me: &mut Self| {
+                let range = offset + start..offset + end;
+                let text = content.text[range.clone()].to_owned();
+                let styles = content
+                    .styles
+                    .iter()
+                    .filter_map(|(style_range, style)| {
+                        inside(style_range, &range).map(|clipped| (clipped, *style))
+                    })
+                    .collect();
+                let links = content
+                    .links
+                    .iter()
+                    .filter_map(|(linked, destination)| {
+                        inside(linked, &range).map(|clipped| (clipped, destination.clone()))
+                    })
+                    .collect();
+                line.child(
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .child(me.inline_text(text, styles, links)),
+                )
+            };
             for (end, _) in unicode_linebreak::linebreaks(chunk) {
                 if start < end {
-                    let range = offset + start..offset + end;
-                    let text = content.text[range.clone()].to_owned();
-                    let styles = content
-                        .styles
-                        .iter()
-                        .filter_map(|(style_range, style)| {
-                            inside(style_range, &range).map(|clipped| (clipped, *style))
-                        })
-                        .collect();
-                    let links = content
-                        .links
-                        .iter()
-                        .filter_map(|(linked, destination)| {
-                            inside(linked, &range).map(|clipped| (clipped, destination.clone()))
-                        })
-                        .collect();
-                    line = line.child(
-                        div()
-                            .flex_none()
-                            .whitespace_nowrap()
-                            .child(self.inline_text(text, styles, links)),
-                    );
+                    let slice = &chunk[start..end];
+                    let is_last = end == chunk.len();
+                    let ends_break = slice
+                        .chars()
+                        .last()
+                        .is_some_and(|ch| ch.is_ascii_whitespace() || ch.is_ascii_punctuation());
+                    if is_last || ends_break || slice.chars().count() >= 12 {
+                        line = emit_chunk(line, start, end, self);
+                        start = end;
+                    }
                 }
-                start = end;
+            }
+            if start < chunk.len() {
+                line = emit_chunk(line, start, chunk.len(), self);
             }
             if part.ends_with('\n') {
                 rows = rows.child(line);
@@ -799,10 +1223,26 @@ impl Renderer<'_> {
         styles: Vec<(Range<usize>, HighlightStyle)>,
         links: Vec<(Range<usize>, LinkDestination)>,
     ) -> AnyElement {
-        let text = self.styled(text, styles);
-        let layout = text.layout().clone();
+        #[cfg(test)]
+        let probe_text = (text.contains("History Workspace") || text.contains("Sample parity"))
+            .then(|| text.clone());
+        let (text, layout): (AnyElement, InlineTextLayout) = if let Some(selection) = &self.selection {
+            let styled = selection.styled(text, styles, 1, self.cx);
+            let layout = InlineTextLayout::Styled(styled.layout().clone());
+            (styled.into_any_element(), layout)
+        } else {
+            let md_text = MarkdownText::new(text, styles);
+            let layout = InlineTextLayout::Markdown(md_text.layout().clone());
+            (md_text.into_any_element(), layout)
+        };
+        #[cfg(test)]
+        if let Some(label) = probe_text {
+            LAST_PREVIEW_TEXT_LAYOUT.with(|cell| {
+                cell.borrow_mut().push((label, layout.clone()));
+            });
+        }
         if links.is_empty() {
-            return text.into_any_element();
+            return text;
         }
         let file_links = links
             .iter()
@@ -816,6 +1256,9 @@ impl Renderer<'_> {
         let click_layout = layout.clone();
         let interactive = div()
             .id(self.id("markdown-links"))
+            .flex()
+            .flex_col()
+            .w_full()
             .min_w_0()
             .cursor_pointer()
             .on_click(move |event, _, cx| {
@@ -852,6 +1295,7 @@ impl Renderer<'_> {
         }
     }
 
+    #[allow(dead_code)]
     fn styled(&self, text: String, highlights: Vec<(Range<usize>, HighlightStyle)>) -> StyledText {
         if let Some(selection) = &self.selection {
             selection.styled(text, highlights, 1, self.cx)

@@ -37,6 +37,7 @@ function callFrame(inputs = new Map(), events = Object.create(null), invocation)
     // The release uses root identity for per-scope caches. It never points
     // at another lease or at a registry.
     api.root = parent?.root ?? ctx;
+    if (abi.symbols.root) api[abi.symbols.root] = api.root;
     const inject = abi.Inject.resolve(plugin?.inject);
     const fiber = api.fiber = new abi.Fiber(ctx, config, inject, null, abi.buildOuterStack());
     fiber.uid = ++nextFrame;

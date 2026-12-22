@@ -962,7 +962,7 @@ test('stock skill tool rows show the recorded lifecycle and scope their details'
   assert(!body(frame));
   const row = disclosure(frame);
   const group = row.style.hoverGroup;
-  assert.equal(row.style.height, 26);
+  assert.equal(row.style.height, 24);
   const hover = flatten(row).map(node => node.style).filter(style => style?.groupOpacity?.group === group);
   assert.deepEqual(hover.map(style => [style.opacity, style.groupOpacity.value]), [[1, 0], [0, 1]]);
   assert(row.children.some(node => node.style?.flexDirection === 'row'

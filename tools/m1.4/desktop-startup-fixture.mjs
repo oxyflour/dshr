@@ -53,8 +53,9 @@ function readRelease() {
     return inspectDesktopArchive(archive, a => {
       if (a.archiveSize === index03.size) {
         const info = readDesktopRelease(a);
-        assert.equal('dsh-v' + info.release.version, registry03.candidate.tag);
-        return { tag: registry03.candidate.tag, commit: a.readJson('package.json').dshBuildCommit, ...info };
+        const pin = registry03.candidate ?? registry03.active;
+        assert.equal('dsh-v' + info.release.version, pin.tag);
+        return { tag: pin.tag, commit: a.readJson('package.json').dshBuildCommit, ...info };
       }
       return readLockedDesktopRelease(a);
     });

@@ -45,7 +45,7 @@ export function createWorkbook(host, request) {
       return { cells, rows: visible(sheet.row, sheet.config?.rowhidden), cols: visible(sheet.column, sheet.config?.colhidden) };
     }, [sheet]);
     const button = (title, action, disabled, label = title) => jsx(primitives.Button,
-      { 'aria-label': title, onClick: action, disabled, children: label }, title);
+      { variant: 'outline', 'aria-label': title, onClick: action, disabled, children: label }, title);
     const head = token('--dsw-alias-bg-layer-2');
     const cell = (r, c) => {
       const key = r + ':' + c;

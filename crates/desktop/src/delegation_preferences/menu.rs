@@ -9,9 +9,12 @@ pub(crate) fn declarations() -> io::Result<Vec<Value>> {
         return Ok(entries.clone());
     }
     let executable = crate::compatibility_host::desktop_installation()?;
-    let mut archive = crate::react_archive::Archive::open(
+    let shared_archive = crate::react_archive::Archive::open_shared(
         &executable.with_file_name("resources").join("app.asar"),
     )?;
+    let mut archive = shared_archive
+        .lock()
+        .map_err(|_| io::Error::other("archive lock poisoned"))?;
     let mut patches = Vec::new();
     for bundle in ["base", "web-app"] {
         let root = format!("dsh/node_modules/@deepseek-ai/dsh-{bundle}");

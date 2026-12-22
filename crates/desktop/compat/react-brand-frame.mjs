@@ -21,7 +21,7 @@ function gray(color) {
 
 export function registerBrandFrame(host, archivePath) {
   const { jsx } = host;
-  const slots = createSlots([brandFrameSlot]);
+  const slots = createSlots([brandFrameSlot, 'sidebar.brand.mark', 'sidebar.brand.name']);
   const layout = () => host.current?.brandCanvas?.layout ?? layoutDefault;
   const motion = new EventTarget();
   const visibility = new EventTarget();
@@ -156,7 +156,11 @@ export function registerBrandFrame(host, archivePath) {
   });
   libraries.get('brand-official').apply({ slots });
   const entry = slots.get(brandFrameSlot, 'pixel-whale');
+  const brandMark = slots.get('sidebar.brand.mark');
+  const brandName = slots.get('sidebar.brand.name');
   return {
+    brandMark,
+    brandName,
     component: props => host.jsx(entry.component, { ...props, useTheme: select => select({
       active: { colorScheme: host.current?.state.getSnapshot().dark ? 'dark' : 'light' },
     }) }),

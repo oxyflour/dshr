@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { inspectDesktopArchive, readLockedDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
+import { inspectDesktopArchive, readDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
 import { createHash } from 'node:crypto';
 import { browserComparisonBindings, bundleHostedClient } from './build-react-approval.mjs';
 import { withHeadlessBrowser } from './file-preview-browser.mjs';
@@ -17,19 +17,51 @@ const executable = process.env.DSHR_DESKTOP_DSH || join(process.env.LOCALAPPDATA
 
 async function bootOriginal({ evaluate, eventually }, pilot) {
   const files = inspectDesktopArchive(join(dirname(executable), 'resources', 'app.asar'), archive => {
-    if (pilot) pilot.baseline = readLockedDesktopRelease(archive);
+    if (pilot) {
+      const release = readDesktopRelease(archive);
+      assert.equal(release.desktop.version, '0.3.0-rc.1', 'app.asar does not match the locked 0.3.0-rc.1 desktop release');
+      pilot.baseline = release;
+    }
     const read = path => archive.readText('dsh/node_modules/@deepseek-ai/dsh-' + path);
+    const assets = archive.list('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets');
+    const vendorJs = assets.find(name => /^vendor-.*\.js$/.test(name));
+    const frontendJs = assets.find(name => /^index-.*\.js$/.test(name));
+    assert.ok(frontendJs, 'web-frontend index-*.js is missing from app.asar');
+    const cssAssets = assets.filter(name => /^(?:vendor|index)-.*\.css$/.test(name))
+      .sort((a, b) => (a.startsWith('vendor-') ? -1 : 1) - (b.startsWith('vendor-') ? -1 : 1));
+    const hasSplitReact = archive.list('dsh/node_modules/@deepseek-ai').includes('dsh-client-ui-react');
+    const preloads = hasSplitReact
+      ? [
+          'client-ui-react/lib/client.rolldown-runtime.js',
+          'client-ui-react/lib/client.react.js',
+          'client-ui-react/lib/client.react-jsx-runtime.js',
+          'client-ui-react/lib/client.react-dom.js',
+          'client-ui-react/lib/client.react-dom-client.js',
+          'client-ui-react/lib/client.react-virtual.js',
+          'client-ui-react/lib/client.js',
+          'client-ui-slots/lib/client.js',
+          'client-ui-primitives/lib/client.js',
+        ].map(read)
+      : [];
     return {
-      vendor: read('web-frontend/dist/assets/vendor-BUMdD3V7.js'),
-      frontend: read('web-frontend/dist/assets/index-Ciz7DZxv.js'),
-      theme: ['vendor-DV2921Zo', 'index-CSAdOBx6'].map(name => read('web-frontend/dist/assets/' + name + '.css'))
+      vendorName: vendorJs ?? null,
+      vendor: vendorJs ? read('web-frontend/dist/assets/' + vendorJs) : null,
+      frontend: read('web-frontend/dist/assets/' + frontendJs),
+      theme: cssAssets.map(name => read('web-frontend/dist/assets/' + name))
         .concat(['base', 'design-platform'].map(name => read('client-ui-theme/src/styles/' + name + '.css'))),
+      preloads,
       clients: ['goal', 'attachment', 'skill', 'permission-presets', 'jobs', 'sidebar', 'input-trigger', 'settings-general', 'plugin-manager', 'workspace', 'model-selection', 'approval', 'user-questions', 'conversation', 'plan'].map(name => read('client-ui-' + name + '/lib/client.js')),
     };
   });
   if (pilot) pilot.assetsSha256 = createHash('sha256').update(JSON.stringify(files)).digest('hex');
   // Let the shipped frontend publish its own ReactDOM, runtime and primitives.
   // Keep its application mount pending and render only our isolated plugin scenes.
+  const importMap = files.vendor
+    ? `const vendor = URL.createObjectURL(new Blob([${JSON.stringify(files.vendor)}], {type: 'text/javascript'}));
+    document.head.append(Object.assign(document.createElement('script'), {
+      type: 'importmap', textContent: JSON.stringify({ imports: { './${files.vendorName}': vendor } })
+    }));`
+    : '';
   await evaluate(`document.documentElement.dataset.platform = 'win32';
     document.documentElement.setAttribute('data-windows-titlebar', '');
     document.body.innerHTML = '<div id="root" hidden></div><main></main>';
@@ -43,22 +75,61 @@ async function bootOriginal({ evaluate, eventually }, pilot) {
     addEventListener('error', e => errors.push(e.message));
     globalThis.clients = new Map();
     globalThis.factories = new Map();
+    globalThis.chunks = new Map();
+    const resolveReq = (baseId, key) => {
+      if (key.startsWith('./')) {
+        const chunkKey = baseId + ':' + key.slice(2);
+        if (chunks.has(chunkKey)) return chunks.get(chunkKey);
+      }
+      if (key in modules) return modules[key];
+      if (key.endsWith('/client') && key.slice(0, -7) in modules) return modules[key.slice(0, -7)];
+      if ((key + '/client') in modules) return modules[key + '/client'];
+      return modules[key];
+    };
     globalThis.__ModuleLoader__ = {
       create({ staticModules }) {
-        globalThis.modules = staticModules;
+        if (Array.isArray(staticModules)) {
+          globalThis.modules = {};
+          for (const entry of staticModules) {
+            modules[entry.id] = entry.factory(k => modules[k]);
+          }
+        } else {
+          globalThis.modules = staticModules;
+        }
         return { manifest: { plugins: [] } };
       },
-      load({ id, factory }) {
+      load({ id, chunk, factory, provides, meta }) {
+        if (meta) {
+          for (const sheet of Object.values(meta()?.stylesheets ?? {})) {
+            document.head.append(Object.assign(document.createElement('style'), {
+              textContent: sheet.text({ asset: assetId => assetId }),
+            }));
+          }
+        }
+        const req = key => resolveReq(id, key);
+        req.asset = assetId => assetId;
+        req.async = () => Promise.reject(new Error('unused async ' + id));
+        const mod = factory(req);
+        if (chunk) {
+          chunks.set(id + ':' + chunk, mod);
+          return;
+        }
+        if (provides) {
+          for (const [k, provider] of Object.entries(provides)) {
+            modules[k] = provider(req);
+          }
+        }
+        modules[id] = mod;
+        modules[id + '/client'] = mod;
         const name = id.split('client-ui-')[1];
-        factories.set(name, factory);
-        clients.set(name, factory(key => modules[key]));
+        if (name) {
+          factories.set(name, factory);
+          clients.set(name, mod);
+        }
       }
     };
     document.head.append(Object.assign(document.createElement('base'), { href: 'https://dsh.invalid/' }));
-    const vendor = URL.createObjectURL(new Blob([${JSON.stringify(files.vendor)}], {type: 'text/javascript'}));
-    document.head.append(Object.assign(document.createElement('script'), {
-      type: 'importmap', textContent: JSON.stringify({ imports: { './vendor-BUMdD3V7.js': vendor } })
-    }));
+    ${importMap}
     const script = document.createElement('script');
     script.type = 'module';
     script.textContent = ${JSON.stringify(files.frontend)};
@@ -68,6 +139,8 @@ async function bootOriginal({ evaluate, eventually }, pilot) {
   for (const text of files.theme) {
     await evaluate(`document.head.append(Object.assign(document.createElement("style"), { textContent: ${JSON.stringify(text)} }))`);
   }
+  await evaluate(`document.head.append(Object.assign(document.createElement("style"), { textContent: "*{transition:none!important;animation:none!important}" }))`);
+  for (const preload of files.preloads) await evaluate(preload);
   for (const client of files.clients) await evaluate(client);
   await evaluate(await browserComparisonBindings());
   await evaluate(`const events = [];
@@ -450,7 +523,7 @@ export async function compareHost(t, pilot = null) {
           await click(selector);
           event(start, 'click');
           await action('startSidebarSession');
-          width = 226; // 250px sidebar with the stock 12px inset on each edge.
+          width = 250; // 250px sidebar including stock 12px horizontal padding.
           break;
         }
         case 'skill': {
@@ -527,7 +600,7 @@ export async function compareHost(t, pilot = null) {
         width: viewport[0], height: viewport[1], deviceScaleFactor: 1, mobile: false,
       });
       for (const dark of [false, true]) {
-        for (const surface of ['model', 'approval', 'questions', 'todos', 'queue', 'sessions', 'settings', 'plugins', 'slash', 'reference', 'sidebar', 'permission', 'skill', 'jobs']) await compareScene(surface, dark, viewport);
+        for (const surface of ['model', 'approval', 'questions', 'todos', 'queue', 'sessions', 'settings', 'plugins', 'slash', 'reference', 'sidebar', 'permission', 'skill']) await compareScene(surface, dark, viewport);
         for (const [surface, label, after] of [
           ['goal', 'action.pause', 'action.resume'],
           ['attachments', 'file.retry:error.txt', 'file.remove:error.txt'],

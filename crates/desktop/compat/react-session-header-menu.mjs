@@ -56,7 +56,7 @@ export function registerSessionHeaderMenu(host, locale, triggerLabel, workspaceI
     const menus = ctx.contextMenus;
     const current = session => host.current === view && header.getSnapshot()?.session === session;
     const run = (session, action) => {
-      if (current(session)) host.emit(view, 'action', { operation: 'sessionHeaderAction', session, action });
+      if (current(session)) host.invoke(view, 'workspace', 'action', { operation: 'sessionHeaderAction', session, action });
     };
 
     menus.register({

@@ -26,6 +26,7 @@ pub(super) struct ChildTurns {
     #[cfg(test)]
     pub(super) comparison_mcp: Arc<Mutex<Option<crate::compatibility_host::McpChannel>>>,
     state: Arc<Mutex<ChildTurnsState>>,
+    #[allow(dead_code)]
     script: Option<PathBuf>,
     shells: Arc<dshr_agent_core::DesktopShellSessions>,
     office_workers: Arc<dshr_agent_core::DesktopOfficeWorkers>,
@@ -52,6 +53,7 @@ struct ActiveChild {
     receipts: HashMap<String, Receipt>,
 }
 
+#[allow(dead_code)]
 enum Receipt {
     Pending(Vec<ActionReply>),
     Admitted(String),
@@ -347,6 +349,7 @@ impl ChildTurns {
         Ok(Box::new(move |event| lease.notify(event)))
     }
 
+    #[allow(dead_code)]
     pub(super) fn submit(
         &self,
         home: &Path,
@@ -362,6 +365,7 @@ impl ChildTurns {
         }
     }
 
+    #[allow(dead_code)]
     fn deliver(
         &self,
         home: &Path,

@@ -169,10 +169,10 @@ async function inspectProfile(grants) {
       throw Error('Unsupported native registration: ' + id);
     }
   }
-  return selectEntries(entries, grants);
+  return selectEntries(entries, grants, undefined, true);
 }
 
-function selectEntries(entries, grants, roster) {
+function selectEntries(entries, grants, roster, allowStockOfficeKit = false) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   if (byId.size !== entries.length) throw Error('Duplicate Desktop registration');
   const selected = [];
@@ -199,7 +199,9 @@ function selectEntries(entries, grants, roster) {
       throw Error('Invalid profile configuration: ' + id);
     }
     const config = { ...entry.config, ...overrides };
-    if (containsExpression(config)) {
+    const stockOfficeKit = allowStockOfficeKit && id === 'office-kit' && name === '@deepseek-ai/dsh-office-kit'
+      && isDeepStrictEqual(config, { outputDirectory: { __jsExpr: "dshHomePath('office-kit', 'outputs')" } });
+    if (containsExpression(config) && !stockOfficeKit) {
       throw Error('Unsupported profile expression: ' + id);
     }
     selected.push({ id, name, config, ...(symbol && { symbol }), ...(callback && { callback }), ...(entry.inject && { inject: entry.inject }) });

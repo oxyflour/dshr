@@ -194,13 +194,21 @@ fn enabled(home: &Path) -> io::Result<bool> {
     Ok(active_builtin_override(&entries, plugin).is_some())
 }
 
-pub(super) fn catalog(home: &Path) -> io::Result<Vec<String>> {
+pub(super) fn catalog_with_paths(home: &Path) -> io::Result<Vec<(String, PathBuf)>> {
     if !enabled(home)? {
         return Ok(Vec::new());
     }
     Ok(discover()
         .into_iter()
-        .map(|(id, _)| id.to_owned())
+        .map(|(id, path)| (id.to_owned(), path))
+        .collect())
+}
+
+#[cfg(test)]
+pub(super) fn catalog(home: &Path) -> io::Result<Vec<String>> {
+    Ok(catalog_with_paths(home)?
+        .into_iter()
+        .map(|(id, _)| id)
         .collect())
 }
 
@@ -252,17 +260,31 @@ pub(super) fn open(home: &Path, id: &str, directory: &Path) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn icons(apps: &[String], cancel: &Cancellation) -> HashMap<String, Arc<Image>> {
-    discover()
-        .into_iter()
+pub(super) fn icons(
+    discovered: &[(String, PathBuf)],
+    apps: &[String],
+    cancel: &Cancellation,
+) -> HashMap<String, Arc<Image>> {
+    let owned;
+    let entries = if discovered.is_empty() && !apps.is_empty() {
+        owned = discover()
+            .into_iter()
+            .map(|(id, path)| (id.to_owned(), path))
+            .collect::<Vec<_>>();
+        owned.as_slice()
+    } else {
+        discovered
+    };
+    entries
+        .iter()
         .take_while(|_| !cancel.is_cancelled())
         .filter_map(|(id, path)| {
             if !apps.iter().any(|key| key == id) {
                 return None;
             }
-            let png = icon(&path)?;
+            let png = icon(path)?;
             Some((
-                id.into(),
+                id.clone(),
                 Arc::new(Image::from_bytes(ImageFormat::Png, png)),
             ))
         })

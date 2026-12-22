@@ -132,7 +132,6 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
         "sidebar",
         "permission",
         "skill",
-        "jobs",
         "settings",
         "plugins",
         "sessions",

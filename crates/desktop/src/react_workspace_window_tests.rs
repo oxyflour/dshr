@@ -144,7 +144,12 @@ fn send_pointer(
 }
 
 fn reply(this: &Conversation, action: &Value) {
-    if action["session"]
+    let params = if action.get("params").is_some_and(Value::is_object) {
+        &action["params"]
+    } else {
+        action
+    };
+    if params["session"]
         .as_str()
         .is_some_and(|session| this.session.as_deref().ok() != Some(session))
     {
@@ -157,7 +162,7 @@ fn reply(this: &Conversation, action: &Value) {
             "target":{"kind":"session","sessionId":owner}, "involvedSessionIds":[owner],
         })
     };
-    let answer = match action["operation"].as_str() {
+    let answer = match params["operation"].as_str() {
         Some("readScheduleCatalog") => {
             let mut tasks = vec![
                 task("long-task".into(), LONG_TASK.into(), FIRST),
@@ -169,7 +174,7 @@ fn reply(this: &Conversation, action: &Value) {
             json!({"ok":true,"value":tasks})
         }
         Some("readSubagentCatalog") => json!(true),
-        Some("jobCommand") if action["command"]["operation"] == "list" => json!({"job":{"frame":{
+        Some("jobCommand") if params["command"]["operation"] == "list" => json!({"job":{"frame":{
             "type":"rows", "jobs":(1..=COUNT).map(|i| json!({
                 "id":format!("job-{i}"), "kind":"shell", "label":format!("Job {i:02}"),
                 "status":"running", "startedAt":1000+i, "output":{"earliest":0,"total":0},
@@ -274,7 +279,10 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
                     if frame["kind"] == "invoke"
                         && frame["service"] == "workspace"
                         && frame["method"] == "action"
-                        && frame["params"]["operation"] != "openSession"
+                        && !matches!(
+                            frame["params"]["operation"].as_str(),
+                            Some("openSession" | "selectTranscriptView")
+                        )
                     {
                         reply(this, &frame);
                     } else {
@@ -506,20 +514,60 @@ async fn exercise_sidebar_resize_scroll(
     Ok(())
 }
 
+async fn header_tab_bounds(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+    index: usize,
+    description: &str,
+) -> io::Result<crate::conversation::react_host::PopupAnchor> {
+    let tab = wait_for_main_window(window, cx, description, |this, _| {
+        let Some(header) = seat(this, "conversation.session.header") else {
+            return false;
+        };
+        let mut count = 0;
+        let mut found = false;
+        header.visit(&mut |node| {
+            if node.dom_role.as_deref() == Some("tab") && node.handles("click") {
+                if count == index {
+                    found = true;
+                }
+                count += 1;
+            }
+        });
+        found
+    })
+    .await?;
+    let _ = tab;
+    let probe = window
+        .update(cx, |this, _, cx| {
+            let header = seat(this, "conversation.session.header").unwrap();
+            let mut tabs = Vec::new();
+            header.visit(&mut |node| {
+                if node.dom_role.as_deref() == Some("tab") && node.handles("click") {
+                    tabs.push(node.id);
+                }
+            });
+            let id = tabs[index];
+            let probe = this
+                .react_workspace
+                .layout_probes
+                .entry(id)
+                .or_default()
+                .clone();
+            cx.notify();
+            probe
+        })
+        .unwrap();
+    wait_for_main_window(window, cx, description, |_, _| probe.get().is_some()).await?;
+    Ok(probe)
+}
+
 async fn open_loaded_trajectory(
     window: WindowHandle<Conversation>,
     cx: &mut AsyncApp,
 ) -> io::Result<()> {
-    let button = window
-        .update(cx, |this, _, _| this.react_trajectory.button_bounds.clone())
-        .unwrap();
-    wait_for_main_window(
-        window,
-        cx,
-        "the trajectory button in the session header",
-        |_, _| button.get().is_some(),
-    )
-    .await?;
+    let button =
+        header_tab_bounds(window, cx, 1, "the trajectory button in the session header").await?;
     click(window.into(), cx, button.get().unwrap().center())?;
     wait_for_main_window(
         window,
@@ -600,9 +648,6 @@ async fn exercise_trajectory_exit(
     .await?;
 
     open_loaded_trajectory(window, cx).await?;
-    let button = window
-        .update(cx, |this, _, _| this.react_trajectory.button_bounds.clone())
-        .unwrap();
     // A conversation can become temporarily unavailable while the trajectory remains open.
     window
         .update(cx, |this, _, cx| {
@@ -611,11 +656,11 @@ async fn exercise_trajectory_exit(
             cx.notify();
         })
         .unwrap();
-    wait_for_main_window(
+    let button = header_tab_bounds(
         window,
         cx,
+        0,
         "the return button during conversation loading",
-        |_, _| button.get().is_some(),
     )
     .await?;
     click(handle, cx, button.get().unwrap().center())?;
@@ -751,38 +796,63 @@ async fn exercise_sidebar_button_hover(
     let targets = window
         .update(cx, |this, _, cx| {
             let mut buttons = Vec::new();
-            for name in ["sidebar.navigation", "sidebar.workspaces"] {
-                seat(this, name).unwrap().visit(&mut |node| {
-                    if node.focusable()
-                        && matches!(
-                            node.label.as_deref(),
-                            Some(
-                                "收起侧边栏"
-                                    | "新建会话"
-                                    | "插件"
-                                    | "自动化任务"
-                                    | "更多"
-                                    | "搜索会话"
-                                    | "视图选项"
-                                    | "添加工作区"
-                            )
+            seat(this, "sidebar.navigation").unwrap().visit(&mut |node| {
+                if node.focusable()
+                    && matches!(
+                        node.label.as_deref(),
+                        Some(
+                            "收起侧边栏"
+                                | "新建会话"
+                                | "插件"
+                                | "自动化任务"
+                                | "更多"
+                                | "搜索会话"
+                                | "视图选项"
+                                | "添加工作区"
                         )
-                    {
-                        buttons.push((node.id, node.label.clone().unwrap()));
-                    }
-                });
-            }
+                    )
+                {
+                    buttons.push((node.id, node.label.clone().unwrap()));
+                }
+            });
             assert_eq!(buttons.len(), 9);
+            let nav = seat(this, "sidebar.navigation").unwrap();
+            let resolved = buttons
+                .into_iter()
+                .map(|(id, label)| {
+                    let node = nav.find(|node| node.id == id).unwrap();
+                    let hover_owner = if node.style.hover_color.is_some() {
+                        Some(node.id)
+                    } else {
+                        nav.find(|parent| parent.children.iter().any(|child| child.id == id))
+                            .filter(|parent| parent.style.hover_color.is_some())
+                            .map(|parent| parent.id)
+                    };
+                    let is_brand_logo = label == "新建会话"
+                        && node.find(|child| child.text.is_some()).is_none()
+                        && node.style.height.is_none();
+                    assert_eq!(
+                        hover_owner.is_none(),
+                        is_brand_logo,
+                        "unexpected hover owner for sidebar button {label:?} (id={id}): {hover_owner:?}"
+                    );
+                    (id, label, hover_owner)
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                resolved.iter().filter(|(_, _, owner)| owner.is_some()).count(),
+                8
+            );
             let client = &mut this.react_workspace;
             client.layout_probes.clear();
             client.hover_probes.clear();
-            let targets = buttons
+            let targets = resolved
                 .into_iter()
-                .map(|(id, label)| {
+                .map(|(id, label, hover_owner)| {
                     (
                         label,
                         client.layout_probes.entry(id).or_default().clone(),
-                        client.hover_probes.entry(id).or_default().clone(),
+                        hover_owner.map(|owner| client.hover_probes.entry(owner).or_default().clone()),
                     )
                 })
                 .collect::<Vec<_>>();
@@ -810,6 +880,9 @@ async fn exercise_sidebar_button_hover(
         .update(cx, |_, window, _| window.viewport_size())
         .unwrap();
     for (label, bounds, hovered) in &targets {
+        let Some(hovered) = hovered else {
+            continue;
+        };
         send_pointer(
             handle,
             cx,
@@ -862,23 +935,21 @@ async fn exercise_existing_shortcuts(
         },
     )
     .await?;
-    let (row, avatar, glyph) = window
+    let (row, glyph) = window
         .update(cx, |this, _, cx| {
             assert!(seat(this, "sidebar.shortcuts").is_none());
             let button = seat(this, "sidebar.settings")
                 .unwrap()
                 .find(Node::focusable)
                 .unwrap();
-            let avatar = button.children.first().unwrap();
-            let glyph = avatar
+            let glyph = button
                 .find(Node::has_svg)
-                .expect("the default user glyph inside its avatar");
-            let (button, avatar, glyph) = (button.id, avatar.id, glyph.id);
+                .expect("the settings icon inside the trigger");
+            let (button, glyph) = (button.id, glyph.id);
             let probes = &mut this.react_workspace.layout_probes;
             probes.clear();
             let bounds = (
                 probes.entry(button).or_default().clone(),
-                probes.entry(avatar).or_default().clone(),
                 probes.entry(glyph).or_default().clone(),
             );
             cx.notify();
@@ -888,36 +959,27 @@ async fn exercise_existing_shortcuts(
     wait_for_main_window(
         window,
         cx,
-        "the native settings row, avatar and glyph bounds",
-        |_, _| row.get().is_some() && avatar.get().is_some() && glyph.get().is_some(),
+        "the native settings row and icon bounds",
+        |_, _| row.get().is_some() && glyph.get().is_some(),
     )
     .await?;
-    let (row, avatar, glyph) = (
-        row.get().unwrap(),
-        avatar.get().unwrap(),
-        glyph.get().unwrap(),
-    );
-    assert_eq!(row.size.height, px(44.));
-    assert!(row.size.width >= px(240.), "{row:?}");
-    assert_eq!(avatar.size, size(px(24.), px(24.)));
-    assert_eq!(glyph.size, size(px(16.), px(16.)));
+    let (row, glyph) = (row.get().unwrap(), glyph.get().unwrap());
     let (scale, viewport) = window
         .update(cx, |_, window, _| {
             (window.scale_factor(), window.viewport_size())
         })
         .unwrap();
     let near = |value, expected| f32::from(value - expected).abs() <= 1. / scale;
+    assert!(near(row.size.height, px(42.)), "{row:?}");
+    assert!(row.size.width >= px(240.), "{row:?}");
+    assert_eq!(glyph.size, size(px(16.), px(16.)));
     assert!(
-        near(row.left(), px(10.)) && near(row.bottom(), viewport.height - px(10.)),
+        near(row.left(), px(11.)) && near(row.bottom(), viewport.height - px(6.)),
         "{row:?}"
     );
     assert!(
-        near(avatar.left(), px(16.)) && near(avatar.center().y, row.center().y),
-        "{avatar:?} in {row:?}"
-    );
-    assert!(
-        near(glyph.center().x, avatar.center().x) && near(glyph.center().y, avatar.center().y),
-        "{glyph:?} in {avatar:?}"
+        near(glyph.left(), row.left() + px(9.)) && near(glyph.center().y, row.center().y),
+        "{glyph:?} in {row:?}"
     );
     window
         .update(cx, |this, _, _| this.react_workspace.shortcut_keys.clear())
@@ -1092,7 +1154,10 @@ async fn exercise_menus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
                     .unwrap()
                     .bounds();
                 let viewport = window.viewport_size();
-                assert!(bounds.left() >= px(0.) && bounds.right() <= viewport.width);
+                assert!(
+                    bounds.left() >= px(0.) && bounds.right() <= viewport.width,
+                    "{name}: {bounds:?}, trigger {anchor:?}, viewport {viewport:?}"
+                );
                 assert!(
                     bounds.top() >= anchor.bottom() && bounds.bottom() <= viewport.height,
                     "{name}: {bounds:?}, trigger {anchor:?}, viewport {viewport:?}"
@@ -2033,7 +2098,17 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                 this.react_workspace.dialog().is_none()
                                     && this.settings_generation().is_some()
                                     && this.settings_focus.is_focused(window)
-                            }).await?;
+                            }).await.map_err(|err| {
+                                let (dialog_label, settings_gen, settings_focused, client_error) = window.update(cx, |this, window, _| {
+                                    (
+                                        this.react_workspace.dialog().and_then(|d| d.label.clone()),
+                                        this.settings_generation(),
+                                        this.settings_focus.is_focused(window),
+                                        this.react_workspace.client.error.clone(),
+                                    )
+                                }).unwrap();
+                                io::Error::other(format!("{err}: dialog={dialog_label:?} settings_gen={settings_gen:?} settings_focused={settings_focused} client_error={client_error:?}"))
+                            })?;
                             window.update(cx, |this, _, _| {
                                 let fetch = find_group(this, "获取可用模型").expect("fetch models button");
                                 this.react_workspace.event(fetch, "click", json!({}));

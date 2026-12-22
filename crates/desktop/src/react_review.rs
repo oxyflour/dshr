@@ -2,11 +2,22 @@
 //! Only the visible file subscribes to updates. Inactive tabs retain their
 //! validated file coordinates and are reopened through the same read checks.
 use super::*;
-use rok_ui::prelude::Button;
+
+pub(super) struct DeferredPreview {
+    pub(super) scope: TurnScope,
+    pub(super) id: u64,
+    pub(super) file: FilePreview,
+    pub(super) absolute: PathBuf,
+    pub(super) version: Option<String>,
+    pub(super) address: String,
+    pub(super) line: Option<u64>,
+    pub(super) docked: bool,
+}
 
 #[derive(Default)]
 pub(super) struct Dock {
     pub(super) pending: Option<(u64, Cancellation)>,
+    pub(super) deferred_preview: Option<DeferredPreview>,
     pub(super) file: Option<DocumentPreview>,
     pub(super) tabs: Vec<FilePreview>,
     fullscreen: bool,
@@ -102,6 +113,10 @@ impl Conversation {
         (client.review.is_some() || client.dock.file.is_some()).then_some(client.dock.fullscreen)
     }
 
+    pub(in crate::conversation) fn set_document_fullscreen(&mut self, fullscreen: bool) {
+        self.react_tool_cards.dock.fullscreen = fullscreen;
+    }
+
     pub(in crate::conversation) fn open_docked_file(
         &mut self,
         scope: &TurnScope,
@@ -181,114 +196,175 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(in crate::conversation) fn document_panel(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+    pub(in crate::conversation) fn right_sidebar_document_snapshot(&self) -> Option<serde_json::Value> {
         let fullscreen = self.document_fullscreen()?;
         let client = &self.react_tool_cards;
         let scope = self.selected_scope()?;
-        let serial = client.client.serial;
-        let colors = &cx.theme().colors;
-        let mut tabs = div()
-            .id("document-tabs")
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .overflow_x_scroll();
-        if let Some(review) = &client.review {
-            let ticket = review.ticket;
-            tabs = tabs.child(
-                Button::new("review-tab")
-                    .ghost()
-                    .small()
-                    .label(format!("第 {} 轮变更", review.turn))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this
-                            .react_tool_cards
-                            .review
-                            .as_ref()
-                            .is_some_and(|pane| pane.ticket == ticket)
-                        {
-                            this.hide_docked_file();
-                            cx.notify();
-                        }
-                    })),
-            );
-        }
-        for (index, file) in client.dock.tabs.iter().enumerate().rev() {
-            let file = file.clone();
-            let scope = scope.clone();
-            let name = file
+        if let Some(preview) = &client.dock.file {
+            let name = preview
+                .file
                 .path
                 .rsplit('/')
                 .next()
-                .unwrap_or(&file.path)
+                .unwrap_or(&preview.file.path)
                 .to_owned();
-            tabs = tabs.child(
-                Button::new(("document-tab", index))
-                    .ghost()
-                    .small()
-                    .label(name)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.is_turn_scope(&scope) && this.react_tool_cards.client.serial == serial {
-                            this.select_document(&scope, &file.path, file.line, cx);
-                        }
-                    })),
-            );
+            return Some(json!({
+                "open": true,
+                "session": scope.1,
+                "fullscreen": fullscreen,
+                "activeKind": "document",
+                "document": { "title": name },
+            }));
+        }
+        client.review.as_ref().map(|review| {
+            json!({
+                "open": true,
+                "session": scope.1,
+                "fullscreen": fullscreen,
+                "activeKind": "review",
+                "document": { "title": format!("第 {} 轮变更", review.turn) },
+            })
+        })
+    }
+
+    pub(in crate::conversation) fn render_document_leaf(
+        &self,
+        node_id: u32,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let client = &self.react_tool_cards;
+        let has_content = client.dock.file.is_some()
+            || client.dock.pending.is_some()
+            || client.dock.deferred_preview.is_some()
+            || client.review.is_some()
+            || self.status.is_some();
+        if !has_content {
+            return None;
         }
         let body = if let Some(preview) = &client.dock.file {
-            preview.card.as_ref().and_then(|card| {
-                let root = card.tree.children.first()?;
-                self.render_document(preview, card, root, None, cx)
-            })
+            preview
+                .card
+                .as_ref()
+                .and_then(|card| {
+                    let root = card.tree.children.first()?;
+                    self.render_document(preview, card, root, None, node_id, cx)
+                })
+                .or_else(|| {
+                    Some(
+                        div()
+                            .w_full()
+                            .h_full()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_sm()
+                            .text_color(cx.theme().colors.muted_foreground)
+                            .child("正在加载文件…")
+                            .into_any_element(),
+                    )
+                })
+        } else if client.dock.pending.is_some() || client.dock.deferred_preview.is_some() {
+            Some(
+                div()
+                    .w_full()
+                    .h_full()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_sm()
+                    .text_color(cx.theme().colors.muted_foreground)
+                    .child("正在加载文件…")
+                    .into_any_element(),
+            )
+        } else if let Some(card) = self.visible_review_card() {
+            Some(render_node(
+                card,
+                &card.tree,
+                false,
+                self,
+                &cx.entity(),
+                cx,
+                None,
+            ))
         } else {
-            self.visible_review_card()
-                .map(|card| render_node(card, &card.tree, false, self, &cx.entity(), cx, None))
+            self.status.as_ref().map(|message| {
+                div()
+                    .w_full()
+                    .h_full()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_sm()
+                    .text_color(cx.theme().colors.muted_foreground)
+                    .child(message.clone())
+                    .into_any_element()
+            })
         };
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .min_h_0()
-                .min_w_0()
-                .overflow_hidden()
-                .when(fullscreen, |root| root.flex_1())
-                .when(!fullscreen, |root| root.w(px(480.)).flex_shrink_0())
-                .border_l_1()
-                .border_color(colors.border)
-                .bg(colors.background)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .p_1()
-                        .child(tabs)
-                        .child(
-                            Button::new("document-size")
-                                .ghost()
-                                .small()
-                                .label(if fullscreen { "还原" } else { "全屏" })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.react_tool_cards.client.serial == serial {
-                                        this.react_tool_cards.dock.fullscreen = !fullscreen;
-                                        cx.notify();
-                                    }
-                                })),
-                        )
-                        .child(
-                            Button::new("document-close")
-                                .ghost()
-                                .small()
-                                .label("关闭")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.react_tool_cards.client.serial == serial {
-                                        this.close_documents(cx);
-                                        this.dismiss_plugin_panel(cx);
-                                    }
-                                })),
-                        ),
-                )
-                .children(body),
-        )
+        #[cfg(any(test, feature = "render-probe"))]
+        let probe_label: String = if let Some(card) = client
+            .dock
+            .file
+            .as_ref()
+            .and_then(|preview| preview.card.as_ref())
+        {
+            let mut text = String::new();
+            card.tree.visit(&mut |node| {
+                if let Some(source) = node.text.as_deref() {
+                    if !text.is_empty() {
+                        text.push(' ');
+                    }
+                    text.push_str(source);
+                }
+                if let Some(source) = node.markdown.as_deref() {
+                    if !text.is_empty() {
+                        text.push(' ');
+                    }
+                    text.push_str(source);
+                }
+            });
+            text.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(160)
+                .collect()
+        } else if client.dock.file.is_some()
+            || client.dock.pending.is_some()
+            || client.dock.deferred_preview.is_some()
+        {
+            "正在加载文件…".to_owned()
+        } else if self.visible_review_card().is_some() {
+            "变更评审".to_owned()
+        } else {
+            self.status
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default()
+        };
+        let element = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .h_full()
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .overflow_hidden()
+            .children(body)
+            .into_any_element();
+        #[cfg(any(test, feature = "render-probe"))]
+        let element = crate::conversation::bbox_probe::wrap(
+            element,
+            "region:sidebar.document",
+            "region",
+            probe_label,
+            false,
+            "base",
+        );
+        Some(element)
     }
 
     pub(super) fn open_review_resource(
@@ -772,6 +848,220 @@ fn exercise_documents(
                         },
                     )
                     .await?;
+                    Ok::<_, io::Error>(())
+                }
+                .await;
+                let _ = send.send(checked);
+                cx.update(|app| app.quit()).unwrap();
+            })
+            .detach();
+        });
+    result.recv().map_err(io::Error::other)?
+}
+
+#[test]
+#[ignore = "uses the locked document Client and a hidden GPUI window"]
+fn installed_docked_markdown_preview_layout() -> std::io::Result<()> {
+    use crate::conversation::{code_highlights::CodeHighlights, react_host::hidden_window_size};
+    use dshr_session_log::{Encoding, V4SessionWriter};
+    use gpui::{Bounds, WindowOptions, point, size};
+    use std::{fs, io};
+
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    fs::create_dir_all(&workspace)?;
+    fs::write(
+        workspace.join("README.md"),
+        "# History Workspace\n\nSample parity file.\n",
+    )?;
+    let store = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?;
+    let id = "md-fixture";
+    let header = json!({"type":"session","version":4,"id":id,"cwd":workspace,
+        "createdAt":1,"isSeeded":false,"delegationDepth":0});
+    drop(V4SessionWriter::create(
+        &home.join("sessions"),
+        Encoding::Zstandard,
+        &header,
+        &[
+            json!({"seq":0,"time":1,"type":"turn/start","data":{"turn":1}}),
+            json!({"seq":1,"time":2,"type":"step/start","data":{"turn":1,"step":1}}),
+            json!({"seq":2,"time":3,"type":"assistant/message","surfaceOp":"append","data":{"turn":1,"step":1,"stream":[],
+            "message":{"role":"assistant","id":"reply","source":{"kind":"model","provider":"scripted","model":"fixture"},
+            "content":[{"type":"text","text":"Ready"}]}}}),
+            json!({"seq":3,"time":4,"type":"step/end","data":{"turn":1,"step":1}}),
+            json!({"seq":4,"time":5,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+        ],
+    )?);
+    let history = store.history(&workspace, id)?;
+    let sessions = store.list()?;
+    let (send, result) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            CodeHighlights::install(app);
+            let bounds = Bounds::new(point(px(24.), px(24.)), size(px(1280.), px(760.)));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |window, app| {
+                        app.new(|cx| {
+                            let mut view =
+                                Conversation::with_location(Ok(home), Ok(workspace.clone()), cx);
+                            view.main_window = Some(window.window_handle());
+                            view.sessions = sessions;
+                            view.restore(workspace, id.into(), history, cx);
+                            view
+                        })
+                    },
+                )
+                .unwrap();
+            let resize = window
+                .update(app, |_, window, _| hidden_window_size(window, bounds.size))
+                .unwrap();
+            app.spawn(async move |cx| {
+                let checked = async {
+                    resize()?;
+                    wait_for_main_window(window, cx, "session scope ready", |this, _| {
+                        this.selected_scope().is_some()
+                    })
+                    .await?;
+                    window
+                        .update(cx, |this, _, cx| {
+                            let scope = this.selected_scope().unwrap();
+                            this.open_workspace_sidebar(
+                                &scope,
+                                FilePreview::new("README.md".into(), None).unwrap(),
+                                cx,
+                            );
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "README.md markdown preview", |this, _| {
+                        this.react_tool_cards
+                            .dock
+                            .file
+                            .as_ref()
+                            .and_then(|file| file.card.as_ref())
+                            .is_some_and(|card| {
+                                card.tree
+                                    .find(|n| {
+                                        n.markdown
+                                            .as_deref()
+                                            .is_some_and(|m| m.contains("History Workspace"))
+                                    })
+                                    .is_some()
+                            })
+                    })
+                    .await?;
+                    let md_id = window
+                        .update(cx, |this, _, cx| {
+                            let md_id = this
+                                .react_tool_cards
+                                .dock
+                                .file
+                                .as_ref()
+                                .unwrap()
+                                .card
+                                .as_ref()
+                                .unwrap()
+                                .tree
+                                .find(|n| {
+                                    n.markdown
+                                        .as_deref()
+                                        .is_some_and(|m| m.contains("History Workspace"))
+                                })
+                                .unwrap()
+                                .id;
+                            let mut ids = Vec::new();
+                            if let Some(card) = this
+                                .react_tool_cards
+                                .dock
+                                .file
+                                .as_ref()
+                                .and_then(|f| f.card.as_ref())
+                            {
+                                card.tree.visit(&mut |n| ids.push(n.id));
+                            }
+                            for id in ids {
+                                this.react_tool_cards.layout_probes.entry(id).or_default();
+                            }
+                            cx.notify();
+                            md_id
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "markdown probe bounds", |this, _| {
+                        this.react_tool_cards
+                            .layout_probes
+                            .get(&md_id)
+                            .and_then(|p| p.get())
+                            .is_some()
+                    })
+                    .await?;
+                    let _ = crate::conversation::markdown_view::take_test_text_layouts();
+                    let md_bounds = window
+                        .update(cx, |this, _, cx| {
+                            cx.notify();
+                            this.react_tool_cards
+                                .layout_probes
+                                .get(&md_id)
+                                .and_then(|p| p.get())
+                                .unwrap()
+                        })
+                        .unwrap();
+                    let captured = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+                    let captured_wait = captured.clone();
+                    wait_for_main_window(window, cx, "text layouts captured", move |_, _| {
+                        let layouts =
+                            crate::conversation::markdown_view::take_test_text_layouts();
+                        if !layouts.is_empty() {
+                            captured_wait.borrow_mut().extend(layouts);
+                        }
+                        let guard = captured_wait.borrow();
+                        let has_heading = guard
+                            .iter()
+                            .any(|(label, _)| label.contains("History Workspace"));
+                        let has_body = guard
+                            .iter()
+                            .any(|(label, _)| label.contains("Sample parity"));
+                        has_heading && has_body
+                    })
+                    .await?;
+                    for (label, layout) in captured.borrow().iter() {
+                        let bounds = layout.bounds();
+                        let wrap_width = layout.wrap_width();
+                        let wraps = layout.wrap_count();
+                        let p0 = layout.position_for_index(0);
+                        let p6 = layout.position_for_index(6);
+                        if !(bounds.size.width > px(100.) && bounds.size.height < px(60.)) {
+                            return Err(io::Error::other(format!(
+                                "markdown text layout collapsed for {label:?}: {bounds:?}"
+                            )));
+                        }
+                        if wraps != Some(0) {
+                            return Err(io::Error::other(format!(
+                                "markdown text layout wrapped unexpectedly for {label:?}: wraps={wraps:?} wrap_width={wrap_width:?}"
+                            )));
+                        }
+                        match (p0, p6) {
+                            (Some(p0), Some(p6)) if p0.y == p6.y => {}
+                            other => {
+                                return Err(io::Error::other(format!(
+                                    "markdown text layout wrapped vertically for {label:?}: {other:?}"
+                                )));
+                            }
+                        }
+                    }
+                    if !(md_bounds.size.width > px(400.) && md_bounds.size.height < px(150.)) {
+                        return Err(io::Error::other(format!(
+                            "docked markdown preview collapsed: {md_bounds:?}"
+                        )));
+                    }
                     Ok::<_, io::Error>(())
                 }
                 .await;

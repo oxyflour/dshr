@@ -163,7 +163,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     }, [owner, current, index, attempt]);
     const page = state?.ok ? state.value : undefined;
     const button = (label, title, action, disabled = false) => jsx(primitives.Button, {
-      'aria-label': title, disabled, onClick: action, children: label,
+      variant: 'outline', 'aria-label': title, disabled, onClick: action, children: label,
     }, title);
     const failed = current.status !== 'live' || state?.ok === false;
     return jsx('div', { style: { fullWidth: true, minWidth: 0, heightFraction: 1, flexDirection: 'column' },
@@ -232,7 +232,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
         useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }) };
     } });
     return jsx('div', { 'data-dshr-portal': !docked, 'aria-label': owner.title,
-      style: { position: 'relative', fullWidth: true, heightFraction: 1, flexDirection: 'column', radius: 8,
+      style: { position: 'relative', fullWidth: true, flexGrow: true, heightFraction: 1, minHeight: 0, flexDirection: 'column', radius: 8,
         borderColor: token('--dsw-alias-border-l1'), backgroundColor: token('--dsw-alias-bg-layer-1'), clip: true },
       children: [jsx('div', { style: { fullWidth: true, flexNone: true, flexDirection: 'row', alignItems: 'center',
         justifyContent: 'space-between', padding: [0, 10, 0, 0], gap: 8,
@@ -243,7 +243,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
           children: jsx(titleEntry.component, { useTabInfo }) }, 'title'),
         jsx(primitives.Button, { onClick: close, 'aria-label': docked ? '关闭文件' : '关闭浮窗',
           icon: jsx(primitives.IconCloseOutlineRegular, {}) }, 'close'),
-      ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, minHeight: 0, clip: true }, children:
+      ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, flexDirection: 'column', heightFraction: 1, minHeight: 0, clip: true }, children:
         owner.workbook ? jsx(Workbook, { owner, resource }) : owner.paged ? jsx(Pages, { owner, resource }) :
         jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
           useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }),
