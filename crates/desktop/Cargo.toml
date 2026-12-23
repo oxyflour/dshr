@@ -20,6 +20,7 @@ rok-ui = { version = "=0.9.2", default-features = false, features = ["attachment
 async-channel = "=2.5.0"
 base64 = "=0.22.1"
 dshr-agent-core = { path = "../agent-core" }
+dshr-css-layout = { path = "../css-layout" }
 dshr-embedded-node = { path = "../embedded-node" }
 dshr-plugin-host = { path = "../plugin-host" }
 dshr-session-log = { path = "../session-log" }

@@ -43,6 +43,9 @@ use react_svg::{HostedSvg, SvgSway};
 mod react_client;
 pub(super) use react_client::{ReactClient, open_syntax, prewarm_ui_runtime};
 
+#[path = "react_css_layout.rs"]
+mod react_css_layout;
+
 #[derive(Default)]
 struct HostedKeyboardFocus(bool);
 impl gpui::Global for HostedKeyboardFocus {}
@@ -437,6 +440,13 @@ pub(super) struct Style {
     border_width: Option<f32>,
     focus_color: Option<u32>,
     box_shadow: Option<Vec<HostedShadow>>,
+    #[serde(default)]
+    order: Option<i32>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    aspect_ratio: Option<f32>,
+    #[serde(default)]
+    css_layout: Option<dshr_css_layout::CssLayoutStyle>,
 }
 
 fn font_weight_scale(weight: f32) -> FontWeight {
@@ -903,16 +913,19 @@ impl Node {
             }
             element = element.whitespace_nowrap();
         }
-        if let Some(columns) = style.grid_columns {
-            element = element.grid().grid_cols(columns);
-        } else if let Some(direction) = &style.flex_direction {
-            element = if direction == "row" {
-                element.flex().flex_row()
-            } else {
-                element.flex().flex_col()
-            };
-        } else if style.flex_none && style.full_width {
-            element = element.flex().flex_col();
+        let uses_css_layout = react_css_layout::uses_css_layout(self);
+        if !uses_css_layout {
+            if let Some(columns) = style.grid_columns {
+                element = element.grid().grid_cols(columns);
+            } else if let Some(direction) = &style.flex_direction {
+                element = if direction == "row" {
+                    element.flex().flex_row()
+                } else {
+                    element.flex().flex_col()
+                };
+            } else if style.flex_none && style.full_width {
+                element = element.flex().flex_col();
+            }
         }
         match style.align_items.as_deref() {
             Some("center") => element = element.items_center(),
@@ -1020,14 +1033,16 @@ impl Node {
         if let Some(left) = style.margin_left {
             element = element.ml(px(clamp_h_margin(left)));
         }
-        if let Some(gap) = style.gap {
-            element = element.gap(px(gap));
-        }
-        if let Some(gap) = style.row_gap {
-            element = element.gap_y(px(gap));
-        }
-        if let Some(gap) = style.column_gap {
-            element = element.gap_x(px(gap));
+        if !uses_css_layout {
+            if let Some(gap) = style.gap {
+                element = element.gap(px(gap));
+            }
+            if let Some(gap) = style.row_gap {
+                element = element.gap_y(px(gap));
+            }
+            if let Some(gap) = style.column_gap {
+                element = element.gap_x(px(gap));
+            }
         }
         if let Some(grow) = style.flex_grow {
             element = element.flex_1();
@@ -1072,7 +1087,7 @@ impl Node {
             element = element.line_clamp(lines);
         }
         if include_chrome {
-            element = apply_box_chrome(element, style);
+            element = apply_box_chrome(element, style, !uses_css_layout);
         }
         if let Some(opacity) = style.opacity {
             element = element.opacity(opacity);
@@ -1115,38 +1130,40 @@ impl Node {
 
 /// Apply box chrome (padding, radius, height, typography, background, borders, shadows)
 /// so native input controls can receive CSS box styling directly without a double outer box.
-fn apply_box_chrome<E: Styled>(mut element: E, style: &Style) -> E {
+fn apply_box_chrome<E: Styled>(mut element: E, style: &Style, include_padding: bool) -> E {
     if style.monospace {
         element = element.font_family("Consolas");
     }
-    if let Some(padding) = &style.padding {
-        match padding.as_slice() {
-            [all] => element = element.p(px(*all)),
-            [vertical, horizontal] => element = element.py(px(*vertical)).px(px(*horizontal)),
-            [top, horizontal, bottom] => {
-                element = element.pt(px(*top)).px(px(*horizontal)).pb(px(*bottom))
+    if include_padding {
+        if let Some(padding) = &style.padding {
+            match padding.as_slice() {
+                [all] => element = element.p(px(*all)),
+                [vertical, horizontal] => element = element.py(px(*vertical)).px(px(*horizontal)),
+                [top, horizontal, bottom] => {
+                    element = element.pt(px(*top)).px(px(*horizontal)).pb(px(*bottom))
+                }
+                [top, right, bottom, left] => {
+                    element = element
+                        .pt(px(*top))
+                        .pr(px(*right))
+                        .pb(px(*bottom))
+                        .pl(px(*left))
+                }
+                _ => {}
             }
-            [top, right, bottom, left] => {
-                element = element
-                    .pt(px(*top))
-                    .pr(px(*right))
-                    .pb(px(*bottom))
-                    .pl(px(*left))
-            }
-            _ => {}
         }
-    }
-    if let Some(top) = style.padding_top {
-        element = element.pt(px(top));
-    }
-    if let Some(right) = style.padding_right {
-        element = element.pr(px(right));
-    }
-    if let Some(bottom) = style.padding_bottom {
-        element = element.pb(px(bottom));
-    }
-    if let Some(left) = style.padding_left {
-        element = element.pl(px(left));
+        if let Some(top) = style.padding_top {
+            element = element.pt(px(top));
+        }
+        if let Some(right) = style.padding_right {
+            element = element.pr(px(right));
+        }
+        if let Some(bottom) = style.padding_bottom {
+            element = element.pb(px(bottom));
+        }
+        if let Some(left) = style.padding_left {
+            element = element.pl(px(left));
+        }
     }
     if let Some(radius) = style.radius {
         element = element.rounded(px(radius));
@@ -2787,16 +2804,22 @@ impl Surface<'_> {
             } else {
                 None
             };
-            let element = self.render_on_inner(node, owner, cx);
+            let element = self.render_on_inner(node, owner, cx, false);
             super::bbox_probe::wrap_hosted(self.namespace, node, element)
         }
         #[cfg(not(any(test, feature = "render-probe")))]
         {
-            self.render_on_inner(node, owner, cx)
+            self.render_on_inner(node, owner, cx, false)
         }
     }
 
-    fn render_on_inner(&self, node: &Node, owner: &Entity<Conversation>, cx: &App) -> AnyElement {
+    fn render_on_inner(
+        &self,
+        node: &Node,
+        owner: &Entity<Conversation>,
+        cx: &App,
+        fill_css_cell: bool,
+    ) -> AnyElement {
         if node.inline_flow {
             return self.render_flow(node, owner, cx, (self.present)(node).inline_width);
         }
@@ -2811,6 +2834,9 @@ impl Surface<'_> {
         let id = node.id;
         let native_input = presentation.input.is_some() && node.input.is_some();
         let mut element = node.element_box(self.namespace, !native_input);
+        if fill_css_cell {
+            element = element.w_full().h_full();
+        }
         if let Some(viewport) = presentation.viewport {
             let limit = |available: Pixels, inset: f32, cap: Option<f32>| {
                 (available - px(inset))
@@ -3272,8 +3298,106 @@ impl Surface<'_> {
                     .is_none_or(|slot| child.native_slot.as_deref() != Some(slot))
         });
         let mut children: Vec<_> = children.collect();
-        if children.iter().any(|child| child.style.z_index.is_some()) {
-            children.sort_by_key(|child| child.style.z_index.unwrap_or_default());
+        if children
+            .iter()
+            .any(|child| child.style.order.unwrap_or(0) != 0)
+        {
+            children.sort_by_key(|child| child.style.order.unwrap_or(0));
+        }
+        if children.iter().any(|child| {
+            child.style.z_index.is_some()
+                && matches!(child.style.position.as_deref(), Some("absolute" | "fixed"))
+        }) {
+            // Only sort positioned overlay children by z-index; normal flex/grid flow
+            // children must keep DOM/`order` sequence (CSS z-index affects paint order only).
+            let mut flow = Vec::with_capacity(children.len());
+            let mut positioned = Vec::new();
+            for child in children {
+                if matches!(child.style.position.as_deref(), Some("absolute" | "fixed")) {
+                    positioned.push(child);
+                } else {
+                    flow.push(child);
+                }
+            }
+            positioned.sort_by_key(|child| child.style.z_index.unwrap_or_default());
+            flow.extend(positioned);
+            children = flow;
+        }
+        if react_css_layout::uses_css_layout(node)
+            && let Some(mut container_spec) = node.style.css_layout.clone()
+        {
+            // Outer `element_box` already applies borders, margins, and positioning.
+            container_spec.border = None;
+            container_spec.margin = None;
+            container_spec.position = None;
+            container_spec.inset = None;
+            let layout_children = children
+                .iter()
+                .map(|child| {
+                    let style = child.style.css_layout.clone().unwrap_or_else(|| {
+                        let mut fallback = dshr_css_layout::CssLayoutStyle::default();
+                        if let Some(order) = child.style.order {
+                            fallback.order = order;
+                        }
+                        if let Some(width) = child.style.width {
+                            fallback.width = Some(dshr_css_layout::LengthSpec::px(width));
+                        } else if let Some(frac) = child.style.width_fraction {
+                            fallback.width = Some(dshr_css_layout::LengthSpec::percent(frac));
+                        } else if child.style.full_width {
+                            fallback.width = Some(dshr_css_layout::LengthSpec::percent(1.0));
+                        }
+                        if let Some(height) = child.style.height {
+                            fallback.height = Some(dshr_css_layout::LengthSpec::px(height));
+                        } else if let Some(frac) = child.style.height_fraction {
+                            fallback.height = Some(dshr_css_layout::LengthSpec::percent(frac));
+                        }
+                        if let Some(grow) = child.style.flex_grow {
+                            fallback.flex_grow = Some(grow);
+                        }
+                        if child.style.flex_none {
+                            fallback.flex_shrink = Some(0.0);
+                        }
+                        fallback
+                    });
+                    let needs_cell_fill = child.style.height.is_none()
+                        && child.style.height_fraction.is_none();
+                    let (measure_element, element) = if needs_cell_fill {
+                        (
+                            Some(self.render_on_inner(child, owner, cx, false)),
+                            self.render_on_inner(child, owner, cx, true),
+                        )
+                    } else {
+                        (None, self.render_on(child, owner, cx))
+                    };
+                    react_css_layout::CssLayoutChild {
+                        id: child.id,
+                        style,
+                        z_index: child.style.z_index.unwrap_or(0),
+                        measure_element,
+                        element,
+                    }
+                })
+                .collect();
+            let layout_element = react_css_layout::CssLayoutElement::new(
+                node.id,
+                container_spec,
+                node.style.clip,
+                layout_children,
+            );
+            let element = element.child(layout_element);
+            if let Some(pulse) = node.style.opacity_pulse.filter(|pulse| pulse.seconds > 0.) {
+                return element
+                    .with_animation(
+                        ("host-opacity", id),
+                        Animation::new(Duration::from_secs_f32(pulse.seconds)).repeat(),
+                        move |element, fraction| {
+                            let blend = (1. - (fraction * std::f32::consts::TAU).cos()) / 2.;
+                            element.opacity(pulse.start + (pulse.middle - pulse.start) * blend)
+                        },
+                    )
+                    .into_any_element();
+            }
+            return element.into_any_element();
         }
         #[cfg(any(test, feature = "render-probe"))]
         let rendered_children: Vec<AnyElement> = {
@@ -3398,14 +3522,14 @@ impl Surface<'_> {
             if borderless {
                 field = field.without_focus_ring();
             }
-            let field = apply_box_chrome(field, style);
+            let field = apply_box_chrome(field, style, true);
             return element.child(field).into_any_element();
         }
         let mut field = Textarea::new(input).disabled(disabled);
         if borderless {
             field = field.without_focus_ring();
         }
-        let field = apply_box_chrome(field, style);
+        let field = apply_box_chrome(field, style, true);
         let send = self.on_event.clone();
         let cancel = self.on_event.clone();
         let submit = input.clone();
@@ -3663,7 +3787,7 @@ fn element_box_separates_native_input_chrome_from_outer_wrapper() {
     assert!(outer_style.background.is_none());
     assert!(outer_style.margin.top.is_some());
 
-    let inner_style = apply_box_chrome(div(), &node.style).style().clone();
+    let inner_style = apply_box_chrome(div(), &node.style, true).style().clone();
     assert_eq!(inner_style.size.height, Some(gpui::Length::Definite(px(32.).into())));
     assert_eq!(inner_style.padding.right, Some(gpui::DefiniteLength::Absolute(gpui::AbsoluteLength::Pixels(px(40.)))));
     assert_eq!(inner_style.corner_radii.top_left, Some(gpui::AbsoluteLength::Pixels(px(12.))));
@@ -3673,7 +3797,7 @@ fn element_box_separates_native_input_chrome_from_outer_wrapper() {
     // Borderless inline inputs clear rok_ui's default border.
     node.style.border_width = Some(0.);
     node.style.border_color = None;
-    let borderless_style = apply_box_chrome(div(), &node.style).style().clone();
+    let borderless_style = apply_box_chrome(div(), &node.style, true).style().clone();
     assert_eq!(borderless_style.border_widths.top, Some(gpui::AbsoluteLength::Pixels(px(0.))));
 }
 

@@ -148,10 +148,7 @@ export function createWorkspaceClient(host, archive) {
     if (props['data-sidebar-list-area'] !== undefined) {
       style = { ...style, fullWidth: true, flexGrow: true, minHeight: 0, scroll: true, marginLeft: 0, marginRight: 0, paddingLeft: 0, paddingRight: 0 };
     }
-    if (classes.includes('GAkraW_searchInput')) {
-      if (props.tabIndex === -1) return null;
-      style = { ...style, width: null, flexGrow: true, minHeight: 26 };
-    }
+    if (tag === 'input' && props.tabIndex === -1) return null;
     if (classes.includes('GAkraW_sectionLabel') && !classes.includes('GAkraW_sectionLabelHidden')) {
       style = { ...style, flexGrow: true, flexNone: false, maxWidthFraction: null };
     }

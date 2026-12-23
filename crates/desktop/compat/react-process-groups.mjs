@@ -30,19 +30,21 @@ export function createProcessGroups(host, imports) {
     if (props.ref?.dshrHidden) return null;
     if (props.ref && 'dshrHidden' in props.ref) props = { ...props, ref: undefined };
     // The original header layers both icons and selects one through CSS.
-    if (props['data-process-activity'] && props.className?.startsWith('BE0jCW_')) {
+    if (props['data-process-activity'] && Array.isArray(props.children) && props.children.length === 2) {
       const [leading, title] = props.children;
-      const open = props['aria-expanded'];
-      const icon = leading.props.children[open ? 1 : 0];
-      props = { ...props, children: [react.cloneElement(leading, {
-        style: { width: 16, height: 16, alignItems: 'center' },
-      }, react.cloneElement(icon, { style: { position: 'relative', fill: false } })), title],
-      style: { paddingBottom: open ? 8 : 0 } };
+      if (leading?.props?.children?.length >= 2) {
+        const open = props['aria-expanded'];
+        const icon = leading.props.children[open ? 1 : 0];
+        props = { ...props, children: [react.cloneElement(leading, {
+          style: { width: 16, height: 16, alignItems: 'center' },
+        }, react.cloneElement(icon, { style: { position: 'relative', fill: false } })), title],
+        style: { paddingBottom: open ? 8 : 0 } };
+      }
     }
     if (props['data-step-process-body']) {
-      const uncapped = props.className.includes('BE0jCW_expandedBody');
+      // Upstream CSS sets max-height:none; overflow:visible on the expanded body class.
       props = { ...props, 'data-dshr-seat': 'step-process-body', style: {
-        ...props.style, fullWidth: true, scroll: !uncapped, maxHeight: uncapped ? undefined : 400,
+        ...props.style, fullWidth: true,
       } };
     }
     return runtime.jsx(tag, props, key);

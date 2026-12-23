@@ -321,11 +321,13 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
       const b = interactives[j];
       if (a.zLayer !== b.zLayer) continue;
       if (a.key && b.key && a.key === b.key) continue;
-      const inter = intersectRects(a.rect, b.rect);
+      const ra = a.source?.scrollableChild ? a.clippedRect : a.rect;
+      const rb = b.source?.scrollableChild ? b.clippedRect : b.rect;
+      const inter = intersectRects(ra, rb);
       if (inter.width <= 1.0 || inter.height <= 1.0 || inter.area <= 4) continue;
-      const minArea = Math.min(a.rect.area, b.rect.area);
+      const minArea = Math.min(ra.area, rb.area);
       if (minArea <= 0 || inter.area / minArea <= 0.05) continue;
-      if (isContainmentPair(a.rect, b.rect, inter.area)) continue;
+      if (isContainmentPair(ra, rb, inter.area)) continue;
       violations.push({
         kind: 'overlap',
         severity: 'FAIL',
@@ -345,11 +347,13 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
     for (const txt of textBoxes) {
       if (btn.zLayer !== txt.zLayer) continue;
       if (btn.key && txt.key && btn.key === txt.key) continue;
-      const inter = intersectRects(btn.rect, txt.rect);
+      const rBtn = btn.source?.scrollableChild ? btn.clippedRect : btn.rect;
+      const rTxt = txt.source?.scrollableChild ? txt.clippedRect : txt.rect;
+      const inter = intersectRects(rBtn, rTxt);
       if (inter.width <= 1.0 || inter.height <= 1.0 || inter.area <= 4) continue;
       if (
         txt.role === 'tab-label' &&
-        isContainmentPair(btn.rect, txt.rect, inter.area) &&
+        isContainmentPair(rBtn, rTxt, inter.area) &&
         btn.normalizedLabel &&
         txt.normalizedLabel &&
         btn.normalizedLabel.includes(txt.normalizedLabel)

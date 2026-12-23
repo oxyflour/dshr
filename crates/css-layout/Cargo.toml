@@ -1,0 +1,20 @@
+[package]
+name = "dshr-css-layout"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+taffy = { version = "=0.9.0", default-features = false, features = [
+    "std",
+    "flexbox",
+    "grid",
+    "block_layout",
+    "calc",
+    "content_size",
+] }
+
+[lints]
+workspace = true

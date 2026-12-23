@@ -39,6 +39,12 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
+`M1.3-CL-01` · `done` · [P-0014](../proposal/0014-standalone-css-layout-engine.md) · [S-0004](../spec/0004-css-layout-engine.md) · [验证记录](../progress/m1.md#m13-cl-01--m13-cl-02--2026-12-23) · 路线 1 独立 CSS Layout 模块基座：补齐提案与规格文档，加固 `compat-gap-audit.mjs` 全小写哈希与前缀切片漏报，新建零 UI 依赖的 `crates/css-layout`（复用 `taffy 0.9.0` 的 `flexbox`/`grid`/`block_layout`/`calc`）与 44 用例测试套件，拆分 `crates/desktop/compat/react-css-layout.mjs` 并补齐单测。
+
+`M1.3-CL-02` · `done` · [P-0014](../proposal/0014-standalone-css-layout-engine.md) · [S-0004](../spec/0004-css-layout-engine.md) · [验证记录](../progress/m1.md#m13-cl-01--m13-cl-02--2026-12-23) · 依赖 `M1.3-CL-01`。在 `crates/desktop/src/react_css_layout.rs` 实现 GPUI 自定义 `CssLayoutElement` 接入 `Surface::render_on_inner`，补齐隐藏 GPUI 窗口真实排版集成测试；清退 `react-trajectory.mjs` 首批冗余布局覆写并收紧审计门禁；重建内嵌 bundle 并通过全量验证。
+
+`M1.3-CL-03` · `done` · [P-0014](../proposal/0014-standalone-css-layout-engine.md) · [S-0004](../spec/0004-css-layout-engine.md) · [验证记录](../progress/m1.md#m13-cl-03--sandbox-bbox-复核--2026-12-23) · 依赖 `M1.3-CL-02`。清理 `react-css.mjs` 旧双轨选择器索引（5 张正则表），补齐 `grid-template` 简写/`max-height: none`/`overflow: visible`/`clamp` 范围/`min(<px>, <n>d?vh)` 与 `0fr` 折叠，清退剩余冗余覆写（`66 → 53`、`DSH-ADAPT 15 → 14`，设置面板改由真实 `grid-template` 命名区域渲染），并通过全量 Rust/JS/内嵌测试与 Windows Sandbox 11 用例 15 帧 BBox `0` 违例复核。
+
 `M1.3-UI-01` · `done` · [P-0013](../proposal/0013-full-plugin-defined-ui.md) · [验证记录](../progress/m1.md#m13-ui-01-phase-1--2026-12-19) · Phase 1：共享已校验 `Archive` 与 `ReactHost` 资源/CSS/primitives/`vm.Script` 编译缓存，清理启动热点（预热 `UI_RUNTIME`、消除双次注册表扫描、移除启动期 eager 模型子进程、懒加载 `ui-chat` 额度提示），恢复统一 `ui-sidebar` 左栏树（接入 `ui-brand-official`、`ui-settings-general`、`ui-settings-account`、`ui-account-notifications`），接入 `ui-session-panel` 与 `ui-conversation` `conversation.session.header` 并删除 Rust `session_header_tabs`。
 
 `M1.3-UI-02` · `done` · [P-0013](../proposal/0013-full-plugin-defined-ui.md) · [验证记录](../progress/m1.md#m13-ui-02-phase-2--2026-12-19) · Phase 2：补齐 `react_host.rs` 窗口级指针捕获、`Geometry` 自动测量与 `matchMedia`/resize 响应式事件，接入 `ui-layout` + `ui-responsive` 与完整右侧栏（`ui-sidebar-right`、`ui-dockkit`、`ui-sidebar-files`、`ui-sidebar-terminal`、`ui-sidebar-browser`、`ui-subagent`、`ui-deliverables`、`ui-sidebar-documentpreview`），重型画布保留为 `nativeSlot` 叶子并删除 `workspace_panel.rs`、`child_panel.rs`、`react_review.rs` 业务 UI 壳。

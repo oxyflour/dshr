@@ -80,17 +80,10 @@ export function createTrajectoryClient(host, archive) {
     const tableScroll = props['data-trajectory-scroll'] !== undefined;
     const positioned = tableScroll || typeof props.onPointerMove === 'function' || typeof props.onPointerDown === 'function'
       || props['data-record-index'] !== undefined;
-    if (classes.some(name => ['eciBTa_root', 'eciBTa_ledger'].includes(name))) {
-      style = { ...style, flexDirection: 'column', flexGrow: true, heightFraction: null, minHeight: 0, fullWidth: true,
-        zIndex: null };
+    if (classes.includes('eciBTa_root')) {
+      style = { ...style, flexDirection: 'column', flexGrow: true, heightFraction: null, minHeight: 0, fullWidth: true };
     }
-    if (classes.some(name => ['Wd4N7W_root', 'tzG23a_root'].includes(name))) style = { ...style, zIndex: null };
-    if (classes.includes('xeixwq_overviewPreview')) style = { ...style, scroll: true };
-    if (classes.includes('xeixwq_split')) style = { ...style, flexDirection: 'row', minHeight: 0, flexGrow: true };
-    if (classes.includes('xeixwq_details')) style = { ...style, widthFraction: .4, maxWidth: 440, flexNone: true };
-    if (classes.includes('Wd4N7W_search')) style = { ...style, width: 164, flexNone: true };
     if (classes.includes('Wd4N7W_searchInput')) style = { ...style, flexGrow: true, minHeight: 22 };
-    if (classes.includes('Wd4N7W_toggle')) style = { ...style, flexDirection: 'row', alignItems: 'center', gap: 4, padding: [1, 5] };
     if (classes.includes('tzG23a_labels')) style = { ...style, width: 44, padding: [3, 4], flexNone: true, flexDirection: 'column', gap: 3 };
     if (classes.includes('tzG23a_track')) style = { ...style, flexGrow: true, clip: true };
     if (style?.['--trajectory-domain-width']) style = { ...style, fullWidth: false,
@@ -108,10 +101,9 @@ export function createTrajectoryClient(host, archive) {
     if (style?.['--trajectory-selection-left']) style = { ...style,
       leftFraction: fraction(style['--trajectory-selection-left']), widthFraction: fraction(style['--trajectory-selection-width']) };
     if (tableScroll) style = { ...style, flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: true };
-    if (['table', 'thead', 'tbody'].includes(tag)) style = { ...style, flexDirection: 'column', fullWidth: true };
-    if (tag === 'colgroup') return null;
-    if (tag === 'tr') style = { ...style, flexDirection: 'row', fullWidth: true, flexNone: true,
-      backgroundColor: props['data-selected'] && host.token('--dsw-alias-interactive-bg-selected') || undefined };
+    if (tag === 'tr' && props['data-selected']) {
+      style = { ...style, backgroundColor: host.token('--dsw-alias-interactive-bg-selected') || undefined };
+    }
     if (tag === 'th' || tag === 'td') {
       const event = classes.includes('xeixwq_event');
       const height = Number.parseFloat(style?.['--trajectory-virtual-spacer-height']);

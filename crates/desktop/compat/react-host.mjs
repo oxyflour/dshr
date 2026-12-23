@@ -1,5 +1,6 @@
 import { resolveSlotLabel } from './react-slots.mjs';
 import { createStyleEngine, color } from './react-css.mjs';
+import { normalizeNodeLayout, needsCssLayoutSolver, buildCssLayoutSpec } from './react-css-layout.mjs';
 import { inspectDesktopArchive, verifyRelease, verified, platform, Script } from './react-assets.mjs';
 import { runInNewContext } from 'node:vm';
 import * as React from 'react';
@@ -169,15 +170,21 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     if (typeof s.gridTemplateColumns === 'string') {
       const tracks = s.gridTemplateColumns.trim().match(/minmax\([^()]+\)|[\d.]+(?:px|fr)|auto/g);
       if (tracks?.length) s.gridTrackSizes = tracks;
+      s.gridTemplateColumnsRaw = s.gridTemplateColumns;
       delete s.gridTemplateColumns;
     }
     if (s.gridColumn !== undefined) {
       const col = Number.parseInt(String(s.gridColumn), 10);
       if (Number.isFinite(col) && col > 0) s.gridColumnIndex = col;
-      delete s.gridColumn;
+      s.gridColumn = String(s.gridColumn);
     }
-    if (s.gridRow !== undefined) delete s.gridRow;
-    if (s.order !== undefined) delete s.order;
+    if (s.gridRow !== undefined) s.gridRow = String(s.gridRow);
+    if (s.gridArea !== undefined) s.gridArea = String(s.gridArea);
+    if (s.order !== undefined) {
+      const ord = Number.parseInt(String(s.order), 10);
+      if (Number.isFinite(ord)) s.order = ord;
+      else delete s.order;
+    }
     return resolveColors(s);
   }
 
@@ -352,12 +359,24 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         for (const [k, v] of Object.entries(merged)) {
           if (v === null || v === undefined) delete merged[k];
         }
-        if (node.tag === 'ul' || node.tag === 'ol' || node.tag === 'li') {
-          merged.flexDirection ??= 'column';
-          if (merged.width === undefined && merged.widthFraction === undefined && merged.fullWidth === undefined) {
-            merged.fullWidth = true;
-          }
-          merged.minWidth ??= 0;
+        normalizeNodeLayout(node.tag, merged);
+        // When an explicit style overrides a CSS Grid container into flex layout
+        // (e.g. sets `flexDirection` without grid properties, or sets `gridColumns: null`),
+        // clear inherited CSS grid tracks/areas so `CssLayoutElement` does not re-enable grid mode.
+        const explicitDisablesGrid = effectiveExplicit.gridColumns === null;
+        const explicitSetsGrid = !explicitDisablesGrid && (
+          effectiveExplicit.gridColumns > 0
+          || Boolean(effectiveExplicit.gridTemplateColumnsRaw)
+          || Boolean(effectiveExplicit.gridTemplateRows)
+          || Boolean(effectiveExplicit.gridTemplateAreas)
+        );
+        if (explicitDisablesGrid || (!explicitSetsGrid && effectiveExplicit.flexDirection !== undefined)) {
+          delete merged.gridColumns;
+          delete merged.gridTemplateColumnsRaw;
+          delete merged.gridTemplateRows;
+          delete merged.gridTemplateAreas;
+          delete merged.gridAutoFlow;
+          if (merged.displayMode === 'grid') merged.displayMode = 'flex';
         }
         if (effectiveExplicit.padding !== undefined) {
           for (const side of ['paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
@@ -468,7 +487,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       const beforeChildStyles = children.map(c => c.style);
       const touchedDeepChildren = [];
       style = resolveHover(cssClasses, children, classesFor, variables, style);
-      applyChildren(cssClasses, children, classesFor, scope, style, variables, view.patchMode ? touchedDeepChildren : undefined);
+      applyChildren(cssClasses, children, classesFor, scope, style, variables, view.patchMode ? touchedDeepChildren : undefined, { preMatched: true });
       if (node.tag === 'div' && !style?.flexDirection && !style?.gridColumns && style?.fullWidth && style?.clip) {
         const flow = children.filter(c => !c.portal && c.style?.position !== 'absolute');
         if (flow.length >= 2 && flow.every(c => c.style?.flexDirection || c.style?.fullWidth)) {
@@ -506,10 +525,9 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         };
         for (const item of children) sizeContent(item, true);
       }
-      // DSH-ADAPT[session-actions] 会话悬浮按钮按宽度、外边距和间隔预留整排空间，避免标题把按钮挤成多行。
-      // 依赖锁定版 CSS 模块类名，升级时核对 wnFoaW_rowActions。
-      if (cssClasses?.includes('wnFoaW_rowActions') && children.length &&
-          children.every(child => child.tag === 'button' && Number.isFinite(child.style.width))) {
+      // Generic non-wrapping flex-none button row width reservation so siblings cannot squeeze icon buttons onto multiple lines.
+      if (style.flexDirection === 'row' && style.flexNone && style.width == null && style.flexWrap !== 'wrap' &&
+          children.length && children.every(child => child.tag === 'button' && Number.isFinite(child.style.width))) {
         const width = children.reduce((sum, { style }) => {
           const [all = 0, right = all, , left = right] = style.margin ?? [];
           return sum + style.width + left + right;
@@ -529,6 +547,23 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
           const size = node.zoomHidden ? { width: 0, height: 0 } : { width: width * scale, height: height * scale };
           style = { ...style, ...size, fullWidth: false, flexNone: true, marginLeftAuto: false };
           image.style = { ...image.style, ...size, fullWidth: false, flexNone: true };
+        }
+      }
+      if (needsCssLayoutSolver(style, children)) {
+        const containerSpec = buildCssLayoutSpec(style, node.tag);
+        if (containerSpec) {
+          style = { ...style, cssLayout: containerSpec };
+          for (let cidx = 0; cidx < children.length; cidx++) {
+            const c = children[cidx];
+            if (c.portal || c.style?.cssLayout) continue;
+            const childSpec = buildCssLayoutSpec(c.style, c.tag, { isLeaf: !c.children?.length });
+            if (childSpec) {
+              const copy = recomputedIds.has(c.id) ? c : { ...c };
+              copy.style = { ...c.style, cssLayout: childSpec };
+              children[cidx] = copy;
+              touchedDeepChildren.push(copy);
+            }
+          }
         }
       }
       if (view.patchMode) {

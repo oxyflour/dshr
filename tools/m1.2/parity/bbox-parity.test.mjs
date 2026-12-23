@@ -483,3 +483,46 @@ test('auditSingleSnapshot detects collapsed elements, empty icons, vertical text
   assert.ok(audit.violations.some(v => v.kind === 'text-overlap' && v.key === 'button:close-tab' && v.otherKey === 'tab-label:readme'));
   assert.ok(!audit.violations.some(v => v.kind === 'text-overlap' && v.key === 'button:对话' && v.otherKey === 'tab-label:对话'));
 });
+
+test('auditSingleSnapshot uses clippedRect for scrollableChild overlap checks', () => {
+  const snap = makeSnapshot('native', { case: '04' });
+  snap.boxes.push(
+    {
+      key: 'button:复制',
+      role: 'button',
+      label: '复制',
+      rect: { x: 438, y: 600, width: 28, height: 28 },
+      clippedRect: { x: 438, y: 600, width: 28, height: 4 },
+      visible: true,
+      interactive: true,
+      zLayer: 'base',
+      source: { scrollableChild: true },
+    },
+    {
+      key: 'control:composer.editor',
+      role: 'textbox',
+      label: 'Editor',
+      rect: { x: 428, y: 618, width: 712, height: 36 },
+      clippedRect: { x: 428, y: 618, width: 712, height: 36 },
+      visible: true,
+      interactive: true,
+      zLayer: 'base',
+    },
+  );
+  const cleanAudit = auditSingleSnapshot(snap);
+  assert.equal(cleanAudit.violations.filter(v => v.kind === 'overlap').length, 0);
+
+  snap.boxes.push({
+    key: 'button:real-overlap',
+    role: 'button',
+    label: '冲突按钮',
+    rect: { x: 440, y: 601, width: 20, height: 20 },
+    clippedRect: { x: 440, y: 601, width: 20, height: 10 },
+    visible: true,
+    interactive: true,
+    zLayer: 'base',
+    source: { scrollableChild: true },
+  });
+  const conflictAudit = auditSingleSnapshot(snap);
+  assert.ok(conflictAudit.violations.some(v => v.kind === 'overlap' && v.otherKey === 'button:real-overlap'));
+});

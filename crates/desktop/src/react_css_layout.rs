@@ -1,0 +1,920 @@
+use std::{cell::RefCell, rc::Rc};
+
+use dshr_css_layout::{
+    AvailableLimit, ComputedRect, CssLayoutStyle, DisplayMode, LayoutNodeInput, LayoutSolver,
+    LengthSpec,
+};
+use gpui::{
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Style, Window, point, px, size,
+};
+
+use super::Node;
+
+fn length_uses_calc(len: &Option<LengthSpec>) -> bool {
+    matches!(len, Some(LengthSpec::Calc { .. }))
+}
+
+fn style_uses_calc(style: &CssLayoutStyle) -> bool {
+    length_uses_calc(&style.width)
+        || length_uses_calc(&style.height)
+        || length_uses_calc(&style.min_width)
+        || length_uses_calc(&style.max_width)
+        || length_uses_calc(&style.min_height)
+        || length_uses_calc(&style.max_height)
+}
+
+/// True when a hosted node declares a `cssLayout` IR that requires the standalone
+/// `dshr-css-layout` Taffy 0.9.0 solver rather than GPUI's standard flex `Div`.
+pub(super) fn uses_css_layout(node: &Node) -> bool {
+    let Some(spec) = node.style.css_layout.as_ref() else {
+        return false;
+    };
+    if spec.display == Some(DisplayMode::None) || spec.display == Some(DisplayMode::Contents) {
+        return false;
+    }
+    if node.children.is_empty() {
+        return false;
+    }
+    if spec.grid_template_rows.is_some()
+        || spec.grid_template_areas.is_some()
+        || spec.grid_template_columns.is_some()
+        || spec.box_sizing == Some(dshr_css_layout::BoxSizingMode::ContentBox)
+        || style_uses_calc(spec)
+    {
+        return true;
+    }
+    if spec.display == Some(DisplayMode::Block) {
+        return true;
+    }
+    node.children.iter().any(|child| {
+        child.style.css_layout.as_ref().is_some_and(|child_spec| {
+            child_spec.grid_column.is_some()
+                || child_spec.grid_row.is_some()
+                || child_spec.grid_area.is_some()
+                || style_uses_calc(child_spec)
+        })
+    })
+}
+
+pub(super) struct CssLayoutChild {
+    pub(super) id: u32,
+    pub(super) style: CssLayoutStyle,
+    /// CSS stacking order used only for paint ordering (never reorders flow layout).
+    pub(super) z_index: i32,
+    /// Optional unstretched element used only for intrinsic measurement during
+    /// `request_layout` / `solve_live` when `element` fills the solved cell height.
+    pub(super) measure_element: Option<AnyElement>,
+    pub(super) element: AnyElement,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct IntrinsicMeasure {
+    min_w: f32,
+    max_w: f32,
+    max_h: f32,
+}
+
+struct CssLayoutState {
+    container_style: CssLayoutStyle,
+    children: Vec<CssLayoutChild>,
+    intrinsics: Vec<IntrinsicMeasure>,
+    rects: Vec<(usize, ComputedRect)>,
+}
+
+/// Custom GPUI `Element` backed by the standalone `dshr-css-layout` solver.
+///
+/// External chrome (background, borders, radii, shadows, focus/hover, events)
+/// stays on the outer `element_box` div; `CssLayoutElement` owns full CSS
+/// Block/Flex/Grid/Calc geometry and child placement inside it.
+pub(super) struct CssLayoutElement {
+    root_id: u32,
+    clip: bool,
+    state: Rc<RefCell<CssLayoutState>>,
+}
+
+impl CssLayoutElement {
+    pub(super) fn new(
+        root_id: u32,
+        container_style: CssLayoutStyle,
+        clip: bool,
+        children: Vec<CssLayoutChild>,
+    ) -> Self {
+        Self {
+            root_id,
+            clip,
+            state: Rc::new(RefCell::new(CssLayoutState {
+                container_style,
+                children,
+                intrinsics: Vec::new(),
+                rects: Vec::new(),
+            })),
+        }
+    }
+
+    fn build_input(root_id: u32, container_style: CssLayoutStyle, children: &[CssLayoutChild]) -> LayoutNodeInput {
+        let children = children
+            .iter()
+            .map(|child| {
+                let mut child_style = child.style.clone();
+                // Mark direct children as solver leaves so Taffy queries intrinsic
+                // dimensions from our pre-measured or live GPUI leaf callbacks.
+                // GPUI's `layout_as_root` / `prepaint_as_root` already include each
+                // child's own `padding` and `border`, so clear them here to prevent double-counting.
+                child_style.is_leaf = true;
+                child_style.padding = None;
+                child_style.border = None;
+                LayoutNodeInput {
+                    id: child.id,
+                    style: child_style,
+                    children: Vec::new(),
+                }
+            })
+            .collect();
+        LayoutNodeInput {
+            id: root_id,
+            style: container_style,
+            children,
+        }
+    }
+
+    fn to_available_limit(space: AvailableSpace) -> AvailableLimit {
+        match space {
+            AvailableSpace::Definite(px) => AvailableLimit::Definite(f32::from(px)),
+            AvailableSpace::MinContent => AvailableLimit::MinContent,
+            AvailableSpace::MaxContent => AvailableLimit::MaxContent,
+        }
+    }
+
+    fn to_gpui_available(limit: AvailableLimit) -> AvailableSpace {
+        match limit {
+            AvailableLimit::Definite(v) => AvailableSpace::Definite(px(v)),
+            AvailableLimit::MinContent => AvailableSpace::MinContent,
+            AvailableLimit::MaxContent => AvailableSpace::MaxContent,
+        }
+    }
+
+    /// Pure intrinsic solve safe to run inside `Window::request_measured_layout`'s
+    /// closure, where GPUI has temporarily taken `window.layout_engine` and must
+    /// not be re-entered with `AnyElement::layout_as_root`.
+    fn solve_intrinsic(
+        root_id: u32,
+        state: &CssLayoutState,
+        avail_w: AvailableLimit,
+        avail_h: AvailableLimit,
+    ) -> (f32, f32) {
+        let mut container_style = state.container_style.clone();
+        if let AvailableLimit::Definite(w) = avail_w
+            && matches!(
+                container_style.width,
+                Some(LengthSpec::Px { .. } | LengthSpec::Percent { .. })
+            )
+        {
+            container_style.width = Some(LengthSpec::px(w));
+        }
+        if let AvailableLimit::Definite(h) = avail_h
+            && matches!(
+                container_style.height,
+                Some(LengthSpec::Px { .. } | LengthSpec::Percent { .. })
+            )
+        {
+            container_style.height = Some(LengthSpec::px(h));
+        }
+        let input = Self::build_input(root_id, container_style, &state.children);
+        let id_to_idx: std::collections::HashMap<u32, usize> = state
+            .children
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.id, i))
+            .collect();
+        let solved = LayoutSolver::solve(&input, (avail_w, avail_h), &mut |req| {
+            let Some(&idx) = id_to_idx.get(&req.node_id) else {
+                return (0.0, 0.0);
+            };
+            let intr = state.intrinsics.get(idx).copied().unwrap_or_default();
+            let w = req.known_width.unwrap_or_else(|| match req.available_width {
+                AvailableLimit::MinContent => intr.min_w,
+                _ => intr.max_w,
+            });
+            let h = req.known_height.unwrap_or(intr.max_h);
+            (w, h)
+        });
+        solved.root_size()
+    }
+
+    /// Live solve run during `Element::prepaint`, where `window.layout_engine` is
+    /// available again so child elements can be measured with real GPUI constraints.
+    fn solve_live(
+        root_id: u32,
+        state: &mut CssLayoutState,
+        final_w: f32,
+        final_h: f32,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let mut container_style = state.container_style.clone();
+        container_style.width = Some(LengthSpec::px(final_w));
+        container_style.height = Some(LengthSpec::px(final_h));
+        container_style.min_width = None;
+        container_style.max_width = None;
+        container_style.min_height = None;
+        container_style.max_height = None;
+        container_style.border = None;
+        container_style.margin = None;
+        container_style.position = None;
+        container_style.inset = None;
+        let input = Self::build_input(root_id, container_style, &state.children);
+        let id_to_idx: std::collections::HashMap<u32, usize> = state
+            .children
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.id, i))
+            .collect();
+        let solved = LayoutSolver::solve(
+            &input,
+            (AvailableLimit::Definite(final_w), AvailableLimit::Definite(final_h)),
+            &mut |req| {
+                let Some(&idx) = id_to_idx.get(&req.node_id) else {
+                    return (0.0, 0.0);
+                };
+                let w_space = req
+                    .known_width
+                    .map_or_else(|| Self::to_gpui_available(req.available_width), |w| AvailableSpace::Definite(px(w)));
+                let h_space = req
+                    .known_height
+                    .map_or_else(|| Self::to_gpui_available(req.available_height), |h| AvailableSpace::Definite(px(h)));
+                let measured = {
+                    let child = &mut state.children[idx];
+                    let target = child.measure_element.as_mut().unwrap_or(&mut child.element);
+                    target.layout_as_root(size(w_space, h_space), window, cx)
+                };
+                (
+                    req.known_width.unwrap_or_else(|| f32::from(measured.width)),
+                    req.known_height.unwrap_or_else(|| f32::from(measured.height)),
+                )
+            },
+        );
+        let mut rects = Vec::with_capacity(state.children.len());
+        let ordered = solved.ordered_children(root_id);
+        for &child_id in ordered {
+            if let (Some(&idx), Some(rect)) = (id_to_idx.get(&child_id), solved.rect(child_id)) {
+                rects.push((idx, rect));
+            }
+        }
+        state.rects = rects;
+    }
+}
+
+impl Element for CssLayoutElement {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let root_id = self.root_id;
+        let state = self.state.clone();
+        let mut gpui_style = Style::default();
+        {
+            let mut state_ref = self.state.borrow_mut();
+            if matches!(
+                state_ref.container_style.width,
+                Some(LengthSpec::Px { .. } | LengthSpec::Percent { .. })
+            ) {
+                gpui_style.size.width = gpui::relative(1.0).into();
+            }
+            if matches!(
+                state_ref.container_style.height,
+                Some(LengthSpec::Px { .. } | LengthSpec::Percent { .. })
+            ) {
+                // Outer `element_box` already applies explicit px/% height and borders;
+                // fill its inner content box instead of re-applying border-box height.
+                gpui_style.size.height = gpui::relative(1.0).into();
+            }
+            // Pre-measure children while `window.layout_engine` is available so
+            // `request_measured_layout` never re-enters `layout_as_root`.
+            let intrinsics = state_ref
+                .children
+                .iter_mut()
+                .map(|child| {
+                    let target = child.measure_element.as_mut().unwrap_or(&mut child.element);
+                    if let Some(LengthSpec::Px { value: w }) = child.style.width {
+                        let measured = target.layout_as_root(
+                            size(AvailableSpace::Definite(px(w)), AvailableSpace::MaxContent),
+                            window,
+                            cx,
+                        );
+                        IntrinsicMeasure {
+                            min_w: w,
+                            max_w: f32::from(measured.width),
+                            max_h: f32::from(measured.height),
+                        }
+                    } else {
+                        let max_s = target.layout_as_root(
+                            size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                            window,
+                            cx,
+                        );
+                        let min_s = target.layout_as_root(
+                            size(AvailableSpace::MinContent, AvailableSpace::MaxContent),
+                            window,
+                            cx,
+                        );
+                        IntrinsicMeasure {
+                            min_w: f32::from(min_s.width),
+                            max_w: f32::from(max_s.width),
+                            max_h: f32::from(max_s.height),
+                        }
+                    }
+                })
+                .collect();
+            state_ref.intrinsics = intrinsics;
+        }
+        let layout_id = window.request_measured_layout(
+            gpui_style,
+            move |known, available, _window, _cx| {
+                let avail_w = known
+                    .width
+                    .map_or_else(|| Self::to_available_limit(available.width), |w| AvailableLimit::Definite(f32::from(w)));
+                let avail_h = known
+                    .height
+                    .map_or_else(|| Self::to_available_limit(available.height), |h| AvailableLimit::Definite(f32::from(h)));
+                let state = state.borrow();
+                let (rw, rh) = Self::solve_intrinsic(root_id, &state, avail_w, avail_h);
+                size(px(rw), px(rh))
+            },
+        );
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let mut state = self.state.borrow_mut();
+        let final_w = f32::from(bounds.size.width);
+        let final_h = f32::from(bounds.size.height);
+        Self::solve_live(self.root_id, &mut state, final_w, final_h, window, cx);
+        let rects = state.rects.clone();
+        let run = |window: &mut Window| {
+            for (idx, rect) in rects {
+                let origin = bounds.origin + point(px(rect.x), px(rect.y));
+                let avail = size(px(rect.width), px(rect.height)).map(AvailableSpace::Definite);
+                state.children[idx]
+                    .element
+                    .prepaint_as_root(origin, avail, window, cx);
+            }
+        };
+        if self.clip {
+            window.with_content_mask(Some(ContentMask { bounds }), run);
+        } else {
+            run(window);
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let mut state = self.state.borrow_mut();
+        let mut paint_order: Vec<(i32, usize, usize)> = state
+            .rects
+            .iter()
+            .enumerate()
+            .map(|(layout_pos, (idx, _))| (state.children[*idx].z_index, layout_pos, *idx))
+            .collect();
+        paint_order.sort_by_key(|(z, layout_pos, _)| (*z, *layout_pos));
+        let indices: Vec<usize> = paint_order.into_iter().map(|(_, _, idx)| idx).collect();
+        let run = |window: &mut Window| {
+            for idx in indices {
+                state.children[idx].element.paint(window, cx);
+            }
+        };
+        if self.clip {
+            window.with_content_mask(Some(ContentMask { bounds }), run);
+        } else {
+            run(window);
+        }
+    }
+}
+
+impl IntoElement for CssLayoutElement {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+    use std::rc::Rc;
+
+    use gpui::{
+        AnyWindowHandle, Context, Entity, ScrollHandle, Window, WindowBounds, WindowOptions, div,
+        prelude::*,
+    };
+    use serde_json::json;
+
+    use super::*;
+    use crate::conversation::Conversation;
+    use crate::conversation::react_host::{EventHandler, Presentation, Surface};
+
+    struct LayoutProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+        probes: HashMap<u32, ScrollHandle>,
+        width: f32,
+        height: f32,
+    }
+
+    impl gpui::Render for LayoutProbeView {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let tree = &self.tree;
+            let probes = &self.probes;
+            let width = self.width;
+            let height = self.height;
+            self.host.update(cx, |_, host_cx| {
+                let owner = host_cx.entity();
+                let present = |node: &Node| Presentation {
+                    bounds_probe: probes.get(&node.id),
+                    ..Default::default()
+                };
+                let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+                div()
+                    .w(px(width))
+                    .h(px(height))
+                    .flex()
+                    .flex_col()
+                    .child(
+                        Surface {
+                            namespace: "css-layout-test",
+                            show_portals: false,
+                            inline_text: false,
+                            omit_native_slot: None,
+                            markdown: None,
+                            present: &present,
+                            on_event,
+                        }
+                        .render_on(tree, &owner, host_cx),
+                    )
+            })
+        }
+    }
+
+    fn run_in_hidden_window(
+        tree: Node,
+        width: f32,
+        height: f32,
+        probe_ids: &[u32],
+        check: impl FnOnce(&HashMap<u32, Bounds<Pixels>>) + Send + 'static,
+    ) {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let workspace = root.path().join("workspace");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&workspace).unwrap();
+        let probes: HashMap<u32, ScrollHandle> =
+            probe_ids.iter().map(|&id| (id, ScrollHandle::new())).collect();
+        let ids: Vec<u32> = probe_ids.to_vec();
+        let (tx, rx) = std::sync::mpsc::channel();
+        gpui::Application::new()
+            .with_assets(rok_ui::prelude::Assets)
+            .run(move |app| {
+                rok_ui::init(app);
+                crate::conversation::code_highlights::CodeHighlights::install(app);
+                let bounds = Bounds::new(point(px(0.), px(0.)), size(px(width), px(height)));
+                let host =
+                    app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+                let window = app
+                    .open_window(
+                        WindowOptions {
+                            window_bounds: Some(WindowBounds::Windowed(bounds)),
+                            show: false,
+                            focus: false,
+                            ..Default::default()
+                        },
+                        |_, cx| {
+                            cx.new(|_| LayoutProbeView {
+                                host: host.clone(),
+                                tree,
+                                probes: probes.clone(),
+                                width,
+                                height,
+                            })
+                        },
+                    )
+                    .expect("open hidden window");
+                let handle: AnyWindowHandle = window.into();
+                handle
+                    .update(app, |_, window, cx| {
+                        window.draw(cx).clear();
+                    })
+                    .unwrap();
+                let measured: HashMap<u32, Bounds<Pixels>> = ids
+                    .into_iter()
+                    .map(|id| (id, probes[&id].bounds()))
+                    .collect();
+                let _ = tx.send(measured);
+                app.quit();
+            });
+        let measured = rx.recv().unwrap();
+        check(&measured);
+    }
+
+    fn assert_close(actual: Pixels, expected: f32, label: &str) {
+        let a = f32::from(actual);
+        assert!(
+            (a - expected).abs() <= 1.0,
+            "{label}: expected {expected}, got {a}"
+        );
+    }
+
+    #[test]
+    fn css_layout_element_renders_grid_areas_and_mixed_tracks_in_gpui_window() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 1,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "fullWidth": true,
+                "height": 300.0,
+                "cssLayout": {
+                    "display": "grid",
+                    "width": { "kind": "percent", "value": 1.0 },
+                    "height": { "kind": "px", "value": 300.0 },
+                    "gridTemplateColumns": "120px 1fr",
+                    "gridTemplateRows": "36px 1fr",
+                    "gridTemplateAreas": "\"nav header\" \"nav body\""
+                }
+            },
+            "children": [
+                {
+                    "id": 2,
+                    "tag": "div",
+                    "events": [],
+                    "style": { "cssLayout": { "gridArea": "nav" } },
+                    "children": []
+                },
+                {
+                    "id": 3,
+                    "tag": "div",
+                    "events": [],
+                    "style": { "cssLayout": { "gridArea": "header" } },
+                    "children": []
+                },
+                {
+                    "id": 4,
+                    "tag": "div",
+                    "events": [],
+                    "style": { "cssLayout": { "gridArea": "body" } },
+                    "children": []
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 520.0, 300.0, &[2, 3, 4], |m| {
+            assert_close(m[&2].origin.x, 0.0, "nav.x");
+            assert_close(m[&2].origin.y, 0.0, "nav.y");
+            assert_close(m[&2].size.width, 120.0, "nav.w");
+            assert_close(m[&2].size.height, 300.0, "nav.h");
+
+            assert_close(m[&3].origin.x, 120.0, "header.x");
+            assert_close(m[&3].origin.y, 0.0, "header.y");
+            assert_close(m[&3].size.width, 400.0, "header.w");
+            assert_close(m[&3].size.height, 36.0, "header.h");
+
+            assert_close(m[&4].origin.x, 120.0, "body.x");
+            assert_close(m[&4].origin.y, 36.0, "body.y");
+            assert_close(m[&4].size.width, 400.0, "body.w");
+            assert_close(m[&4].size.height, 264.0, "body.h");
+        });
+    }
+
+    #[test]
+    fn css_layout_element_resolves_mixed_calc_and_order_in_gpui_window() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 10,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "fullWidth": true,
+                "height": 120.0,
+                "cssLayout": {
+                    "display": "flex",
+                    "flexDirection": "row",
+                    "width": { "kind": "percent", "value": 1.0 },
+                    "height": { "kind": "px", "value": 120.0 }
+                }
+            },
+            "children": [
+                {
+                    "id": 11,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "cssLayout": {
+                            "order": 2,
+                            "width": { "kind": "calc", "percent": 1.0, "px": -40.0 },
+                            "height": { "kind": "px", "value": 40.0 }
+                        }
+                    },
+                    "children": []
+                },
+                {
+                    "id": 12,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "cssLayout": {
+                            "order": 1,
+                            "width": { "kind": "px", "value": 40.0 },
+                            "height": { "kind": "px", "value": 40.0 },
+                            "flexShrink": 0.0
+                        }
+                    },
+                    "children": []
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 440.0, 120.0, &[11, 12], |m| {
+            // order: 1 (id 12) comes first at x=0, width=40; order: 2 (id 11) follows at x=40, width=calc(100%-40px)=400.
+            assert_close(m[&12].origin.x, 0.0, "first.x");
+            assert_close(m[&12].size.width, 40.0, "first.w");
+            assert_close(m[&11].origin.x, 40.0, "second.x");
+            assert_close(m[&11].size.width, 400.0, "second.w");
+        });
+    }
+
+    #[test]
+    fn css_layout_element_avoids_double_border_inset_in_gpui_window() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 20,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "width": 204.0,
+                "height": 104.0,
+                "borderWidth": 2.0,
+                "borderColor": 0xff0000ffu32,
+                "cssLayout": {
+                    "display": "grid",
+                    "width": { "kind": "px", "value": 204.0 },
+                    "height": { "kind": "px", "value": 104.0 },
+                    "border": { "top": 2.0, "right": 2.0, "bottom": 2.0, "left": 2.0 },
+                    "gridTemplateColumns": "1fr 1fr"
+                }
+            },
+            "children": [
+                {
+                    "id": 21,
+                    "tag": "div",
+                    "events": [],
+                    "style": { "cssLayout": {} },
+                    "children": []
+                },
+                {
+                    "id": 22,
+                    "tag": "div",
+                    "events": [],
+                    "style": { "cssLayout": {} },
+                    "children": []
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 204.0, 104.0, &[21, 22], |m| {
+            // Outer element_box owns the 2px border on all sides, leaving 200x100 for the two 1fr columns.
+            assert_close(m[&21].origin.x, 2.0, "col1.x");
+            assert_close(m[&21].origin.y, 2.0, "col1.y");
+            assert_close(m[&21].size.width, 100.0, "col1.w");
+            assert_close(m[&21].size.height, 100.0, "col1.h");
+
+            assert_close(m[&22].origin.x, 102.0, "col2.x");
+            assert_close(m[&22].origin.y, 2.0, "col2.y");
+            assert_close(m[&22].size.width, 100.0, "col2.w");
+            assert_close(m[&22].size.height, 100.0, "col2.h");
+        });
+    }
+
+    #[test]
+    fn z_index_does_not_reorder_normal_flow_children_in_css_layout() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 30,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "fullWidth": true,
+                "height": 80.0,
+                "cssLayout": {
+                    "display": "grid",
+                    "gridTemplateColumns": "60px 60px",
+                    "width": { "kind": "percent", "value": 1.0 },
+                    "height": { "kind": "px", "value": 80.0 }
+                }
+            },
+            "children": [
+                {
+                    "id": 31,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "zIndex": 10,
+                        "width": 60.0,
+                        "height": 40.0,
+                        "cssLayout": {
+                            "width": { "kind": "px", "value": 60.0 },
+                            "height": { "kind": "px", "value": 40.0 },
+                            "flexShrink": 0.0
+                        }
+                    },
+                    "children": []
+                },
+                {
+                    "id": 32,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "zIndex": 1,
+                        "width": 60.0,
+                        "height": 40.0,
+                        "cssLayout": {
+                            "width": { "kind": "px", "value": 60.0 },
+                            "height": { "kind": "px", "value": 40.0 },
+                            "flexShrink": 0.0
+                        }
+                    },
+                    "children": []
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 200.0, 80.0, &[31, 32], |m| {
+            // CSS z-index affects paint order only; DOM/flow order keeps id 31 at x=0 and id 32 at x=60.
+            assert_close(m[&31].origin.x, 0.0, "first.x");
+            assert_close(m[&32].origin.x, 60.0, "second.x");
+        });
+    }
+
+    #[test]
+    fn css_layout_element_shrink_wraps_auto_width_grid_in_gpui_window() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 40,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "flexDirection": "row",
+                "fullWidth": true,
+                "height": 40.0
+            },
+            "children": [
+                {
+                    "id": 41,
+                    "tag": "span",
+                    "events": [],
+                    "style": {
+                        "clip": true,
+                        "cssLayout": {
+                            "display": "grid",
+                            "gridTemplateColumns": "1fr",
+                            "overflowX": "hidden"
+                        }
+                    },
+                    "children": [
+                        {
+                            "id": 42,
+                            "tag": "span",
+                            "events": [],
+                            "style": { "width": 28.0, "height": 28.0, "cssLayout": { "width": { "kind": "px", "value": 28.0 }, "height": { "kind": "px", "value": 28.0 } } },
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": 43,
+                    "tag": "span",
+                    "events": [],
+                    "style": {
+                        "clip": true,
+                        "cssLayout": {
+                            "display": "grid",
+                            "gridTemplateColumns": "0fr",
+                            "overflowX": "hidden"
+                        }
+                    },
+                    "children": [
+                        {
+                            "id": 44,
+                            "tag": "span",
+                            "events": [],
+                            "style": { "width": 40.0, "height": 28.0, "cssLayout": { "width": { "kind": "px", "value": 40.0 }, "height": { "kind": "px", "value": 28.0 } } },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 300.0, 40.0, &[41, 43], |m| {
+            assert_close(m[&41].size.width, 28.0, "open_grid.w");
+            assert_close(m[&43].size.width, 0.0, "collapsed_grid.w");
+        });
+    }
+
+    #[test]
+    fn css_layout_element_does_not_double_count_child_padding() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 50,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "flexDirection": "row",
+                "fullWidth": true,
+                "height": 40.0
+            },
+            "children": [
+                {
+                    "id": 51,
+                    "tag": "span",
+                    "events": [],
+                    "style": {
+                        "clip": true,
+                        "cssLayout": {
+                            "display": "grid",
+                            "gridTemplateColumns": "1fr",
+                            "overflowX": "hidden"
+                        }
+                    },
+                    "children": [
+                        {
+                            "id": 52,
+                            "tag": "span",
+                            "events": [],
+                            "style": {
+                                "flexDirection": "row",
+                                "paddingLeft": 6.0,
+                                "paddingRight": 6.0,
+                                "cssLayout": {
+                                    "display": "flex",
+                                    "flexDirection": "row",
+                                    "padding": {
+                                        "top": { "kind": "px", "value": 0.0 },
+                                        "right": { "kind": "px", "value": 6.0 },
+                                        "bottom": { "kind": "px", "value": 0.0 },
+                                        "left": { "kind": "px", "value": 6.0 }
+                                    }
+                                }
+                            },
+                            "children": [
+                                {
+                                    "id": 53,
+                                    "tag": "span",
+                                    "events": [],
+                                    "style": { "width": 16.0, "height": 16.0 },
+                                    "children": []
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 300.0, 40.0, &[51, 52], |m| {
+            // 6 + 16 + 6 = 28px (must NOT double-count child padding to 40px).
+            assert_close(m[&51].size.width, 28.0, "grid.w");
+            assert_close(m[&52].size.width, 28.0, "child.w");
+        });
+    }
+}

@@ -685,7 +685,7 @@ test('CSS audit reports skipped selectors, dropped properties, unparsed values, 
   const audited = createStyleEngine([], () => ctx, { audit: true });
   audited.addSheet([
     '.card::before{content:"";position:absolute}',
-    '.card{aspect-ratio:16/9;cursor:pointer;backdrop-filter:blur(8px);width:calc(100% - 12px);color:var(--missing-token)}',
+    '.card{float:left;aspect-ratio:16/9;cursor:pointer;backdrop-filter:blur(8px);width:calc(100% * 50%);color:var(--missing-token)}',
   ].join(''));
   const node = { id: 1, tag: 'div', classes: ['card'], attrs: {} };
   audited.beginFrame();
@@ -697,7 +697,8 @@ test('CSS audit reports skipped selectors, dropped properties, unparsed values, 
   const report = audited.getAuditReport();
   assert.equal(report.sheetsScanned, 1);
   assert.ok(report.skippedSelectors.some(item => item.reason === 'pseudo-element'));
-  assert.ok(report.droppedProperties.some(item => item.property === 'aspect-ratio' && item.category === 'layout'));
+  assert.ok(report.droppedProperties.some(item => item.property === 'float' && item.category === 'layout'));
+  assert.ok(!report.droppedProperties.some(item => item.property === 'aspect-ratio'));
   assert.ok(report.droppedProperties.some(item => item.property === 'backdrop-filter' && item.category === 'visual'));
   assert.ok(report.droppedProperties.some(item => item.property === 'cursor' && item.category === 'benign'));
   assert.ok(report.unparsedValues.some(item => item.property === 'width'));
@@ -811,4 +812,34 @@ test('nested var() fallback with clamp/calc evaluates upstream composer max-widt
   assert.equal(css.matchRulesWithVars({ tag: 'div', classes: ['card'], attrs: {} }, [], [], 0, 1, customVars).style.maxWidth, 712);
   view.cssVariables['--dsh-conversation-column-width'] = '1289px';
   assert.equal(css.matchRulesWithVars({ tag: 'div', classes: ['card'], attrs: {} }, [], [], 0, 1, customVars).style.maxWidth, 856.96);
+});
+
+test('CSS supports grid-template shorthand, max-height none, overflow visible, and clamp width range', () => {
+  const css = createStyleEngine();
+  css.addSheet(`
+    .panel { display: grid; grid-template: "title header""nav options"minmax(0,1fr)/212px minmax(0,1fr); }
+    .body { max-height: 400px; overflow: auto; }
+    .expanded { max-height: none; overflow: visible; }
+    .details { width: clamp(320px, 38%, 440px); }
+  `);
+  const panel = css.matchRules({ tag: 'div', classes: ['panel'], attrs: {} });
+  assert.equal(panel.gridTemplateAreas, '"title header" "nav options"');
+  assert.equal(panel.gridTemplateRows, 'auto minmax(0,1fr)');
+  assert.equal(panel.gridTemplateColumnsRaw, '212px minmax(0,1fr)');
+
+  const expanded = css.matchRules({ tag: 'div', classes: ['body', 'expanded'], attrs: {} });
+  assert.equal(expanded.maxHeight, undefined);
+  assert.equal(expanded.scroll, false);
+  assert.equal(expanded.clip, false);
+
+  css.addSheet(`.cappedVh { max-height: min(400px, 50vh); overflow-y: auto; }`);
+  const cappedVh = css.matchRules({ tag: 'div', classes: ['cappedVh'], attrs: {} });
+  assert.equal(cappedVh.maxHeight, 400);
+  assert.equal(cappedVh.scroll, true);
+
+  const details = css.matchRules({ tag: 'div', classes: ['details'], attrs: {} });
+  assert.equal(details.minWidth, 320);
+  assert.equal(details.widthFraction, 0.38);
+  assert.equal(details.maxWidth, 440);
+  assert.equal(details.width, undefined);
 });

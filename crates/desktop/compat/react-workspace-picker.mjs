@@ -141,7 +141,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
     return jsx('div', {
       'data-dshr-seat': sessionHeaderSeat,
       className: hideChrome ? 'an3WzG_header an3WzG_headerBlank' : 'an3WzG_header',
-      style: { flexDirection: 'column', fullWidth: true, paddingRight: 12 },
+      style: { flexDirection: 'column', fullWidth: true },
       children: jsx('div', { 'data-dshr-seat': titleSeat, style: { flexDirection: 'column', fullWidth: true }, children: headerNode }),
     });
   }

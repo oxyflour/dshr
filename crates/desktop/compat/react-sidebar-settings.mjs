@@ -118,27 +118,15 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       }, key);
     }
     if (props['data-shortcut-modal'] === 'settings') {
-      const [title, nav, header, options] = props.children;
-      const column = (children, style) => jsx('div', {
-        style: { flexDirection: 'column', minHeight: 0, heightFraction: 1, clip: true, ...style },
-        children,
-      });
+      // Render `.AnXs9G_panel` directly via upstream CSS `grid-template` named areas
+      // solved by the standalone `dshr-css-layout` Taffy 0.9.0 engine.
       return jsx(tag, {
         ...props,
         style: {
           ...props.style,
-          flexDirection: 'row',
           overflow: 'hidden',
           clip: true,
         },
-        children: [
-          column([title, nav], { width: 212, flexNone: true }),
-          column([header, React.isValidElement(options)
-            ? React.cloneElement(options, {
-              style: { ...options.props?.style, flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: true, fullWidth: true },
-            })
-            : options], { flexGrow: true, minWidth: 0 }),
-        ],
       }, key);
     }
     if (props.className === 'AnXs9G_close') return jsx(tag, { ...props, 'aria-label': t('close') }, key);

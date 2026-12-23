@@ -276,40 +276,136 @@ function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
   });
 }
 
-function scanCompatOverrides() {
-  const files = readdirSync(COMPAT_DIR).filter(f => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).sort();
+const NON_HASHED_PREFIXES = new Set([
+  'cordis',
+  'react',
+  'dshr',
+  'module',
+  'object',
+  'window',
+  'global',
+  'system',
+  'native',
+  'client',
+  'server',
+  'socket',
+  'cursor',
+  'anchor',
+  'button',
+  'dialog',
+  'stream',
+  'string',
+  'number',
+  'scroll',
+  'border',
+  'margin',
+  'shadow',
+  'status',
+  'toggle',
+  'select',
+  'option',
+  'filter',
+  'layout',
+  'search',
+  'submit',
+  'cancel',
+  'header',
+  'footer',
+  'action',
+  'target',
+  'source',
+  'offset',
+  'height',
+  'inline',
+  'hidden',
+  'active',
+  'static',
+  'shared',
+  'custom',
+  'plugin',
+  'editor',
+  'reader',
+  'writer',
+  'loader',
+  'parser',
+  'mapper',
+  'worker',
+  'vendor',
+  'assets',
+  'config',
+  'events',
+  'styles',
+  'themes',
+]);
+
+export function scanCompatOverrideLines(file, lines) {
   const hashedOverrides = [];
+  const hashedPrefixOverrides = [];
   const dshAdapts = [];
   const nullFallbacks = [];
   const adaptRe = /DSH-ADAPT\[([^\]]+)\]\s*(.*)/;
   const nullFallbackRe = /\?\?\s*\(\(\)\s*=>\s*null\)/;
 
-  for (const file of files) {
-    const lines = readFileSync(join(COMPAT_DIR, file), 'utf8').split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const adapt = adaptRe.exec(line);
-      if (adapt) dshAdapts.push({ file, line: i + 1, tag: adapt[1], note: adapt[2].trim() });
-      if (line.trimStart().startsWith('//')) continue;
-      if (nullFallbackRe.test(line)) nullFallbacks.push({ file, line: i + 1, text: line.trim() });
-      const seen = new Set();
-      for (const re of [
-        /['"`](-?[A-Za-z0-9]{5,7}_[a-z][A-Za-z0-9]*)['"`]/g,
-        /(?<![A-Za-z0-9_])([A-Za-z0-9]{6}_[a-z][A-Za-z0-9]*)\s*:/g,
-      ]) {
-        for (const m of line.matchAll(re)) {
-          const sel = m[1];
-          const prefix = sel.split('_')[0];
-          if (seen.has(sel) || !/[A-Z0-9]/.test(prefix) || /^[a-z]+$/.test(prefix)) continue;
-          seen.add(sel);
-          hashedOverrides.push({ file, line: i + 1, selector: sel });
-        }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const adapt = adaptRe.exec(line);
+    if (adapt) dshAdapts.push({ file, line: i + 1, tag: adapt[1], note: adapt[2].trim() });
+    if (line.trimStart().startsWith('//')) continue;
+    if (nullFallbackRe.test(line)) nullFallbacks.push({ file, line: i + 1, text: line.trim() });
+    const seen = new Set();
+    const hasClassContext = /\b(?:className|classes)\b/.test(line);
+    for (const re of [
+      /['"`](-?[A-Za-z0-9]{5,7}_[a-z][A-Za-z0-9]*)['"`]/g,
+      /(?<![A-Za-z0-9_])([A-Za-z0-9]{6}_[a-z][A-Za-z0-9]*)\s*:/g,
+    ]) {
+      for (const m of line.matchAll(re)) {
+        const sel = m[1];
+        const parts = sel.split('_');
+        const prefix = parts[0].replace(/^-/, '');
+        const suffix = parts.slice(1).join('_');
+        if (seen.has(sel)) continue;
+        const hasUpperOrDigit = /[A-Z0-9]/.test(prefix);
+        const isLowercaseCssHash = /^[a-z]{6}$/.test(prefix) &&
+          !NON_HASHED_PREFIXES.has(prefix) &&
+          (/[A-Z]/.test(suffix) || hasClassContext);
+        if (!hasUpperOrDigit && !isLowercaseCssHash) continue;
+        if (/^[a-z]+$/.test(prefix) && !isLowercaseCssHash) continue;
+        seen.add(sel);
+        hashedOverrides.push({ file, line: i + 1, selector: sel });
       }
     }
+    const seenPrefix = new Set();
+    for (const m of line.matchAll(/['"`]([A-Za-z0-9]{5,7}_)['"`]/g)) {
+      const prefix = m[1];
+      if (seenPrefix.has(prefix) || !/[A-Z0-9]/.test(prefix)) continue;
+      seenPrefix.add(prefix);
+      hashedPrefixOverrides.push({ file, line: i + 1, selector: prefix });
+    }
+  }
+  return { hashedOverrides, hashedPrefixOverrides, dshAdapts, nullFallbacks };
+}
+
+export function scanCompatOverrides(compatDir = COMPAT_DIR) {
+  const files = readdirSync(compatDir).filter(f => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).sort();
+  const hashedOverrides = [];
+  const hashedPrefixOverrides = [];
+  const dshAdapts = [];
+  const nullFallbacks = [];
+
+  for (const file of files) {
+    const lines = readFileSync(join(compatDir, file), 'utf8').split(/\r?\n/);
+    const res = scanCompatOverrideLines(file, lines);
+    hashedOverrides.push(...res.hashedOverrides);
+    hashedPrefixOverrides.push(...res.hashedPrefixOverrides);
+    dshAdapts.push(...res.dshAdapts);
+    nullFallbacks.push(...res.nullFallbacks);
   }
   return {
-    hashedOverrideCount: hashedOverrides.length,
+    hashedLiteralCount: hashedOverrides.length,
+    hashedPrefixCount: hashedPrefixOverrides.length,
+    hashedOverrideCount: hashedOverrides.length + hashedPrefixOverrides.length,
     hashedOverrides,
+    hashedPrefixOverrides,
     dshAdaptCount: dshAdapts.length,
     dshAdapts,
     nullFallbackCount: nullFallbacks.length,
@@ -347,44 +443,46 @@ function scanSandboxBbox(dir) {
   };
 }
 
-const parityDir = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_PARITY_DIR;
-const archivePath = resolveArchivePath();
-const runtime = await runRuntimeWorkspaceAudit(archivePath);
-const providedPrimitivesSet = new Set(runtime.providedPrimitives);
-const staticAudit = runStaticArchiveAudit(archivePath, providedPrimitivesSet);
-const compatOverrides = scanCompatOverrides();
-const sandboxBbox = scanSandboxBbox(parityDir);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const parityDir = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_PARITY_DIR;
+  const archivePath = resolveArchivePath();
+  const runtime = await runRuntimeWorkspaceAudit(archivePath);
+  const providedPrimitivesSet = new Set(runtime.providedPrimitives);
+  const staticAudit = runStaticArchiveAudit(archivePath, providedPrimitivesSet);
+  const compatOverrides = scanCompatOverrides();
+  const sandboxBbox = scanSandboxBbox(parityDir);
 
-const summary = {
-  archivePath,
-  staticAudit: {
-    uiBundleCount: staticAudit.uiBundleCount,
-    parseErrors: staticAudit.parseErrors,
-    stylesheetCount: staticAudit.stylesheetCount,
-    uniquePrimitivesUsed: staticAudit.uniquePrimitivesUsed,
-    providedPrimitiveCount: providedPrimitivesSet.size,
-    missingPrimitiveCount: staticAudit.missingPrimitives.length,
-    missingPrimitives: staticAudit.missingPrimitives,
-    css: staticAudit.css,
-  },
-  runtimeAudit: {
-    runtimeError: runtime.runtimeError,
-    loadedPackages: runtime.report?.loadedPackages ?? [],
-    missingPrimitives: runtime.report?.missingPrimitives ?? [],
-    stubPrimitives: runtime.report?.stubPrimitives ?? [],
-    missingDomApis: runtime.report?.missingDomApis ?? [],
-    missingWindowApis: runtime.report?.missingWindowApis ?? [],
-    cssSummary: runtime.report?.css ? {
-      sheetsScanned: runtime.report.css.sheetsScanned,
-      staticRulesScanned: runtime.report.css.staticRulesScanned,
-      skippedSelectors: runtime.report.css.skippedSelectors.length,
-      droppedProperties: runtime.report.css.droppedProperties.length,
-      unparsedValues: runtime.report.css.unparsedValues.length,
-      unresolvedVars: runtime.report.css.unresolvedVars.length,
-    } : null,
-  },
-  compatOverrides,
-  sandboxBbox,
-};
+  const summary = {
+    archivePath,
+    staticAudit: {
+      uiBundleCount: staticAudit.uiBundleCount,
+      parseErrors: staticAudit.parseErrors,
+      stylesheetCount: staticAudit.stylesheetCount,
+      uniquePrimitivesUsed: staticAudit.uniquePrimitivesUsed,
+      providedPrimitiveCount: providedPrimitivesSet.size,
+      missingPrimitiveCount: staticAudit.missingPrimitives.length,
+      missingPrimitives: staticAudit.missingPrimitives,
+      css: staticAudit.css,
+    },
+    runtimeAudit: {
+      runtimeError: runtime.runtimeError,
+      loadedPackages: runtime.report?.loadedPackages ?? [],
+      missingPrimitives: runtime.report?.missingPrimitives ?? [],
+      stubPrimitives: runtime.report?.stubPrimitives ?? [],
+      missingDomApis: runtime.report?.missingDomApis ?? [],
+      missingWindowApis: runtime.report?.missingWindowApis ?? [],
+      cssSummary: runtime.report?.css ? {
+        sheetsScanned: runtime.report.css.sheetsScanned,
+        staticRulesScanned: runtime.report.css.staticRulesScanned,
+        skippedSelectors: runtime.report.css.skippedSelectors.length,
+        droppedProperties: runtime.report.css.droppedProperties.length,
+        unparsedValues: runtime.report.css.unparsedValues.length,
+        unresolvedVars: runtime.report.css.unresolvedVars.length,
+      } : null,
+    },
+    compatOverrides,
+    sandboxBbox,
+  };
 
-console.log(JSON.stringify(summary, null, 2));
+  console.log(JSON.stringify(summary, null, 2));
+}

@@ -1531,12 +1531,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "dshr-css-layout"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "taffy",
+]
+
+[[package]]
 name = "dshr-desktop"
 version = "0.1.0"
 dependencies = [
  "async-channel 2.5.0",
  "base64 0.22.1",
  "dshr-agent-core",
+ "dshr-css-layout",
  "dshr-embedded-node",
  "dshr-plugin-host",
  "dshr-session-log",

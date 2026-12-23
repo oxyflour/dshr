@@ -1,3 +1,9 @@
+import {
+  createLayoutNormalizer,
+  parseGridTemplateShorthand,
+  parseLinearLengthSpec,
+} from './react-css-layout.mjs';
+
 function stripComments(css) {
   let out = '';
   let i = 0;
@@ -861,11 +867,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
   const css = new Map();
   const cascade = new Map();
   let order = 0;
-  const childRules = new Map();
-  const directChildRules = new Map();
-  const directWildcardParents = new Set();
-  const directFirstChildParents = new Set();
-  const tagChildParents = new Set();
+  const ancestorClasses = new Set();
   const compoundRules = new Map();
   const hoverAnimations = new Map();
   const hoverGroups = new Set();
@@ -912,6 +914,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     );
     for (let i = 0; i < parsed.parts.length - 1; i++) {
       const c = parsed.parts[i].compound;
+      for (const cls of c.classes) ancestorClasses.add(cls);
       if (c.pseudos.includes('hover') && needsJsAncestorHover) {
         for (const cls of c.classes) hoverSources.add(cls);
       }
@@ -1039,11 +1042,6 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       return op === '<=' || bound === 'max' ? actual <= limit : actual >= limit;
     };
   }
-  function indexRule(key, layer, enabled, specificity = 1) {
-    if (!cascade.has(key)) cascade.set(key, []);
-    cascade.get(key).push({ order: order++, layer, enabled, specificity });
-    if (!enabled) css.set(key, { ...css.get(key), ...layer });
-  }
   function registerBlocks(blocks, enabled) {
     for (const block of blocks) {
       if (block.kind === 'group') {
@@ -1083,38 +1081,6 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
         }
         const siblings = /^\.([\w-]+)\s*>\s*\*\s*\+\s*\*$/.exec(selector);
         if (siblings && !enabled) css.set(siblings[1] + '>*+*', layer);
-        const directWildcard = /^\.([\w-]+)\s*>\s*\*$/.exec(selector);
-        if (directWildcard) {
-          directWildcardParents.add(directWildcard[1]);
-          indexRule(directWildcard[1] + '>*', layer, enabled, 1);
-          continue;
-        }
-        const directFirst = /^\.([\w-]+)\s*>\s*:first-child$/.exec(selector);
-        if (directFirst) {
-          directFirstChildParents.add(directFirst[1]);
-          indexRule(directFirst[1] + '>:first-child', layer, enabled, 2);
-          continue;
-        }
-        const directChild = /^\.([\w-]+)\s*>\s*\.([\w-]+)(:hover)?$/.exec(selector);
-        if (directChild) {
-          const direct = directChildRules.get(directChild[1]) ?? new Set();
-          direct.add(directChild[2]);
-          directChildRules.set(directChild[1], direct);
-          indexRule(directChild[1] + '>.' + directChild[2] + (directChild[3] ?? ''), layer, enabled, 2);
-          continue;
-        }
-        const tagDesc = /^\.([\w-]+)\s+(h[1-6]|p)$/.exec(selector);
-        if (tagDesc) {
-          tagChildParents.add(tagDesc[1]);
-          indexRule(tagDesc[1] + ' ' + tagDesc[2], layer, enabled, 1);
-          continue;
-        }
-        const child = /^\.([\w-]+) \.([\w-]+)(:hover)?$/.exec(selector);
-        if (child) {
-          const children = childRules.get(child[1]) ?? new Set();
-          children.add(child[2]);
-          childRules.set(child[1], children);
-        }
         const group = /^\.([\w-]+):hover\s+\.([\w-]+)$/.exec(selector);
         if (group && !enabled && layer.animation) hoverAnimations.set(group[2], layer.animation.split(/\s+/).at(-1));
         if (group && !enabled && layer.opacity !== undefined) {
@@ -1218,6 +1184,20 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       (_, base, op, delta) => (Number(base) + (op === '+' ? 1 : -1) * Number(delta)) + 'px');
   }
 
+  function evalDimensionWithCalc(key, raw, value, style, pxKey, fracKey, calcKey) {
+    if (typeof value === 'string' && /^calc\(/i.test(value.trim()) && value.includes('%')) {
+      const parsed = parseLinearLengthSpec(value);
+      if (parsed?.kind === 'calc') {
+        delete style[pxKey];
+        delete style[fracKey];
+        style[calcKey] = parsed;
+        return true;
+      }
+    }
+    delete style[calcKey];
+    return false;
+  }
+
   function evaluateLayers(layers, overrides) {
     const style = {};
     const custom = Object.assign({}, ...layers);
@@ -1265,16 +1245,81 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
         switch (key) {
           case 'display':
             if (value === 'grid' || value === 'inline-grid') {
+              style.displayMode = 'grid';
               // Without tracks, CSS places each item in a new implicit row.
               // Keep intrinsic row heights instead of dividing the space evenly.
               style.flexDirection = custom['grid-template-columns'] || custom['grid-auto-flow'] === 'column'
                 ? 'row' : 'column';
             } else if (value === 'flex' || value === 'inline-flex') {
+              style.displayMode = 'flex';
               style.flexDirection ??= 'row';
               if (value === 'inline-flex' && !style.flexGrow) style.flexNone ??= true;
+            } else if (value === 'block' || value === 'flow-root' || value === 'list-item') {
+              style.displayMode = 'block';
             }
             style.hidden = value === 'none';
             style.contents = value === 'contents';
+            break;
+          case 'box-sizing':
+            if (value === 'content-box' || value === 'border-box') style.boxSizing = value;
+            break;
+          case 'order': {
+            const ord = Number.parseInt(value, 10);
+            if (Number.isFinite(ord)) style.order = ord;
+            break;
+          }
+          case 'aspect-ratio': {
+            if (value === 'auto') {
+              delete style.aspectRatio;
+            } else if (value.includes('/')) {
+              const [num, den] = value.split('/').map(s => Number.parseFloat(s.trim()));
+              if (Number.isFinite(num) && Number.isFinite(den) && num > 0 && den > 0) style.aspectRatio = num / den;
+            } else {
+              const ratio = Number.parseFloat(value);
+              if (Number.isFinite(ratio) && ratio > 0) style.aspectRatio = ratio;
+            }
+            break;
+          }
+          case 'grid-template': {
+            const parsedTemplate = parseGridTemplateShorthand(value);
+            if (parsedTemplate) {
+              if (parsedTemplate.gridTemplateAreas) style.gridTemplateAreas = parsedTemplate.gridTemplateAreas;
+              if (parsedTemplate.gridTemplateRows) style.gridTemplateRows = parsedTemplate.gridTemplateRows;
+              if (parsedTemplate.gridTemplateColumnsRaw) {
+                delete style.gridColumns;
+                style.gridTemplateColumnsRaw = parsedTemplate.gridTemplateColumnsRaw;
+              }
+            }
+            break;
+          }
+          case 'grid-template-rows':
+            if (value && value !== 'none') style.gridTemplateRows = value;
+            else delete style.gridTemplateRows;
+            break;
+          case 'grid-template-areas':
+            if (value && value !== 'none') style.gridTemplateAreas = value;
+            else delete style.gridTemplateAreas;
+            break;
+          case 'grid-auto-flow':
+            if (value) style.gridAutoFlow = value;
+            break;
+          case 'grid-column':
+            if (value && value !== 'auto') style.gridColumn = value;
+            else delete style.gridColumn;
+            break;
+          case 'grid-row':
+            if (value && value !== 'auto') style.gridRow = value;
+            else delete style.gridRow;
+            break;
+          case 'grid-area':
+            if (value && value !== 'auto') style.gridArea = value;
+            else delete style.gridArea;
+            break;
+          case 'align-content':
+            if (value) style.alignContent = value;
+            break;
+          case 'justify-items':
+            if (value) style.justifyItems = value;
             break;
           case 'visibility': style.hidden = value === 'hidden'; break;
           case 'opacity': {
@@ -1299,37 +1344,58 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             if (autoRepeat) {
               const available = Math.min(620, Math.max(280, (context()?.viewportWidth ?? 960) - 260));
               style.gridColumns = Math.max(1, Math.floor(available / Math.max(1, Number(autoRepeat[2]))));
+              style.gridTemplateColumnsRaw = value;
               style.fullWidth = true;
             } else if (columns) {
               style.gridColumns = Number(columns[1]);
+              delete style.gridTemplateColumnsRaw;
               style.fullWidth = true;
             } else {
               const tracks = splitTopLevel(value, ' ');
               if (tracks.length === 1 && /^minmax\((?:0|max-content),\s*(?:1fr|100%)\)$/.test(tracks[0])) {
                 delete style.gridColumns;
+                delete style.gridTemplateColumnsRaw;
                 style.fullWidth = true;
               } else if (tracks.length >= 2 && tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track))) {
                 style.gridColumns = tracks.length;
+                delete style.gridTemplateColumnsRaw;
               } else if (tracks.length >= 2 && tracks.some(track => /fr\)?$/.test(track))) {
                 delete style.gridColumns;
+                style.gridTemplateColumnsRaw = value;
                 style.fullWidth = true;
+              } else if (value && value !== 'none') {
+                style.gridTemplateColumnsRaw = value;
               }
             }
             break;
           }
           case 'width': {
             const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
+            const clampRange = /^clamp\(([\d.]+)px,\s*([\d.]+)%,\s*([\d.]+)px\)$/.exec(value);
             if (value === 'auto') {
               style.width = undefined;
               style.fullWidth = undefined;
               style.widthFraction = undefined;
+              delete style.widthCalc;
+            } else if (clampRange) {
+              delete style.width;
+              delete style.fullWidth;
+              delete style.widthCalc;
+              style.minWidth = Number.parseFloat(clampRange[1]);
+              style.widthFraction = Number.parseFloat(clampRange[2]) / 100;
+              style.maxWidth = Number.parseFloat(clampRange[3]);
             } else if (cap) {
               delete style.width;
               delete style.widthFraction;
+              delete style.widthCalc;
               style.fullWidth = true;
               style.maxWidth = Number.parseFloat(cap[1] ?? cap[2]);
-            } else if (value === '100%' || value === '100cqw' || /^calc\(100%\s*\+/.test(value) || value === '100vw' || /^calc\(100vw\s*\+/.test(value)) style.fullWidth = true;
-            else if (value?.endsWith('px')) style.width = Number.parseFloat(value);
+            } else if (value === '100%' || value === '100cqw' || /^calc\(100%\s*\+/.test(value) || value === '100vw' || /^calc\(100vw\s*\+/.test(value)) {
+              delete style.widthCalc;
+              style.fullWidth = true;
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'width', 'widthFraction', 'widthCalc')) {
+              delete style.fullWidth;
+            } else if (value?.endsWith('px')) style.width = Number.parseFloat(value);
             else if (value?.endsWith('em') && !value.endsWith('rem')) style.width = Number.parseFloat(value) * (context()?.fontSize ?? 14);
             else if (value?.endsWith('%')) style.widthFraction = Number.parseFloat(value) / 100;
             else if (/^min\([\d.]+px,\s*(?:calc\()?100vw/.test(value)) style.width = Number.parseFloat(value.slice(4));
@@ -1337,8 +1403,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
           }
           case 'min-width': {
             const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
-            if (cap) style.minWidth = Number.parseFloat(cap[1] ?? cap[2]);
-            else if (value === '0' || value.endsWith('px')) style.minWidth = Number.parseFloat(value);
+            if (cap) { delete style.minWidthCalc; style.minWidth = Number.parseFloat(cap[1] ?? cap[2]); }
+            else if (evalDimensionWithCalc(key, raw, value, style, 'minWidth', 'minWidthFraction', 'minWidthCalc')) {
+              // preserved as linear calc
+            } else if (value === '0' || value.endsWith('px')) style.minWidth = Number.parseFloat(value);
             else if (value === '100%') style.fullWidth = true;
             else if (/^min\([\d.]+px,\s*100vw/.test(value)) style.viewportMinWidth = Number.parseFloat(value.slice(4));
             break;
@@ -1348,7 +1416,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             if (cap || value.endsWith('px') || value === '0') {
               hasMaxWidth100 = false;
               delete style.maxWidthFraction;
+              delete style.maxWidthCalc;
               style.maxWidth = Number.parseFloat(cap?.[1] ?? cap?.[2] ?? value);
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'maxWidth', 'maxWidthFraction', 'maxWidthCalc')) {
+              hasMaxWidth100 = false;
             } else if (value.endsWith('%')) {
               const fraction = Number.parseFloat(value) / 100;
               delete style.maxWidth;
@@ -1363,39 +1434,75 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               hasMaxWidth100 = false;
               delete style.maxWidth;
               delete style.maxWidthFraction;
+              delete style.maxWidthCalc;
             }
             const fraction = /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(raw)
               ?? /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(value);
             if (fraction) {
               hasMaxWidth100 = false;
               delete style.maxWidth;
+              delete style.maxWidthCalc;
               style.maxWidthFraction = Math.min(Number(fraction[1]), Number(fraction[2]) / 100);
             }
             break;
           }
-          case 'height':
+          case 'height': {
+            const clampRange = /^clamp\(([\d.]+)px,\s*([\d.]+)%,\s*([\d.]+)px\)$/.exec(value);
             if (value === 'auto') {
               style.height = undefined;
               style.heightFraction = undefined;
+              delete style.heightCalc;
+            } else if (clampRange) {
+              delete style.height;
+              delete style.heightCalc;
+              style.minHeight = Number.parseFloat(clampRange[1]);
+              style.heightFraction = Number.parseFloat(clampRange[2]) / 100;
+              style.maxHeight = Number.parseFloat(clampRange[3]);
             } else if (value === '100%') {
+              delete style.heightCalc;
               style.heightFraction = 1;
               style.minHeight ??= 0;
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'height', 'heightFraction', 'heightCalc')) {
+              // preserved as linear calc
             } else if (value?.endsWith('px')) style.height = Number.parseFloat(value);
             else if (value?.endsWith('em') && !value.endsWith('rem')) style.height = Number.parseFloat(value) * (context()?.fontSize ?? 14);
             break;
-          case 'min-height': if (value === '0' || value?.endsWith('px')) style.minHeight = Number.parseFloat(value); break;
+          }
+          case 'min-height':
+            if (evalDimensionWithCalc(key, raw, value, style, 'minHeight', 'minHeightFraction', 'minHeightCalc')) {
+              // preserved as linear calc
+            } else if (value === '0' || value?.endsWith('px')) style.minHeight = Number.parseFloat(value);
+            break;
           case 'max-height':
-            if (value?.endsWith('px')) {
+            if (value === 'none') {
+              delete style.maxHeight;
               delete style.maxHeightFraction;
+              delete style.maxHeightCalc;
+            } else if (value?.endsWith('px')) {
+              delete style.maxHeightFraction;
+              delete style.maxHeightCalc;
               style.maxHeight = Number.parseFloat(value);
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'maxHeight', 'maxHeightFraction', 'maxHeightCalc')) {
+              // preserved as linear calc
             } else if (value?.endsWith('%')) {
               const fraction = Number.parseFloat(value) / 100;
               if (fraction > 0 && fraction <= 1) {
                 delete style.maxHeight;
                 style.maxHeightFraction = fraction;
               }
+            } else if (/^min\(([\d.]+)px,\s*([\d.]+)d?vh\)/.test(value)) {
+              const m = /^min\(([\d.]+)px,\s*([\d.]+)d?vh\)/.exec(value);
+              const pxCap = Number.parseFloat(m[1]);
+              const vhFrac = Number.parseFloat(m[2]) / 100;
+              const vhPx = context()?.viewportHeight;
+              delete style.maxHeightFraction;
+              delete style.maxHeightCalc;
+              style.maxHeight = Number.isFinite(vhPx) && vhPx > 0
+                ? Math.min(pxCap, vhPx * vhFrac)
+                : pxCap;
             } else if (/^min\([\d.]+px,\s*100d?vh/.test(value)) {
               delete style.maxHeightFraction;
+              delete style.maxHeightCalc;
               style.maxHeight = Number.parseFloat(value.slice(4));
             }
             break;
@@ -1781,22 +1888,31 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               style.scroll = true;
               style.flexDirection ??= 'column';
               if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
+            } else if (y === 'visible') {
+              style.scroll = false;
             }
             if (x === 'auto' && y !== 'auto') style.horizontalScroll = true;
+            else if (x === 'visible') style.horizontalScroll = false;
             if (x === 'hidden' || y === 'hidden' || x === 'clip' || y === 'clip') style.clip = true;
+            else if (x === 'visible' && y === 'visible') style.clip = false;
             break;
           }
           case 'overflow-x':
             if (value === 'auto') style.horizontalScroll = true;
+            else if (value === 'visible') style.horizontalScroll = false;
             if (value === 'hidden' || value === 'clip') style.clip = true;
+            else if (value === 'visible' && !style.scroll) style.clip = false;
             break;
           case 'overflow-y':
             if (value === 'auto') {
               style.scroll = true;
               style.flexDirection ??= 'column';
               if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
+            } else if (value === 'visible') {
+              style.scroll = false;
             }
             if (value === 'hidden' || value === 'clip') style.clip = true;
+            else if (value === 'visible' && !style.horizontalScroll) style.clip = false;
             break;
           case 'position': style.position = value; break;
           case 'inset': {
@@ -2199,49 +2315,6 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     return { style, variables };
   }
 
-  // DSH-CSS[scroll-columns] 既有推断。给有锚点且定宽的滚动容器补列宽和剩余空间。
-  // A scroll container can be measured with an indefinite content width.
-  // Carry the viewport width through stretched columns, and give the sole
-  // shrinkable text column the space left by non-shrinking siblings.
-  function constrainColumns(style, children, mutated) {
-    const row = style.flexDirection === 'row';
-    if (!row && style.alignItems && style.alignItems !== 'stretch') return;
-    for (const child of children) {
-      const box = child.style;
-      if (!box?.flexDirection || box.width != null || box.widthFraction != null ||
-          box.position === 'absolute' || box.alignSelf && box.alignSelf !== 'stretch') continue;
-      if (row) {
-        if (box.minWidth !== 0 || box.flexDirection !== 'column' || box.flexNone ||
-            !children.every(item => item === child || item.style?.flexNone)) continue;
-        child.style = { ...box, flexGrow: true };
-        mutated?.push(child);
-      } else {
-        child.style = { ...box, fullWidth: true };
-        mutated?.push(child);
-      }
-      constrainColumns(child.style, child.children, mutated);
-    }
-  }
-
-  function mixedGridTracks(cssClasses) {
-    if (!cssClasses?.some(name => gridTrackClasses.has(name))) return undefined;
-    const layers = cssClasses.flatMap(name => cascade.get(name) ?? [])
-      .filter(entry => !entry.enabled || entry.enabled())
-      .sort((a, b) => a.specificity - b.specificity || a.order - b.order);
-    let raw;
-    let rows;
-    for (const entry of layers) {
-      if (entry.layer['grid-template-columns']) raw = entry.layer['grid-template-columns'];
-      if (entry.layer['grid-template-rows']) rows = entry.layer['grid-template-rows'];
-    }
-    if (rows || !raw || /^repeat\(/.test(raw)) return undefined;
-    const tracks = splitTopLevel(raw, ' ');
-    if (tracks.length < 2 || tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track)) ||
-        !tracks.some(track => /fr\)?$/.test(track)) ||
-        !tracks.every(track => track === 'auto' || /fr\)?$/.test(track))) return undefined;
-    return tracks;
-  }
-
   const paintKeys = ['color', 'backgroundColor', 'borderColor', 'topBorderColor', 'bottomBorderColor',
     'leftBorderColor', 'rightBorderColor', 'focusColor', 'hoverColor', 'hoverTextColor', 'highlightColor'];
   function resolveColors(layer) {
@@ -2256,253 +2329,13 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     return next ?? layer;
   }
 
-  function applyChildren(cssClasses, children, classesFor, ancestors = [], parentStyle, variables, mutated) {
-    if (parentStyle?.scroll && parentStyle.positionAnchor && parentStyle.width != null) {
-      constrainColumns(parentStyle, children, mutated);
-    }
-    if (parentStyle?.gridTrackSizes?.length && children.some(c => c.style?.gridColumnIndex != null)) {
-      const tracks = parentStyle.gridTrackSizes;
-      const frTotal = tracks.reduce((sum, track) => {
-        const match = /([\d.]+)fr\)?$/.exec(track);
-        return sum + (match ? Number(match[1]) : 0);
-      }, 0);
-      children.sort((a, b) => (a.style?.gridColumnIndex ?? 999) - (b.style?.gridColumnIndex ?? 999));
-      for (const child of children) {
-        if (child.style?.hidden || child.portal || child.style?.position === 'absolute') continue;
-        const colIdx = (child.style?.gridColumnIndex ?? 1) - 1;
-        const track = tracks[Math.min(Math.max(0, colIdx), tracks.length - 1)] ?? 'minmax(0, 1fr)';
-        const fr = /([\d.]+)fr\)?$/.exec(track);
-        const px = /^([\d.]+)px$/.exec(track);
-        if (px) {
-          child.style = { ...child.style, flexNone: true, width: Number(px[1]) };
-        } else if (fr && frTotal > 0 && tracks.length > 1) {
-          child.style = { ...child.style, flexGrow: true, minWidth: 0, widthFraction: Number(fr[1]) / frTotal };
-        } else if (fr) {
-          child.style = { ...child.style, flexGrow: true, minWidth: 0 };
-        }
-        delete child.style.gridColumnIndex;
-      }
-      parentStyle.flexDirection = 'row';
-      delete parentStyle.gridTrackSizes;
-    }
-    const rowTracks = parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns
-      ? mixedGridTracks(cssClasses) : undefined;
-    const stretchScrollColumn = parentStyle?.scroll && parentStyle.fullWidth &&
-      parentStyle.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch');
-    const stretchColumn = parentStyle?.gridColumns ||
-      (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch'));
-    const flowCount = children.filter(item => !item.portal && item.style?.position !== 'absolute').length;
-    const hasHorizontalMargin = style => {
-      if (!style) return false;
-      if (style.marginLeft || style.marginRight || style.marginInline) return true;
-      const m = style.margin;
-      if (Array.isArray(m)) {
-        if (m.length === 1) return Boolean(m[0]);
-        if (m.length === 2 || m.length === 3) return Boolean(m[1]);
-        if (m.length >= 4) return Boolean(m[1] || m[3]);
-      }
-      return false;
-    };
-    // Resolve relationships after reconciliation, including children returned
-    // by a separate React component. Do not mutate their cached base style.
-    for (let index = 0; index < children.length; index++) {
-      const child = children[index];
-      const childHasHMargin = hasHorizontalMargin(child.style);
-      if (stretchScrollColumn && !childHasHMargin && ['div', 'section', 'ul', 'form', 'article', 'main'].includes(child.tag) &&
-          !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
-          !child.style?.flexNone && child.style?.position !== 'absolute' &&
-          (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
-        child.style = { fullWidth: true, ...child.style };
-      }
-      if (parentStyle?.scroll && parentStyle.flexDirection === 'column' && !child.portal &&
-          child.style?.position !== 'absolute' && !child.style?.flexGrow && !child.style?.flexNone &&
-          child.style?.heightFraction == null) {
-        child.style = { minWidth: 0, ...child.style, flexNone: true };
-      }
-      if (stretchColumn && child.tag === 'li' && !child.style?.flexDirection &&
-          child.style?.width == null && child.style?.widthFraction == null && child.style?.position !== 'absolute') {
-        child.style = { flexDirection: 'column', fullWidth: true, minWidth: 0, ...child.style };
-      }
-      const blockFullWidth = !parentStyle?.flexDirection && parentStyle?.fullWidth === true;
-      if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') &&
-          child.tag === 'div' && !child.style?.flexDirection && !child.style?.contents && !child.style?.hidden &&
-          !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
-          child.style?.position !== 'absolute' && (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
-        if (!child.style?.fullWidth && !childHasHMargin) {
-          child.style = { fullWidth: true, ...child.style };
-        }
-        for (const grand of child.children ?? []) {
-          if (grand.tag === 'div' && (grand.style?.flexDirection === 'row' || grand.style?.flexDirection === 'column') &&
-              !grand.portal && grand.style?.width == null && grand.style?.widthFraction == null &&
-              grand.style?.position !== 'absolute' && (!grand.style?.alignSelf || grand.style.alignSelf === 'stretch') &&
-              !grand.style?.fullWidth && !hasHorizontalMargin(grand.style)) {
-            grand.style = { fullWidth: true, ...grand.style };
-            mutated?.push(grand);
-          }
-        }
-      }
-      if (((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span', 'button'].includes(child.tag)) ||
-          (blockFullWidth && child.tag === 'div')) &&
-          !childHasHMargin &&
-          (child.style?.flexDirection === 'row' || child.style?.flexDirection === 'column') &&
-          !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
-          (!child.style?.flexNone || (parentStyle?.flexDirection === 'column' && child.tag === 'div')) && child.style?.position !== 'absolute' &&
-          (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
-        child.style = { fullWidth: true, ...child.style };
-      }
-      if (parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns &&
-          !child.style?.flexNone && child.style?.width == null && child.style?.widthFraction == null &&
-          !child.style?.position &&
-          ((children.length >= 2 && ((child.text != null && !child.tag) || ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(child.tag))) ||
-            (child.tag === 'div' && parentStyle.flexWrap === 'wrap')) &&
-          children.every(item => item === child || item.style?.flexNone || item.style?.width != null)) {
-        child.style = {
-          ...(children.length === 1 ? { fullWidth: true } : {}),
-          flexGrow: true,
-          minWidth: 0,
-          ...child.style,
-        };
-      }
-      if (rowTracks && child.style?.position !== 'absolute') {
-        const track = rowTracks[Math.min(index, rowTracks.length - 1)];
-        if (track === 'auto') child.style = { flexNone: true, ...child.style };
-        else if (/fr\)?$/.test(track)) child.style = { flexGrow: true, minWidth: 0, ...child.style };
-        else if (/^[\d.]+px$/.test(track)) child.style = { flexNone: true, width: Number.parseFloat(track), ...child.style };
-      }
-      if (child.style?.flexBasisFraction != null) {
-        const axis = parentStyle?.flexDirection === 'column' ? 'heightFraction' : 'widthFraction';
-        child.style = { ...child.style, [axis]: child.style.flexBasisFraction };
-      }
-      if (child.style?.flexBasisPx != null) {
-        const axis = parentStyle?.flexDirection === 'column' ? 'height' : 'width';
-        const next = { ...child.style, [axis]: child.style.flexBasisPx };
-        delete next.flexBasisPx;
-        child.style = next;
-      }
-      // A block of text next to a fixed control has intrinsic width in CSS.
-      // GPUI can measure it at min-content width instead. Allocate the free
-      // space only to an otherwise unconstrained stack of text blocks.
-      if (parentStyle?.flexDirection === 'row' && parentStyle.justifyContent === 'space-between' &&
-          children.length === 2 && children[1 - index].style?.flexNone &&
-          child.tag === 'div' && !child.style?.flexDirection && !child.style?.flexNone &&
-          child.style?.width == null && child.style?.widthFraction == null && !child.style?.position &&
-          child.children?.length && child.children.every(block => block.tag === 'div' &&
-            block.children?.length && block.children.every(part => part.text != null))) {
-        child.style = { flexDirection: 'column', flexGrow: true, minWidth: 0, ...child.style };
-      }
-      // DSH-CSS[wrap-span] 既有推断。可换行容器下未增长的单文本 span/button 默认整块换行。
-      // 长标签可能超宽。显式样式优先，不适用于 div 或裸文本。
-      if (parentStyle?.flexWrap === 'wrap' && ['span', 'button'].includes(child.tag) &&
-          !child.style?.flexGrow && child.style?.width == null &&
-          child.children?.length === 1 && child.children[0].text != null) {
-        child.style = { noWrap: true, flexNone: true, ...child.style };
-      }
-      // DSH-CSS[column-span] 既有推断。拉伸列中的简单文本 span 补满宽度并合并文本测量。
-      // In a column, inline text participates in the full cross-axis space.
-      // Preserve actual flex containers so GPUI can wrap items with CSS gaps.
-      if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch')
-          && child.tag === 'span' && !child.style?.flexDirection && child.style?.width == null
-          && child.children?.some(part => part.text != null)
-          && child.children.every(part => part.text != null || ['span', 'time'].includes(part.tag))) {
-        child.style = { fullWidth: true, flattenText: true, ...child.style };
-      }
-      const names = classesFor(child.id);
-      if (index > 0 && cssClasses?.some(name => css.has(name + '>*+*'))) {
-        const { marginTop } = styleFor(cssClasses.join(' '), '>*+*');
-        if (marginTop !== undefined) child.style = { ...child.style, marginTop };
-      }
-      if (cssClasses?.length) {
-        for (const parent of cssClasses) {
-          if (directWildcardParents.has(parent) && !child.portal && child.style?.position !== 'absolute') {
-            const wildcard = styleFor(parent, '>*', css, variables);
-            const next = { ...child.style };
-            for (const key of ['flexNone', 'flexGrow', 'fullWidth', 'width', 'maxWidth', 'minWidth', 'marginTop']) {
-              if (wildcard[key] !== undefined && next[key] === undefined) next[key] = wildcard[key];
-            }
-            child.style = next;
-          }
-          if (index === 0 && directFirstChildParents.has(parent)) {
-            const first = resolveColors(styleFor(parent, '>:first-child', css, variables));
-            const next = { ...first, ...child.style };
-            if (first.flexGrow && child.style?.flexGrow !== false) next.flexGrow = true;
-            if (first.minWidth !== undefined) next.minWidth = first.minWidth;
-            if (first.heightFraction !== undefined) next.heightFraction = first.heightFraction;
-            if (first.padding !== undefined) next.padding = first.padding;
-            if (first.radius !== undefined) next.radius = first.radius;
-            if (first.backgroundColor !== undefined) next.backgroundColor = first.backgroundColor;
-            if (css.get(parent + '>:first-child')?.border === '0') {
-              next.borderWidth = 0;
-              next.borderColor = undefined;
-            }
-            child.style = next;
-          }
-          if (tagChildParents.has(parent) && /^(?:h[1-6]|p)$/.test(child.tag) && css.has(parent + ' ' + child.tag)) {
-            const tagLayer = resolveColors(styleFor(parent, ' ' + child.tag, css, variables));
-            child.style = { ...child.style, ...tagLayer };
-          }
-        }
-      }
-      if (!names) continue;
-      for (const name of names) {
-        if (index === 0 && css.has(name + ':first-child')) {
-          const first = styleFor(name, ':first-child');
-          if (first.marginTop !== undefined) child.style = { ...child.style, marginTop: first.marginTop };
-        }
-        for (const parent of cssClasses ?? []) {
-          if (!directChildRules.get(parent)?.has(name)) continue;
-          const layer = resolveColors(styleFor(parent, '>.' + name, css, variables));
-          const hover = styleFor(parent, '>.' + name + ':hover', css, variables);
-          const next = { ...child.style, ...layer };
-          if (layer.flexGrow && !layer.flexNone) delete next.flexNone;
-          if (css.get(parent + '>.' + name)?.['max-width'] === 'none') {
-            delete next.maxWidth;
-            delete next.maxWidthFraction;
-          }
-          const marginInline = css.get(parent + '>.' + name)?.['margin-inline'];
-          if (marginInline && /-1\s*\*|^-/.test(marginInline)) {
-            const hasParentHPad = (parentStyle?.padding?.[1] > 0) || (parentStyle?.paddingLeft > 0) ||
-              (parentStyle?.paddingInline > 0);
-            if (layer.flexGrow && layer.scroll && flowCount === 1) {
-              if (parentStyle.padding) {
-                const [top = 0, , bottom = top] = parentStyle.padding;
-                parentStyle.padding = [top, 0, bottom, 0];
-              }
-              delete parentStyle.paddingInline;
-              delete parentStyle.paddingLeft;
-              delete parentStyle.paddingRight;
-            } else if (hasParentHPad) {
-              if (next.padding) {
-                const [top = 0, , bottom = top] = next.padding;
-                next.padding = [top, 0, bottom, 0];
-              }
-              delete next.paddingInline;
-              delete next.paddingLeft;
-              delete next.paddingRight;
-            }
-          }
-          if (hover.backgroundColor !== undefined) next.hoverColor = color(hover.backgroundColor);
-          if (hover.color !== undefined) next.hoverTextColor = color(hover.color);
-          child.style = next;
-        }
-        for (const parent of ancestors) {
-          if (!childRules.get(parent)?.has(name)) continue;
-          const layer = styleFor(parent, ' .' + name);
-          const hover = styleFor(parent, ' .' + name + ':hover');
-          const next = { ...child.style };
-          for (const key of ['flexGrow', 'flexNone', 'radius', 'gap', 'margin', 'padding', 'width', 'minWidth', 'maxWidth', 'height']) {
-            if (layer[key] !== undefined) next[key] = layer[key];
-          }
-          if (layer.paddingInline !== undefined) {
-            const [top = 0, , bottom = top] = next.padding ?? [];
-            next.padding = [top, layer.paddingInline, bottom, layer.paddingInline];
-          }
-          if (hover.backgroundColor !== undefined) next.hoverColor = color(hover.backgroundColor);
-          if (hover.color !== undefined) next.hoverTextColor = color(hover.color);
-          child.style = next;
-        }
-      }
-    }
-  }
+  const { applyChildren } = createLayoutNormalizer({
+    css,
+    cascade,
+    gridTrackClasses,
+    matchRulesWithVars,
+    resolveColors,
+  });
 
   function shadow(name = '--dsw-elevation-prominent', strokeVar) {
     const layer = { 'box-shadow': `var(${name})` };
@@ -2532,7 +2365,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     return undefined;
   }
 
-  const parentClasses = classes => classes?.filter(name => childRules.has(name)) ?? [];
+  const parentClasses = classes => classes?.filter(name => ancestorClasses.has(name)) ?? [];
   return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, findClassDeclaring, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors, getAuditReport,
     cssValue: (className, property) => css.get(className)?.[property] };
 }

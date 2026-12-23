@@ -245,7 +245,7 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
       style = { ...style, width: 4, flexNone: true, heightFraction: 1, backgroundColor: host.token('--dsw-alias-border-l2') };
     } else if (has('qBtc6G_floatingCell')) {
       if (!React.Children.toArray(props.children).some(Boolean)) return null;
-    } else if (has('qBtc6G_tabHostBody') || has('qBtc6G_paneBody') || has('acoR2W_tabBody')) {
+    } else if (has('qBtc6G_tabHostBody') || has('qBtc6G_paneBody')) {
       style = { ...style, scroll: false, heightFraction: 1 };
     } else if (has('4EiRdG_page')) {
       nextProps = { ...nextProps, 'data-dshr-seat': 'sidebar.files' };
