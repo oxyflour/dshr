@@ -48,6 +48,7 @@ export function createComposerClient(host, archive) {
   const attachmentServices = attachment.descriptor.inject();
   const { jsx } = host;
   const work = registerWorkDocks(host, slots, archive, inputBarComponents(host));
+  const conversationBodyClass = host.findClassDeclaring('--dsh-chat-content-width-resolved');
   const InputBar = registerInputBar(host, slots.get('conversation.composer.bar'), work.locale);
 
   function Composer({ view }) {
@@ -77,7 +78,7 @@ export function createComposerClient(host, archive) {
       ...plan.descriptor.inject(view.session), useProjection: () => planStatus, locked: planLocked || props.locked,
       t: locale.bind(plan.descriptor.locale),
     }) });
-    return jsx('div', { children: [
+    return jsx('div', { className: bar ? conversationBodyClass : undefined, children: [
       jsx('div', { 'data-dshr-seat': 'draft-decorations',
         children: view.decorations }, 'draft-decorations'),
       jsx('div', { 'data-dshr-seat': 'goal', children: current && jsx(goal.component, {

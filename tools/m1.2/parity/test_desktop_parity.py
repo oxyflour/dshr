@@ -138,7 +138,9 @@ class Parity(unittest.TestCase):
                 box('region:composer', 'region', '', 400, 650, 760, 120, interactive=False),
             ]),
             '01': make_bounds('native', '01', [
+                box('region:sidebar', 'region', 'Sidebar', 0, 40, 280, 780, interactive=False),
                 box('region:main', 'region', '', 280, 40, 1000, 780, interactive=False),
+                box('region:composer.card', 'region', '', 424, 390, 712, 120, interactive=False),
                 box('control:composer.editor', 'textbox', 'Editor', 420, 400, 700, 52),
                 box('control:composer.send', 'button', '发送消息', 1090, 460, 32, 32),
             ]),
@@ -171,6 +173,7 @@ class Parity(unittest.TestCase):
             ]),
             '11': make_bounds('native', '11', [
                 box('slot:left-sidebar-toggle', 'button', '打开侧边栏', 12, 6, 28, 28),
+                box('region:composer.card', 'region', '', 214.4, 390, 851.2, 120, interactive=False),
             ]),
             '12': make_bounds('native', '12', [
                 box('region:sidebar.files', 'region', 'Files', 709, 80, 580, 620, interactive=False),
@@ -212,6 +215,90 @@ class Parity(unittest.TestCase):
         self.assertFalse(res['11'])
         self.assertFalse(res['12'])
         self.assertFalse(res['13'])
+        self.assertFalse(res['14'])
+
+    def test_native_checks_rejects_bbox_layout_regressions(self):
+        native_checks = guest['native_checks']
+        base = {
+            '04': make_bounds('native', '04', [
+                box('region:sidebar', 'region', 'Sidebar', 0, 40, 280, 780, interactive=False),
+                box('region:transcript', 'region', '', 280, 80, 1000, 560, interactive=False),
+                box('region:composer', 'region', '', 400, 650, 760, 120, interactive=False),
+            ]),
+            '01': make_bounds('native', '01', [
+                box('region:sidebar', 'region', 'Sidebar', 0, 40, 280, 780, interactive=False),
+                box('region:main', 'region', '', 280, 40, 1000, 780, interactive=False),
+                box('region:composer.card', 'region', '', 424, 390, 712, 120, interactive=False),
+                box('control:composer.editor', 'textbox', 'Editor', 420, 400, 700, 52),
+                box('control:composer.send', 'button', '发送消息', 1090, 460, 32, 32),
+            ]),
+            '02': make_bounds('native', '02', [
+                box('region:composer', 'region', '', 400, 390, 760, 120, interactive=False),
+                box('control:composer.editor', 'textbox', 'Editor', 420, 400, 700, 52),
+                box('control:composer.send', 'button', '发送消息', 1090, 460, 32, 32),
+            ]),
+            '07': make_bounds('native', '07', [box('popup:menu', 'listbox', '触发候选建议', 400, 120, 720, 260, z='popup')]),
+            'down': make_bounds('native', 'down', [box('popup:menu', 'listbox', '触发候选建议', 400, 120, 720, 260, z='popup')]),
+            'clear': make_bounds('native', 'clear', [box('control:composer.editor', 'textbox', 'Editor', 420, 400, 700, 52)]),
+            '08': make_bounds('native', '08', [
+                box('control:permission.trigger', 'button', '访问模式，当前：工作区内修改', 470, 460, 132, 28),
+                box('popup:permission.menu', 'menu', '仅可查看 工作区内修改 完全权限', 470, 340, 160, 100, z='popup'),
+            ]),
+            'changed': make_bounds('native', 'changed', [
+                box('control:permission.trigger', 'button', '访问模式，当前：仅可查看', 470, 460, 132, 28),
+            ]),
+            'reopen': make_bounds('native', 'reopen', [
+                box('control:permission.trigger', 'button', '访问模式，当前：仅可查看', 470, 460, 132, 28),
+                box('popup:permission.menu', 'menu', '仅可查看 工作区内修改 完全权限', 470, 340, 160, 100, z='popup'),
+            ]),
+            '09': make_bounds('native', '09', [
+                box('dialog:settings', 'dialog', '设置', 200, 90, 880, 640, z='dialog', interactive=False),
+                box('button:通用', 'button', '通用', 220, 150, 180, 36, z='dialog'),
+            ]),
+            '10': make_bounds('native', '10', [
+                box('region:main', 'region', '', 280, 40, 620, 780, interactive=False),
+                box('region:sidebar.right', 'region', 'Right Sidebar', 900, 40, 380, 780, interactive=False),
+            ]),
+            '11': make_bounds('native', '11', [
+                box('slot:left-sidebar-toggle', 'button', '打开侧边栏', 12, 6, 28, 28),
+                box('region:composer.card', 'region', '', 214.4, 390, 851.2, 120, interactive=False),
+            ]),
+            '12': make_bounds('native', '12', [
+                box('region:sidebar.files', 'region', 'Files', 709, 80, 580, 620, interactive=False),
+                box('button:README.md', 'button', 'README.md', 720, 160, 200, 28),
+                box('button:guide.txt', 'button', 'guide.txt', 742, 190, 200, 28),
+            ]),
+            '13': make_bounds('native', '13', [
+                box('region:sidebar.terminal', 'region', '终端', 709, 80, 580, 620, interactive=False),
+            ]),
+            '14': make_bounds('native', '14', [
+                box('region:session.panel', 'region', '会话面板', 980, 120, 280, 74, interactive=False),
+            ]),
+            '14_closed': make_bounds('native', '14_closed', []),
+        }
+        regressed = dict(base)
+        regressed['01'] = make_bounds('native', '01', [
+            box('region:sidebar', 'region', 'Sidebar', 0, 40, 280, 780, interactive=False),
+            box('region:main', 'region', '', 280, 40, 1000, 780, interactive=False),
+            box('region:composer.card', 'region', '', 440, 390, 680, 120, interactive=False),
+            box('control:composer.editor', 'textbox', 'Editor', 420, 400, 700, 52),
+            box('control:composer.send', 'button', '发送消息', 1090, 460, 32, 32),
+        ])
+        regressed['09'] = make_bounds('native', '09', [
+            box('dialog:settings', 'dialog', '设置', 200, 110, 880, 640, z='dialog', interactive=False),
+            box('button:通用', 'button', '通用', 220, 170, 180, 36, z='dialog'),
+        ])
+        regressed['11'] = make_bounds('native', '11', [
+            box('slot:left-sidebar-toggle', 'button', '打开侧边栏', 12, 6, 28, 28),
+            box('region:composer.card', 'region', '', 250, 390, 780, 120, interactive=False),
+        ])
+        regressed['14'] = make_bounds('native', '14', [
+            box('region:session.panel', 'region', '会话面板', 980, 120, 280, 45.71, interactive=False),
+        ])
+        res = native_checks(regressed)
+        self.assertFalse(res['01'])
+        self.assertFalse(res['09'])
+        self.assertFalse(res['11'])
         self.assertFalse(res['14'])
 
 

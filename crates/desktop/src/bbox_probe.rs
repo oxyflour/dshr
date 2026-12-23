@@ -420,7 +420,7 @@ mod tests {
         Ok(())
     }
 
-    fn capture_window_case(
+    fn capture_window_snapshot(
         handle: gpui::AnyWindowHandle,
         view: &Entity<Conversation>,
         case_id: &str,
@@ -441,6 +441,17 @@ mod tests {
             &path,
             serde_json::to_vec_pretty(&snapshot).map_err(io::Error::other)?,
         )?;
+        Ok(snapshot)
+    }
+
+    fn capture_window_case(
+        handle: gpui::AnyWindowHandle,
+        view: &Entity<Conversation>,
+        case_id: &str,
+        out_dir: &Path,
+        cx: &mut App,
+    ) -> io::Result<BboxSnapshot> {
+        let snapshot = capture_window_snapshot(handle, view, case_id, out_dir, cx)?;
 
         let by_key = |k: &str| snapshot.boxes.iter().find(|b| b.key == k && b.visible);
         let window_box =
@@ -459,6 +470,262 @@ mod tests {
             "sidebar {sidebar:?} overlaps main {main:?}"
         );
         Ok(snapshot)
+    }
+
+    #[test]
+    #[ignore = "requires a hidden GPUI window"]
+    fn composer_width_and_settings_dialog_bbox_match_layout_contract() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let home = root.path().join("home");
+        let workspace = root.path().join("workspace");
+        fs::create_dir_all(&home)?;
+        fs::create_dir_all(&workspace)?;
+        let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.tmp/bbox-parity");
+        fs::create_dir_all(&out_dir)?;
+
+        let (send, received) = std::sync::mpsc::channel();
+        gpui::Application::new()
+        .with_assets(crate::DesktopAssets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = Bounds::new(point(px(24.), px(24.)), size(px(1280.), px(820.)));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        window_min_size: Some(size(px(520.), px(600.))),
+                        titlebar: Some(gpui::TitlebarOptions {
+                            title: Some("DeepSeek Harness".into()),
+                            appears_transparent: true,
+                            ..Default::default()
+                        }),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |window, cx| {
+                        cx.new(|cx| {
+                            let mut conv = Conversation::with_location(
+                                Ok(home.clone()),
+                                Ok(workspace.clone()),
+                                cx,
+                            );
+                            conv.main_window = Some(window.window_handle());
+                            conv
+                        })
+                    },
+                )
+                .expect("open hidden main GPUI window");
+            let handle: gpui::AnyWindowHandle = window.into();
+            let view = window.entity(app).expect("conversation entity");
+            app.spawn(async move |cx| {
+                let result: io::Result<()> = async {
+                    let resize = handle
+                        .update(cx, |_, window, _| hidden_window_size(window, bounds.size))
+                        .map_err(io::Error::other)?;
+                    resize()?;
+
+                    fn find_box<'a>(snap: &'a BboxSnapshot, key: &str) -> Option<&'a CapturedBox> {
+                        snap.boxes.iter().find(|b| b.visible && b.key == key)
+                    }
+                    let check = |ok: bool, msg: String| {
+                        if ok {
+                            Ok(())
+                        } else {
+                            Err(io::Error::other(msg))
+                        }
+                    };
+
+                    let mut expanded_snap = None;
+                    for _ in 0..250 {
+                        let s = cx
+                            .update(|app| {
+                                capture_window_snapshot(
+                                    handle,
+                                    &view,
+                                    "layout-contract-expanded",
+                                    &out_dir,
+                                    app,
+                                )
+                            })
+                            .map_err(io::Error::other)??;
+                        if find_box(&s, "region:composer.card").is_some()
+                            && find_box(&s, "region:sidebar").is_some()
+                        {
+                            expanded_snap = Some(s);
+                            break;
+                        }
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(20))
+                            .await;
+                    }
+                    let expanded = expanded_snap.ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            "expanded composer.card did not render in hidden GPUI window",
+                        )
+                    })?;
+                    let exp_win = find_box(&expanded, "region:window")
+                        .ok_or_else(|| io::Error::other("missing region:window (expanded)"))?;
+                    let exp_sidebar = find_box(&expanded, "region:sidebar")
+                        .ok_or_else(|| io::Error::other("missing region:sidebar (expanded)"))?;
+                    let exp_card = find_box(&expanded, "region:composer.card")
+                        .ok_or_else(|| io::Error::other("missing region:composer.card (expanded)"))?;
+                    let center_w = exp_win.rect.width - exp_sidebar.rect.width;
+                    let expected_expanded = (center_w * 0.64).clamp(680.0, 880.0) + 32.0;
+                    check(
+                        (exp_card.rect.width - expected_expanded).abs() <= 2.0,
+                        format!(
+                            "expanded composer.card width {:.2} != expected {:.2} (center_w={:.2})",
+                            exp_card.rect.width, expected_expanded, center_w
+                        ),
+                    )?;
+                    let exp_card_cx = exp_card.rect.x + exp_card.rect.width * 0.5;
+                    let exp_col_cx = exp_sidebar.rect.width + center_w * 0.5;
+                    check(
+                        (exp_card_cx - exp_col_cx).abs() <= 2.0,
+                        format!(
+                            "expanded composer.card center x {:.2} != column center x {:.2}",
+                            exp_card_cx, exp_col_cx
+                        ),
+                    )?;
+
+                    cx.update(|app| {
+                        view.update(app, |conv, cx| {
+                            conv.set_left_sidebar_collapsed(true, cx);
+                        });
+                    })
+                    .map_err(io::Error::other)?;
+
+                    let mut collapsed_snap = None;
+                    for _ in 0..250 {
+                        let s = cx
+                            .update(|app| {
+                                capture_window_snapshot(
+                                    handle,
+                                    &view,
+                                    "layout-contract-collapsed",
+                                    &out_dir,
+                                    app,
+                                )
+                            })
+                            .map_err(io::Error::other)??;
+                        if find_box(&s, "region:sidebar").is_none()
+                            && find_box(&s, "region:composer.card")
+                                .is_some_and(|card| card.rect.width > expected_expanded + 20.0)
+                        {
+                            collapsed_snap = Some(s);
+                            break;
+                        }
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(20))
+                            .await;
+                    }
+                    let collapsed = collapsed_snap.ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            "collapsed composer.card did not expand in hidden GPUI window",
+                        )
+                    })?;
+                    let col_win = find_box(&collapsed, "region:window")
+                        .ok_or_else(|| io::Error::other("missing region:window (collapsed)"))?;
+                    let col_card = find_box(&collapsed, "region:composer.card")
+                        .ok_or_else(|| io::Error::other("missing region:composer.card (collapsed)"))?;
+                    let expected_collapsed = (col_win.rect.width * 0.64).clamp(680.0, 880.0) + 32.0;
+                    check(
+                        (col_card.rect.width - expected_collapsed).abs() <= 2.0,
+                        format!(
+                            "collapsed composer.card width {:.2} != expected {:.2} (window_w={:.2})",
+                            col_card.rect.width, expected_collapsed, col_win.rect.width
+                        ),
+                    )?;
+                    let col_card_cx = col_card.rect.x + col_card.rect.width * 0.5;
+                    let col_win_cx = col_win.rect.width * 0.5;
+                    check(
+                        (col_card_cx - col_win_cx).abs() <= 2.0,
+                        format!(
+                            "collapsed composer.card center x {:.2} != window center x {:.2}",
+                            col_card_cx, col_win_cx
+                        ),
+                    )?;
+
+                    cx.update(|app| {
+                        view.update(app, |conv, cx| {
+                            conv.open_hosted_desktop_settings(cx);
+                            cx.notify();
+                        });
+                    })
+                    .map_err(io::Error::other)?;
+
+                    let mut settings_snap = None;
+                    for _ in 0..250 {
+                        let s = cx
+                            .update(|app| {
+                                capture_window_snapshot(
+                                    handle,
+                                    &view,
+                                    "layout-contract-settings",
+                                    &out_dir,
+                                    app,
+                                )
+                            })
+                            .map_err(io::Error::other)??;
+                        if find_box(&s, "dialog:settings")
+                            .is_some_and(|d| d.rect.width >= 200.0 && d.rect.height >= 200.0)
+                        {
+                            settings_snap = Some(s);
+                            break;
+                        }
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(20))
+                            .await;
+                    }
+                    let settings = settings_snap.ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            "dialog:settings did not render in hidden GPUI window",
+                        )
+                    })?;
+                    let set_win = find_box(&settings, "region:window")
+                        .ok_or_else(|| io::Error::other("missing region:window (settings)"))?;
+                    let dlg = find_box(&settings, "dialog:settings")
+                        .ok_or_else(|| io::Error::other("missing dialog:settings"))?;
+                    let top = dlg.rect.y;
+                    let bottom = set_win.rect.height - (dlg.rect.y + dlg.rect.height);
+                    check(
+                        (top - bottom).abs() <= 3.0,
+                        format!(
+                            "dialog:settings not vertically centered in window: top={top:.2} bottom={bottom:.2} dlg={:?} win={:?}",
+                            dlg.rect, set_win.rect
+                        ),
+                    )?;
+                    let left = dlg.rect.x;
+                    let right = set_win.rect.width - (dlg.rect.x + dlg.rect.width);
+                    check(
+                        (left - right).abs() <= 3.0,
+                        format!(
+                            "dialog:settings not horizontally centered in window: left={left:.2} right={right:.2} dlg={:?} win={:?}",
+                            dlg.rect, set_win.rect
+                        ),
+                    )?;
+                    check(
+                        (dlg.clipped_rect.width - dlg.rect.width).abs() <= 1.0
+                            && (dlg.clipped_rect.height - dlg.rect.height).abs() <= 1.0,
+                        format!(
+                            "dialog:settings clipped within window: rect={:?} clipped={:?}",
+                            dlg.rect, dlg.clipped_rect
+                        ),
+                    )?;
+                    Ok(())
+                }
+                .await;
+                let _ = send.send(result);
+                let _ = cx.update(|app| app.quit());
+            })
+            .detach();
+        });
+        received.recv().map_err(io::Error::other)?
     }
 
     #[test]

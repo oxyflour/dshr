@@ -5,7 +5,7 @@ use dshr_agent_core::{
     win_file,
 };
 use gpui::{AnyElement, Context, Entity, FocusHandle, Keystroke, div, prelude::*, px};
-use rok_ui::prelude::InputState;
+use rok_ui::prelude::{ActiveTheme, InputState};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -792,6 +792,15 @@ impl Conversation {
                 el
             }
         };
+        let (term_bg, term_fg, term_muted, term_cursor) = {
+            let colors = &cx.theme().colors;
+            (
+                colors.background,
+                colors.foreground,
+                colors.muted_foreground,
+                colors.primary,
+            )
+        };
         if t.current.is_none() {
             let text = t
                 .error
@@ -809,8 +818,8 @@ impl Conversation {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .bg(gpui::rgb(0x111827))
-                    .text_color(gpui::rgb(0x9ca3af))
+                    .bg(term_bg)
+                    .text_color(term_muted)
                     .text_sm()
                     .child(text)
                     .into_any_element(),
@@ -835,7 +844,7 @@ impl Conversation {
                             let run = gpui::TextRun {
                                 len: prefix.len(),
                                 font: terminal_font(),
-                                color: gpui::rgb(0xe5e7eb).into(),
+                                color: term_fg,
                                 background_color: None,
                                 underline: None,
                                 strikethrough: None,
@@ -852,7 +861,7 @@ impl Conversation {
                                     gpui::point(bounds.origin.x + cursor_x, bounds.origin.y + px(1.)),
                                     gpui::size(px(2.), cursor_h),
                                 ),
-                                gpui::rgb(0x93c5fd),
+                                term_cursor,
                             ));
                         },
                     )
@@ -878,8 +887,8 @@ impl Conversation {
                 .relative()
                 .overflow_scroll()
                 .p_2()
-                .bg(gpui::rgb(0x111827))
-                .text_color(gpui::rgb(0xe5e7eb))
+                .bg(term_bg)
+                .text_color(term_fg)
                 .font_family("Consolas")
                 .text_size(px(14.))
                 .line_height(px(line_h))
@@ -909,7 +918,7 @@ impl Conversation {
                             let run = gpui::TextRun {
                                 len: SAMPLE.len(),
                                 font: terminal_font(),
-                                color: gpui::rgb(0xe5e7eb).into(),
+                                color: term_fg,
                                 background_color: None,
                                 underline: None,
                                 strikethrough: None,

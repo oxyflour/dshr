@@ -119,6 +119,7 @@ pub(super) struct ReactComposer {
     dragging: bool,
     drop_token: u64,
     drops: HashMap<u64, Vec<PathBuf>>,
+    last_container_width: Option<i32>,
 }
 
 impl ReactComposer {
@@ -160,6 +161,7 @@ impl ReactComposer {
             dragging: false,
             drop_token: 0,
             drops: HashMap::new(),
+            last_container_width: None,
         }
     }
 
@@ -177,7 +179,9 @@ impl ReactComposer {
     fn show(&self) {
         if let Some(((_, session), dark)) = &self.selection {
             self.client.send_scoped(
-                json!({"kind":"show", "session":session, "dark":dark, "snapshot":self.snapshot}),
+                json!({"kind":"show", "session":session, "dark":dark,
+                    "containerWidth": self.last_container_width,
+                    "snapshot":self.snapshot}),
             );
         } else {
             self.client.hide();
@@ -329,6 +333,19 @@ impl Conversation {
                 .hash(&mut hasher);
             Some(hasher.finish())
         });
+        let container_width = self.center_column_width(window).round() as i32;
+        if selected.is_some()
+            && self.react_composer.selection == selected
+            && self.react_composer.client.worker.is_some()
+            && self.react_composer.client.error.is_none()
+            && self.react_composer.last_container_width != Some(container_width)
+        {
+            self.react_composer.last_container_width = Some(container_width);
+            self.react_composer.client.send_scoped(json!({
+                "kind": "viewport",
+                "containerWidth": container_width,
+            }));
+        }
         if fast_hash.is_some()
             && self.react_composer.selection == selected
             && self.react_composer.last_sync_hash == fast_hash
@@ -361,6 +378,7 @@ impl Conversation {
             .unwrap_or(Value::Null);
         let client = &mut self.react_composer;
         client.last_sync_hash = fast_hash;
+        client.last_container_width = Some(container_width);
         if client.selection != selected {
             let keep_bar = matches!(
                 (&client.selection, &selected),

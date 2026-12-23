@@ -782,3 +782,33 @@ test('CSS handles multi-value inset, logical properties, flex weights, max-width
     css.endFrame();
   }
 });
+
+test('column children with horizontal margin keep width auto instead of fullWidth', () => {
+  const css = createStyleEngine();
+  const withMargin = { tag: 'div', style: { flexDirection: 'row', margin: [0, 4, 6] }, children: [] };
+  const withMarginLeft = { tag: 'div', style: { flexDirection: 'row', marginLeft: 4 }, children: [] };
+  const withoutMargin = { tag: 'div', style: { flexDirection: 'row', margin: [0, 0, 6] }, children: [] };
+  css.applyChildren([], [withMargin, withMarginLeft, withoutMargin], () => [], [], { flexDirection: 'column' });
+  assert.equal(withMargin.style.fullWidth, undefined);
+  assert.equal(withMarginLeft.style.fullWidth, undefined);
+  assert.equal(withoutMargin.style.fullWidth, true);
+});
+
+test('nested var() fallback with clamp/calc evaluates upstream composer max-width dynamically', () => {
+  const view = { viewportWidth: 1266, cssVariables: { '--dsh-conversation-column-width': '986px' } };
+  const css = createStyleEngine([], () => view);
+  css.addSheet(`
+    .body {
+      --dsh-chat-content-width-resolved: var(--dsh-chat-user-width, clamp(680px, calc(var(--dsh-conversation-column-width) * .64), 880px));
+      --dsh-chat-content-width: var(--dsh-chat-content-width-resolved);
+      --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 32px);
+    }
+    .card { width: 100%; max-width: var(--dsh-composer-card-max-width); }
+  `);
+  assert.equal(css.findClassDeclaring('--dsh-chat-content-width-resolved'), 'body');
+  const { customVars } = css.matchRulesWithVars({ tag: 'div', classes: ['body'], attrs: {} });
+  assert.equal(css.matchRulesWithVars({ tag: 'div', classes: ['card'], attrs: {} }).style.maxWidth, undefined);
+  assert.equal(css.matchRulesWithVars({ tag: 'div', classes: ['card'], attrs: {} }, [], [], 0, 1, customVars).style.maxWidth, 712);
+  view.cssVariables['--dsh-conversation-column-width'] = '1289px';
+  assert.equal(css.matchRulesWithVars({ tag: 'div', classes: ['card'], attrs: {} }, [], [], 0, 1, customVars).style.maxWidth, 856.96);
+});

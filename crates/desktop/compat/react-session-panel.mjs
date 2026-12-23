@@ -120,6 +120,10 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
   const noContextMenu = () => ({ getTriggerProps: (_target, props = {}) => props });
 
   function renderNestedSlot(name, owner = {}, options = {}) {
+    const boundRenderSlot = owner.sessionId !== undefined
+      ? (childName, childOwner = {}, childOptions = {}) =>
+        renderNestedSlot(childName, { sessionId: owner.sessionId, ...childOwner }, childOptions)
+      : renderNestedSlot;
     if (options.only !== undefined) {
       const entry = slots.get(name, options.only);
       if (!entry) return options.fallback ?? null;
@@ -130,7 +134,7 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
         ...bindClientHooks(hooks),
         ...owner,
         t: locale.bind(entry.descriptor.locale),
-        renderSlot: renderNestedSlot,
+        renderSlot: boundRenderSlot,
         renderFactorySlot: renderNestedFactory,
         useContextMenu: noContextMenu,
         useSessions: select => selectStore(sessions, select),
@@ -149,7 +153,7 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
         ...bindClientHooks(hooks),
         ...owner,
         t: locale.bind(entry.descriptor.locale),
-        renderSlot: renderNestedSlot,
+        renderSlot: boundRenderSlot,
         renderFactorySlot: renderNestedFactory,
         useContextMenu: noContextMenu,
         useSessions: select => selectStore(sessions, select),
@@ -172,13 +176,15 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
         hostFacts.set({ home });
       }
     }, [home]);
+    const renderSlotFor = sessionId => (name, owner = {}, options = {}) =>
+      renderNestedSlot(name, { sessionId, ...owner }, options);
     if (!toggleEntry || !session) return null;
     const { hooks, ...actions } = toggleInject;
     return jsx(toggleEntry.component, {
       ...actions,
       ...bindClientHooks(hooks),
       sessionId: session,
-      renderSlot: renderNestedSlot,
+      renderSlot: renderSlotFor(session),
       useMediaQuery,
       t: toggleText,
     });
@@ -190,6 +196,8 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
         hostFacts.set({ home });
       }
     }, [home]);
+    const renderSlotFor = sessionId => (name, owner = {}, options = {}) =>
+      renderNestedSlot(name, { sessionId, ...owner }, options);
     if (!asideEntry || !session) return null;
     const { hooks, ...actions } = asideInject;
     return jsx('div', {
@@ -199,7 +207,7 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
         ...actions,
         ...bindClientHooks(hooks),
         sessionId: session,
-        renderSlot: renderNestedSlot,
+        renderSlot: renderSlotFor(session),
         useContextMenu: noContextMenu,
         useMediaQuery,
         t: asideText,

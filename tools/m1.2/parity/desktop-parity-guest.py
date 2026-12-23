@@ -159,9 +159,33 @@ def native_checks(bounds_map):
     def is_readonly(snap):
         return '仅可查看' in _box_label(snap, 'control:permission.trigger')
 
+    def composer_card_width_ok(snap, sidebar_collapsed):
+        card = _box_rect(snap, 'region:composer.card')
+        vp_w = float(((snap or {}).get('viewport') or {}).get('width') or 0.0)
+        if not card or vp_w <= 0.0:
+            return True
+        sidebar_w = 0.0 if sidebar_collapsed else float((_box_rect(snap, 'region:sidebar') or {}).get('width') or 0.0)
+        col_w = vp_w - sidebar_w
+        expected = min(880.0, max(680.0, col_w * 0.64)) + 32.0
+        return abs(float(card.get('width', 0.0)) - expected) <= 6.0
+
+    def composer_card_expands_on_collapse():
+        c01 = _box_rect(b01, 'region:composer.card')
+        c11 = _box_rect(b11, 'region:composer.card')
+        vp_w = float(((b11 or {}).get('viewport') or {}).get('width') or 0.0)
+        if c01 and c11 and vp_w >= 1150.0:
+            return float(c11.get('width', 0.0)) > float(c01.get('width', 0.0)) + 20.0
+        return True
+
     def has_settings_dialog(snap):
         if not _has_box(snap, 'dialog:settings', min_width=200.0, min_height=200.0):
             return False
+        dlg = _box_rect(snap, 'dialog:settings')
+        vp_h = float(((snap or {}).get('viewport') or {}).get('height') or 0.0)
+        if dlg and vp_h > 0.0:
+            expected_y = (vp_h - float(dlg.get('height', 0.0))) / 2.0
+            if abs(float(dlg.get('y', 0.0)) - expected_y) > 6.0:
+                return False
         return bool(_find_box(snap, lambda b: b.get('zLayer') == 'dialog' and any(
             word in (b.get('label') or '') for word in ('通用', '模型')
         )))
@@ -177,6 +201,7 @@ def native_checks(bounds_map):
             and not _has_box(b01, 'region:transcript', min_width=10.0, min_height=10.0)
             and _has_box(b01, 'control:composer.editor', min_width=100.0, min_height=20.0)
             and _has_box(b01, 'control:composer.send', min_width=20.0, min_height=20.0)
+            and composer_card_width_ok(b01, False)
         ),
         '02': bool(
             _has_box(b02, 'control:composer.editor', min_width=100.0, min_height=20.0)
@@ -204,6 +229,8 @@ def native_checks(bounds_map):
         '11': bool(
             not _has_box(b11, 'region:sidebar', min_width=10.0, min_height=10.0)
             and _box_label(b11, 'slot:left-sidebar-toggle') == '打开侧边栏'
+            and composer_card_width_ok(b11, True)
+            and composer_card_expands_on_collapse()
         ),
         '12': bool(
             _has_box(b12, 'region:sidebar.files', min_width=150.0, min_height=100.0)
@@ -216,7 +243,7 @@ def native_checks(bounds_map):
             and not _find_box(b13, lambda b: '没有可用的 Shell' in (b.get('label') or '') or '终端连接' in (b.get('label') or ''))
         ),
         '14': bool(
-            _has_box(b14, 'region:session.panel', min_width=180.0, min_height=28.0)
+            _has_box(b14, 'region:session.panel', min_width=180.0, min_height=60.0)
             and (b14_closed is not None and not _has_box(b14_closed, 'region:session.panel', min_width=20.0, min_height=20.0))
         ),
     }
@@ -662,7 +689,9 @@ def main():
             if native:
                 poll_native_bounds(
                     lambda s: _has_box(s, 'region:transcript', 100.0, 40.0)
-                    and _has_box(s, 'region:composer', 100.0, 40.0),
+                    and _has_box(s, 'region:composer', 100.0, 40.0)
+                    and _has_box(s, 'button:会话面板', 10.0, 10.0)
+                    and _has_box(s, 'control:composer.send', 10.0, 10.0),
                     timeout=35.0,
                     interval=0.25,
                     description='case 04 transcript',
@@ -694,7 +723,7 @@ def main():
                     raise RuntimeError('native button:会话面板 not found in case 04 bounds')
                 click(*sp_pos)
                 poll_native_bounds(
-                    lambda s: _has_box(s, 'region:session.panel', 180.0, 28.0),
+                    lambda s: _has_box(s, 'region:session.panel', 180.0, 60.0),
                     timeout=10.0,
                     description='case 14 session panel opened',
                 )
@@ -1152,7 +1181,7 @@ def main():
                     '11': bool(collapsed_state['sidebarCollapsed'] and not _has_box(bounds_map.get('11'), 'region:sidebar', 10.0, 10.0)),
                     '12': bool(files_state.get('filesLoaded') and files_state.get('nestedFileVisible') and _has_box(bounds_map.get('12'), 'region:sidebar.files', 150.0, 100.0)),
                     '13': bool(term_state.get('terminalReady') and _has_box(bounds_map.get('13'), 'region:sidebar.terminal', 200.0, 100.0)),
-                    '14': bool(sp_open_state.get('sessionPanelOpen') and not sp_closed_state.get('sessionPanelOpen') and _has_box(bounds_map.get('14'), 'region:session.panel', 180.0, 28.0)),
+                    '14': bool(sp_open_state.get('sessionPanelOpen') and not sp_closed_state.get('sessionPanelOpen') and _has_box(bounds_map.get('14'), 'region:session.panel', 180.0, 60.0)),
                 }
             else:
                 checks_out = native_checks(bounds_map)

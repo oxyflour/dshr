@@ -3910,6 +3910,12 @@ impl Conversation {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn set_left_sidebar_collapsed(&mut self, collapsed: bool, cx: &mut Context<Self>) {
+        self.react_workspace.left_sidebar.set_collapsed(collapsed);
+        cx.notify();
+    }
+
     pub(super) fn shortcuts_managed(&self) -> bool {
         self.react_workspace.shortcut_keys.bindings.is_some()
     }

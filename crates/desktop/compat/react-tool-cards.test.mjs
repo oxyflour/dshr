@@ -2023,11 +2023,10 @@ test('docked and floating document replies stay with their own tab and session',
   result(dock, true, 'docked body');
   const page = await next(row => row.key === 'docked-file-preview:9' && has(row, 'docked body'));
   assert(!nodes(page).some(n => n.portal));
+  assert(!nodes(page).some(n => n.label === '关闭文件'));
   result(floating, false, 'floating body');
   const popup = await next(row => row.key === 'floating-file-preview:8' && has(row, 'floating body'));
   assert(nodes(popup).some(n => n.portal));
-  event(nodes(page).find(n => n.label === '关闭文件'), 'click');
-  assert.equal((await next(row => row.kind === 'filePreviewClose')).preview, 9);
   const old = await open(10, true, 'retired.txt');
   const current = await open(11, true, 'selected.txt');
   result(old, true, 'retired body');

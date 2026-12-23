@@ -91,7 +91,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     // DSH-ADAPT[file-path] 既有文件预览路径单行裁剪，完整路径保留在 title。
     PathLabel: ({ path, ...props }) => jsx('span', { ...props, title: path, style: { flexGrow: true,
       minWidth: 0, noWrap: true, clip: true, flattenText: true }, children: path }),
-    classifyFileType: () => 'file',
+    classifyFileType: host.primitives.classifyFileType,
     DraggableImage: ({ src, alt, className, ref, onLoad, onError, onContextMenu, name, fileDrag }) => {
       const image = images.get(src);
       React.useEffect(() => {
@@ -232,16 +232,19 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
         useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }) };
     } });
     return jsx('div', { 'data-dshr-portal': !docked, 'aria-label': owner.title,
-      style: { position: 'relative', fullWidth: true, flexGrow: true, heightFraction: 1, minHeight: 0, flexDirection: 'column', radius: 8,
-        borderColor: token('--dsw-alias-border-l1'), backgroundColor: token('--dsw-alias-bg-layer-1'), clip: true },
-      children: [jsx('div', { style: { fullWidth: true, flexNone: true, flexDirection: 'row', alignItems: 'center',
+      style: docked
+        ? { position: 'relative', fullWidth: true, flexGrow: true, heightFraction: 1, minHeight: 0, flexDirection: 'column',
+            backgroundColor: token('--dsw-alias-bg-layer-1'), clip: true }
+        : { position: 'relative', fullWidth: true, flexGrow: true, heightFraction: 1, minHeight: 0, flexDirection: 'column', radius: 8,
+            borderColor: token('--dsw-alias-border-l1'), backgroundColor: token('--dsw-alias-bg-layer-1'), clip: true },
+      children: [!docked && jsx('div', { style: { fullWidth: true, flexNone: true, flexDirection: 'row', alignItems: 'center',
         justifyContent: 'space-between', padding: [0, 10, 0, 0], gap: 8,
         backgroundColor: token('--dsw-alias-bg-layer-2') }, children: [
-        jsx('div', { 'data-dshr-native-slot': docked ? undefined : 'file-preview-title-grip',
+        jsx('div', { 'data-dshr-native-slot': 'file-preview-title-grip',
           style: { flexDirection: 'row', flexGrow: true, minWidth: 0, minHeight: 38,
             padding: [6, 0, 6, 10], gap: 5, alignItems: 'center', clip: true },
           children: jsx(titleEntry.component, { useTabInfo }) }, 'title'),
-        jsx(primitives.Button, { onClick: close, 'aria-label': docked ? '关闭文件' : '关闭浮窗',
+        jsx(primitives.Button, { onClick: close, 'aria-label': '关闭浮窗',
           icon: jsx(primitives.IconCloseOutlineRegular, {}) }, 'close'),
       ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, flexDirection: 'column', heightFraction: 1, minHeight: 0, clip: true }, children:
         owner.workbook ? jsx(Workbook, { owner, resource }) : owner.paged ? jsx(Pages, { owner, resource }) :

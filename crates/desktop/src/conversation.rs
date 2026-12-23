@@ -2820,38 +2820,53 @@ impl Render for Conversation {
                 .child(composer_input)
                 .into_any_element(),
         };
-        let composer_inner = div()
+        let composer_siblings = div()
             .w_full()
             .min_w_0()
-            .when(!blank, |col| col.max_w(px(composer_card_max_width)).mx_auto())
+            .px(px(16.))
             .flex()
             .flex_col()
-            .gap(px(6.))
-            .children(self.status.iter().cloned().map(|status| {
+            .child(
                 div()
                     .w_full()
-                    .text_sm()
-                    .text_color(colors.muted_foreground)
-                    .child(status)
-            }))
-            .when(
-                self.inherits_default_permission
-                    && self.ui_preferences.default_permission_unsupported,
-                |col| {
-                    col.child(
+                    .min_w_0()
+                    .when(!blank, |col| col.max_w(px(composer_card_max_width)).mx_auto())
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .children(self.status.iter().cloned().map(|status| {
                         div()
                             .w_full()
                             .text_sm()
                             .text_color(colors.muted_foreground)
-                            .child("所选默认权限需要原版运行器。此会话使用仅可查看。"),
+                            .child(status)
+                    }))
+                    .when(
+                        self.inherits_default_permission
+                            && self.ui_preferences.default_permission_unsupported,
+                        |col| {
+                            col.child(
+                                div()
+                                    .w_full()
+                                    .text_sm()
+                                    .text_color(colors.muted_foreground)
+                                    .child("所选默认权限需要原版运行器。此会话使用仅可查看。"),
+                            )
+                        },
                     )
-                },
-            )
-            .children(self.react_approval_panel(cx))
-            .children(self.react_composer_seat("goal", cx))
-            .children(self.react_composer_seat("todos", cx))
-            .children(self.react_question_panel(window, cx))
-            .children(self.react_composer_seat("queue", cx))
+                    .children(self.react_approval_panel(cx))
+                    .children(self.react_composer_seat("goal", cx))
+                    .children(self.react_composer_seat("todos", cx))
+                    .children(self.react_question_panel(window, cx))
+                    .children(self.react_composer_seat("queue", cx)),
+            );
+        let composer_root = div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(composer_siblings)
             .child(
                 div()
                     .relative()
@@ -2867,13 +2882,6 @@ impl Render for Conversation {
                     )
                     .child(shell),
             );
-        let composer_root = div()
-            .w_full()
-            .min_w_0()
-            .px(px(16.))
-            .flex()
-            .flex_col()
-            .child(composer_inner);
         #[cfg(any(test, feature = "render-probe"))]
         let composer_root =
             bbox_probe::wrap(composer_root, "region:composer", "region", "", false, "base");
@@ -3246,11 +3254,11 @@ impl Render for Conversation {
                                             },
                                         )
                                         .children(self.render_embedded_sidebar(cx)),
-                                )
-                                .children(self.settings_overlay(cx)),
+                                ),
                         ),
                 ),
-            );
+            )
+            .children(self.settings_overlay(cx));
         #[cfg(any(test, feature = "render-probe"))]
         {
             bbox_probe::wrap(window_root, "region:window", "window", "", false, "base")

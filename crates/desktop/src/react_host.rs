@@ -526,12 +526,31 @@ struct HostedIcon {
     id: u32,
     source: HostedSvg,
     sway: Option<SvgSway>,
+    width: Option<f32>,
     height: Pixels,
+    height_opt: Option<f32>,
     rotate: bool,
 }
 
 impl RenderOnce for HostedIcon {
     fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        if self.source.polychrome && self.source.motion.is_none() {
+            let size_hint = match (self.width, self.height_opt) {
+                (Some(w), Some(h)) => Some((w, h)),
+                _ => None,
+            };
+            if let Some(rendered) = self.source.rasterize_polychrome(
+                window.text_style().color,
+                size_hint,
+                window.scale_factor(),
+                self.rotate,
+            ) {
+                return img(rendered)
+                    .size_full()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element();
+            }
+        }
         let icon = svg()
             .path(self.source.asset)
             .size_full()
@@ -1086,7 +1105,9 @@ impl Node {
             id: self.id,
             source,
             sway: style.svg_sway.clone(),
+            width: style.width,
             height: px(style.height.unwrap_or_default()),
+            height_opt: style.height,
             rotate: style.rotate_icon,
         }))
     }

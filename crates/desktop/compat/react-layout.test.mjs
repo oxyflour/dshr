@@ -5,8 +5,23 @@ import { nodes, startHostedWorker, workspaceSnapshot } from './react-test-worker
 
 test('session panel switches between docked and overlay across viewport resize', { timeout: 15000 }, async t => {
   const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const sessionData = {
+    phase: 'ready',
+    ids: ['owner'],
+    byId: { owner: { id: 'owner', title: 'Owner', cwd: 'C:/Run/data/history workspace', retainedBy: { mainView: 1 }, updatedAt: 1, blank: false } },
+    projectionsBySession: {},
+  };
+  const workspacesData = {
+    phase: 'ready',
+    state: 'ready',
+    items: [{ workspaceId: 'C:/Run/data/history workspace', path: 'C:/Run/data/history workspace', title: 'history workspace', sessionIds: ['owner'] }],
+    pinnedSessionIds: [],
+    archivedSessionIds: [],
+  };
   const snapshot = workspaceSnapshot({
     selected: 'owner',
+    sessions: sessionData,
+    workspaces: workspacesData,
     sessionHeader: { session: 'owner', hideChrome: false, view: 'chat', tabs: true, trajectoryEnabled: true },
     subagentCatalog: {
       session: 'owner', enabled: true, running: ['one'],
@@ -24,6 +39,10 @@ test('session panel switches between docked and overlay across viewport resize',
   send({ kind: 'show', snapshot });
   const wide = await next(frame => frame.kind === 'frame' && aside(frame) && nodes(aside(frame)).some(node => node.text?.includes('Helper')));
   assert.equal(toggleButton(wide)?.title, '隐藏会话面板');
+  assert(
+    nodes(aside(wide)).some(node => node.text?.includes('history workspace')),
+    'session panel environment section must render ProjectRow workspace name',
+  );
 
   send({ kind: 'viewport', viewportWidth: 720, viewportHeight: 800 });
   const narrow = await next(frame => frame.kind === 'frame' && toggleButton(frame)?.title === '显示会话面板');

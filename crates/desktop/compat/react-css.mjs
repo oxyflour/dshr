@@ -267,6 +267,50 @@ function parseBoxShadow(value) {
 
 // Evaluate only CSS lengths that can be reduced without a containing block.
 // Leave 100vw and percentage-minus-px constraints to the layout adapter.
+function replaceVarCalls(input, resolve) {
+  let out = '';
+  let i = 0;
+  while (i < input.length) {
+    const start = input.indexOf('var(', i);
+    if (start < 0) {
+      out += input.slice(i);
+      break;
+    }
+    out += input.slice(i, start);
+    let depth = 1;
+    let j = start + 4;
+    while (j < input.length && depth > 0) {
+      if (input[j] === '(') depth++;
+      else if (input[j] === ')') depth--;
+      j++;
+    }
+    if (depth !== 0) {
+      out += input.slice(start);
+      break;
+    }
+    const inner = input.slice(start + 4, j - 1);
+    let comma = -1;
+    let innerDepth = 0;
+    for (let k = 0; k < inner.length; k++) {
+      if (inner[k] === '(') innerDepth++;
+      else if (inner[k] === ')') innerDepth--;
+      else if (inner[k] === ',' && innerDepth === 0) {
+        comma = k;
+        break;
+      }
+    }
+    const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+    if (!/^--[\w-]+$/.test(name)) {
+      out += input.slice(start, j);
+    } else {
+      const fallback = comma < 0 ? undefined : inner.slice(comma + 1).trim();
+      out += resolve(input.slice(start, j), name, fallback);
+    }
+    i = j;
+  }
+  return out;
+}
+
 function reduceLengths(value, viewportWidth = 960, viewportHeight) {
   if (!value.includes('(') && !/[\d.](?:vw|vh|dvh|svh|lvh|rem)\b/i.test(value)) return value;
   const evalCalc = expr => {
@@ -1180,8 +1224,8 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     const resolveVarExpr = (raw, extra = {}) => {
       let val = contentMetrics(raw);
       for (let pass = 0; pass < 8 && val.includes('var('); pass++) {
-        const next = val.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (expr, name, fallback) =>
-          extra[name] ?? custom[name] ?? overrides?.[name] ?? context()?.cssVariables?.[name] ?? token(name) ?? (name.startsWith('--dsh-') && !overrides ? expr : fallback ?? expr));
+        const next = replaceVarCalls(val, (expr, name, fallback) =>
+          extra[name] ?? custom[name] ?? overrides?.[name] ?? context()?.cssVariables?.[name] ?? token(name) ?? (fallback !== undefined ? fallback : expr));
         if (next === val || next.length > 8192) break;
         val = next;
       }
@@ -2248,11 +2292,23 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     const stretchColumn = parentStyle?.gridColumns ||
       (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch'));
     const flowCount = children.filter(item => !item.portal && item.style?.position !== 'absolute').length;
+    const hasHorizontalMargin = style => {
+      if (!style) return false;
+      if (style.marginLeft || style.marginRight || style.marginInline) return true;
+      const m = style.margin;
+      if (Array.isArray(m)) {
+        if (m.length === 1) return Boolean(m[0]);
+        if (m.length === 2 || m.length === 3) return Boolean(m[1]);
+        if (m.length >= 4) return Boolean(m[1] || m[3]);
+      }
+      return false;
+    };
     // Resolve relationships after reconciliation, including children returned
     // by a separate React component. Do not mutate their cached base style.
     for (let index = 0; index < children.length; index++) {
       const child = children[index];
-      if (stretchScrollColumn && ['div', 'section', 'ul', 'form', 'article', 'main'].includes(child.tag) &&
+      const childHasHMargin = hasHorizontalMargin(child.style);
+      if (stretchScrollColumn && !childHasHMargin && ['div', 'section', 'ul', 'form', 'article', 'main'].includes(child.tag) &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
           !child.style?.flexNone && child.style?.position !== 'absolute' &&
           (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
@@ -2272,14 +2328,14 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
           child.tag === 'div' && !child.style?.flexDirection && !child.style?.contents && !child.style?.hidden &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
           child.style?.position !== 'absolute' && (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
-        if (!child.style?.fullWidth) {
+        if (!child.style?.fullWidth && !childHasHMargin) {
           child.style = { fullWidth: true, ...child.style };
         }
         for (const grand of child.children ?? []) {
           if (grand.tag === 'div' && (grand.style?.flexDirection === 'row' || grand.style?.flexDirection === 'column') &&
               !grand.portal && grand.style?.width == null && grand.style?.widthFraction == null &&
               grand.style?.position !== 'absolute' && (!grand.style?.alignSelf || grand.style.alignSelf === 'stretch') &&
-              !grand.style?.fullWidth) {
+              !grand.style?.fullWidth && !hasHorizontalMargin(grand.style)) {
             grand.style = { fullWidth: true, ...grand.style };
             mutated?.push(grand);
           }
@@ -2287,6 +2343,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       }
       if (((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span', 'button'].includes(child.tag)) ||
           (blockFullWidth && child.tag === 'div')) &&
+          !childHasHMargin &&
           (child.style?.flexDirection === 'row' || child.style?.flexDirection === 'column') &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
           (!child.style?.flexNone || (parentStyle?.flexDirection === 'column' && child.tag === 'div')) && child.style?.position !== 'absolute' &&
@@ -2468,7 +2525,14 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     };
   }
 
+  function findClassDeclaring(varName) {
+    for (const [cls, layer] of css.entries()) {
+      if (!/[.\s:\[]/.test(cls) && Object.hasOwn(layer, varName)) return cls;
+    }
+    return undefined;
+  }
+
   const parentClasses = classes => classes?.filter(name => childRules.has(name)) ?? [];
-  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors, getAuditReport,
+  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, findClassDeclaring, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors, getAuditReport,
     cssValue: (className, property) => css.get(className)?.[property] };
 }

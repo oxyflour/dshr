@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { platform as hostOs } from './react-assets.mjs';
+import { normalizeBinding, presentBinding } from 'dshr:shortcut-protocol';
 import { createClientContext, Service } from './react-client-context.mjs';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 import { bindClientHooks } from './react-state.mjs';
@@ -512,6 +514,35 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
     watch: () => noop,
   };
 
+  const shortcutPlatform = hostOs === 'darwin' ? 'macos' : hostOs === 'win32' ? 'windows' : 'linux';
+  const shortcutProfile = `desktop:${shortcutPlatform}`;
+  const registeredShortcuts = new Map();
+  const baseCatalog = shortcutCatalog ?? createSnapshotStore([]);
+  const mergedCatalog = createSnapshotStore(baseCatalog.getSnapshot());
+  const formatRegisteredShortcut = def => {
+    const raw = def?.defaults?.[shortcutProfile];
+    if (!raw) return null;
+    const binding = normalizeBinding(raw, shortcutPlatform);
+    const presented = presentBinding(binding, shortcutPlatform);
+    return {
+      id: def.id,
+      keys: presented.keys,
+      aria: presented.aria,
+      label: typeof def.label === 'function' ? def.label() : def.label,
+    };
+  };
+  const syncMergedCatalog = () => {
+    const base = baseCatalog.getSnapshot() ?? [];
+    const byId = new Map(base.map(item => [item.id, item]));
+    for (const def of registeredShortcuts.values()) {
+      if (byId.has(def.id)) continue;
+      const entry = formatRegisteredShortcut(def);
+      if (entry) byId.set(def.id, entry);
+    }
+    mergedCatalog.set([...byId.values()]);
+  };
+  baseCatalog.subscribe(syncMergedCatalog);
+
   const ctx = createClientContext({
     slots,
     locale: { ...locale, ...createSnapshotStore({ active: 'zh', revision: 0 }) },
@@ -528,8 +559,18 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
     },
     resources: { pin: () => noop },
     shortcuts: {
-      catalog: shortcutCatalog ?? createSnapshotStore([]),
-      register: () => noop,
+      catalog: mergedCatalog,
+      register: def => {
+        if (!def?.id) return noop;
+        registeredShortcuts.set(def.id, def);
+        syncMergedCatalog();
+        return () => {
+          if (registeredShortcuts.get(def.id) === def) {
+            registeredShortcuts.delete(def.id);
+            syncMergedCatalog();
+          }
+        };
+      },
       closeWindow: async () => {},
     },
     contextMenus: {

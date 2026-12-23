@@ -49,8 +49,16 @@ function getSharedHostData(archivePath) {
   const highlightLanguages = runInNewContext(source('const LANGUAGES=', 'function useCodeHighlighter(')
     + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})');
   const purePrimitives = { ...fileLabels, ...ranking, ...fishConstants, ...highlightLanguages };
+  const fileTypeCss = (() => {
+    const marker = 'FileTypeIcon.module.css":{text:context=>`';
+    const start = frontend.indexOf(marker);
+    if (start < 0) return '';
+    const bodyStart = start + marker.length;
+    const bodyEnd = frontend.indexOf('`', bodyStart);
+    return bodyEnd < 0 ? '' : frontend.slice(bodyStart, bodyEnd);
+  })();
   shared = {
-    design, base, elevation, frontend, source, icons, purePrimitives,
+    design, base, elevation, fileTypeCss, frontend, source, icons, purePrimitives,
     compiledComponents: new Map(),
     compiledModules: new Map(),
   };
@@ -121,10 +129,10 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     },
   };
   const sharedHost = getSharedHostData(archivePath);
-  const { design, base, elevation, frontend, source, icons, purePrimitives, compiledComponents, compiledModules } = sharedHost;
+  const { design, base, elevation, fileTypeCss, frontend, source, icons, purePrimitives, compiledComponents, compiledModules } = sharedHost;
 
-  const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle,
-    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue, getAuditReport: getCssAuditReport } = createStyleEngine([base, design, elevation], () => current, { audit });
+  const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, findClassDeclaring, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle,
+    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue, getAuditReport: getCssAuditReport } = createStyleEngine([base, design, elevation, fileTypeCss], () => current, { audit });
   const menuShadow = () => shadow('--dsw-elevation-prominent',
     current?.dark ? '--dsw-alias-border-l3' : '--dsw-alias-border-l1');
 
@@ -969,8 +977,11 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       const name = /^(fill|stroke|clip|stop)[A-Z]/.test(key) ? key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase()) : key;
       return ` ${name}="${escaped(typeof value === 'string' ? paintValue(value) ?? value : value)}"`;
     }).join('');
-    const children = React.Children.toArray(props.children).map(child =>
-      React.isValidElement(child) ? inlineSvg(child.props.hostTag, child.props) : '').join('');
+    const rawHtml = props.dangerouslySetInnerHTML?.__html;
+    const children = typeof rawHtml === 'string'
+      ? rawHtml
+      : React.Children.toArray(props.children).map(child =>
+        React.isValidElement(child) ? inlineSvg(child.props.hostTag, child.props) : '').join('');
     return `<${tag}${attr}>${children}</${tag}>`;
   }
 
@@ -1432,21 +1443,16 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     + ';({ FishLogo, BrandWordmark })', { m: { jsx, jsxs } });
   const guideArtworks = component(source('function GuideArtworkBrowser(', 'var QuotePreview_module_css_default=')
     + ';({ GuideArtworkBrowser, GuideArtworkFiles })', { m: { jsx, jsxs } });
+  const pluginArtworks = component(source('const useArtworkId=', 'function GuideArtworkBrowser(')
+    + ';({ PluginArtworkLoop, PluginArtworkTerminal, PluginArtworkSearch })', { m: { jsx, jsxs } });
+  const fileTypeBundle = component(source('const CODE_FILE_ICON_ID_TOKEN=', 'const a=`"/></svg>`')
+    + ';({ classifyFileType, FileTypeIcon })', {
+      m: { jsx, jsxs },
+      pe: (...classes) => classes.filter(Boolean).join(' '),
+    });
   const SHIELD_OUTLINE_PATH = 'M6.80132 2.14853C7.70663 1.80917 8.70422 1.80919 9.60952 2.14859L14.1296 3.84317V7.11961C14.1296 11.6089 10.7615 13.5975 8.20543 14.5779C5.64931 13.5975 2.28052 11.6089 2.28052 7.11961V3.84317L6.80132 2.14853Z';
   const MENU_TRANSITION_MS = Object.freeze({ enter: 40, dismiss: 80, replace: 10, prepare: 20 });
-  const classifyFileType = filePath => {
-    const raw = String(filePath ?? '').split(/[/\\]/).at(-1)?.toLowerCase() ?? '';
-    const dot = raw.lastIndexOf('.');
-    const ext = dot >= 0 ? raw.slice(dot + 1) : '';
-    if (['md', 'markdown', 'mdx'].includes(ext)) return 'markdown';
-    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) return 'image';
-    if (ext === 'pdf') return 'pdf';
-    if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext)) return 'spreadsheet';
-    if (['doc', 'docx', 'ppt', 'pptx'].includes(ext)) return 'document';
-    if (['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'rs', 'py', 'go', 'java', 'c', 'cc', 'cpp', 'h', 'hpp', 'css', 'scss', 'html', 'json', 'toml', 'yaml', 'yml', 'xml', 'sh', 'ps1', 'sql'].includes(ext)) return 'code';
-    if (['txt', 'log', 'ini', 'cfg', 'env'].includes(ext)) return 'text';
-    return 'other';
-  };
+  const classifyFileType = fileTypeBundle.classifyFileType;
   const PathLabel = ({ path: fullPath = '', className, ...attrs }) => {
     const text = String(fullPath ?? '');
     const cut = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) + 1;
@@ -1516,9 +1522,9 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     }),
     PluginArtworkDefault: controls.IconPluginPinwheelOutlineRegular,
     PluginArtworkSubagent: controls.IconAgentPresetOutlineRegular,
-    PluginArtworkLoop: controls.IconRefreshOutlineRegular,
-    PluginArtworkTerminal: controls.IconCodeOutlineRegular,
-    PluginArtworkSearch: controls.IconSearchOutlineRegular,
+    PluginArtworkLoop: pluginArtworks.PluginArtworkLoop,
+    PluginArtworkTerminal: pluginArtworks.PluginArtworkTerminal,
+    PluginArtworkSearch: pluginArtworks.PluginArtworkSearch,
     ShortcutKeys,
     focusWithoutRing: element => element?.focus(),
     observeComposition: () => ({ guards: event => event.isComposing || event.keyCode === 229, dispose() {} }),
@@ -1532,7 +1538,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     ...contentPrimitives({ jsx, token, controls, action: (kind, fields) => {
       if (current) emit(current, kind, fields);
     } }),
-    FileTypeIcon: ({ size, className }) => jsx(controls.ReferenceIconRegular, { kind: 'file', size, className }),
+    FileTypeIcon: fileTypeBundle.FileTypeIcon,
     useCodeHighlighter: () => () => undefined,
     HoverCard({ anchor, content, openDelayMs = 0, width = 540, positionRight = false, disabled = false,
       copyText, copyLabel, copiedLabel }) {
@@ -2347,15 +2353,6 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     const cssVariables = {
       '--dsh-frame-overlay-top': defaultOverlayTop,
       '--dsh-windows-titlebar-height': '40px',
-      '--dsh-chat-content-width': '712px',
-      '--dsh-composer-card-max-width': '780px',
-      '--dsh-composer-dock-inset': '16px',
-      '--dsh-composer-side-clearance': '16px',
-      '--dsh-sidebar-row-padding': '10px',
-      '--dsh-sidebar-label-gap': '8px',
-      '--dsh-sidebar-paint-inset': '8px',
-      '--dsh-sidebar-inline-padding': '8px',
-      '--dsh-tab-hit-inline': '10px',
       '--dsh-code-font-size': '13px',
       '--dsh-content-font-size': '14px',
       '--dsh-font-family-text': 'sans-serif',
@@ -2363,6 +2360,10 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       ...message.cssVariables,
       ...fields.cssVariables,
     };
+    const containerWidth = fields.containerWidth ?? message.containerWidth;
+    if (Number.isFinite(containerWidth) && containerWidth > 0) {
+      cssVariables['--dsh-conversation-column-width'] = `${containerWidth}px`;
+    }
     current = { ...message, ...fields, cssVariables, abort: new AbortController(), disposers: [],
       requests: new Map(), selection: new AbortController(),
       nodes: new Map(), parents: new Map(), elements: new Map(), handlers: new Map(),
@@ -2389,7 +2390,12 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       if (widthChanged || heightChanged || containerChanged) {
         if (widthChanged) view.viewportWidth = message.viewportWidth;
         if (heightChanged) view.viewportHeight = message.viewportHeight;
-        if (containerChanged) view.containerWidth = message.containerWidth;
+        if (containerChanged) {
+          view.containerWidth = message.containerWidth;
+          if (Number.isFinite(message.containerWidth) && message.containerWidth > 0) {
+            view.cssVariables['--dsh-conversation-column-width'] = `${message.containerWidth}px`;
+          }
+        }
         notifyViewportChange();
         view.fullDirty = true;
         return flushSync(() => view.root.render(React.cloneElement(view.component)));
@@ -2446,7 +2452,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
 
   return { get current() { return current; }, document, window: hostWindow, DocumentPortal, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, emitRaw, open, mount, dispatch, close,
     anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, invoke, invokeRequest, selectRequestSession, useSessionLifetime,
-    cssValue, getAuditReport,
+    findClassDeclaring, cssValue, getAuditReport,
     asset: (path, digest) => inspectDesktopArchive(archivePath, archive => verified(archive, path, digest)),
     error: error => output({ kind: 'error', serial: current?.serial, text: error.message }) };
 }
