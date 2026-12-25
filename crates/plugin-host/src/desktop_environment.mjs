@@ -15,8 +15,8 @@ await serveExecutor(async (operation, args) => {
       json(anchor),
       json(require.resolve('@deepseek-ai/cordis/package.json')),
     ]);
-    if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== '0.3.0-rc.1'
-      || dsh.version !== '0.3.0-rc.1' || desktop.dshBuildCommit !== '644b8bfaad077cfdef8e12e9a99185faddc444bc') {
+    if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== '0.3.0-rc.5'
+      || dsh.version !== '0.3.0-rc.5' || desktop.dshBuildCommit !== '2166715e06e8545311716ac63f070f8ee8edcb19') {
       throw Error('The environment reader requires the locked Desktop release');
     }
     return { dsh: dsh.version, cordis: cordis.version };

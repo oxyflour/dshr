@@ -7,12 +7,12 @@ import { pathToFileURL } from 'node:url';
 globalThis.console = new Console(process.stderr);
 const require = createRequire(resolve(process.argv[1], 'package.json'));
 const release = require('@deepseek-ai/dsh/package.json').version;
-if (release !== '0.3.0-rc.1') throw Error('incorrect DSH release');
-const cordis = '4.2.0';
+if (release !== '0.3.0-rc.5') throw Error('incorrect DSH release');
+const cordis = '4.2.1';
 if (process.versions.electron !== undefined) {
   const desktop = require(resolve(process.argv[1], '../package.json'));
   if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== release
-    || desktop.dshBuildCommit !== '644b8bfaad077cfdef8e12e9a99185faddc444bc') {
+    || desktop.dshBuildCommit !== '2166715e06e8545311716ac63f070f8ee8edcb19') {
     throw Error(`The image worker requires the locked Desktop ${release} build`);
   }
 }

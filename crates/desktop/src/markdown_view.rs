@@ -351,10 +351,7 @@ impl MarkdownTextLayout {
     pub(super) fn wrap_count(&self) -> Option<usize> {
         let state = self.0.borrow();
         let state = state.as_ref()?;
-        state
-            .lines
-            .first()
-            .map(|line| line.wrap_boundaries.len())
+        state.lines.first().map(|line| line.wrap_boundaries.len())
     }
 }
 
@@ -468,7 +465,13 @@ impl Element for MarkdownText {
 
                 let lines: Vec<WrappedLine> = window
                     .text_system()
-                    .shape_text(text.clone(), font_size, &measure_runs, wrap_width, line_clamp)
+                    .shape_text(
+                        text.clone(),
+                        font_size,
+                        &measure_runs,
+                        wrap_width,
+                        line_clamp,
+                    )
                     .map(|shaped| shaped.into_iter().collect())
                     .unwrap_or_default();
 
@@ -1226,15 +1229,16 @@ impl Renderer<'_> {
         #[cfg(test)]
         let probe_text = (text.contains("History Workspace") || text.contains("Sample parity"))
             .then(|| text.clone());
-        let (text, layout): (AnyElement, InlineTextLayout) = if let Some(selection) = &self.selection {
-            let styled = selection.styled(text, styles, 1, self.cx);
-            let layout = InlineTextLayout::Styled(styled.layout().clone());
-            (styled.into_any_element(), layout)
-        } else {
-            let md_text = MarkdownText::new(text, styles);
-            let layout = InlineTextLayout::Markdown(md_text.layout().clone());
-            (md_text.into_any_element(), layout)
-        };
+        let (text, layout): (AnyElement, InlineTextLayout) =
+            if let Some(selection) = &self.selection {
+                let styled = selection.styled(text, styles, 1, self.cx);
+                let layout = InlineTextLayout::Styled(styled.layout().clone());
+                (styled.into_any_element(), layout)
+            } else {
+                let md_text = MarkdownText::new(text, styles);
+                let layout = InlineTextLayout::Markdown(md_text.layout().clone());
+                (md_text.into_any_element(), layout)
+            };
         #[cfg(test)]
         if let Some(label) = probe_text {
             LAST_PREVIEW_TEXT_LAYOUT.with(|cell| {

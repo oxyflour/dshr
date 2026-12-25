@@ -63,43 +63,8 @@ Copy-Item -LiteralPath $nodeLicenseSource -Destination (Join-Path $stage $payloa
 if ($payload.Values -contains 'DeepSeek Harness.exe') {
     throw 'D-07/P-0012: DeepSeek Harness.exe must not be packaged.'
 }
-$cef = if ($env:CEF_PATH) { (Resolve-Path -LiteralPath $env:CEF_PATH).Path } else { $binaries }
-$cefDll = Get-Item -LiteralPath (Join-Path $cef 'libcef.dll')
-if ($cefDll.VersionInfo.FileVersion -notmatch '^154\.0\.33(?:[.+]|$)') {
-    throw 'Use the pinned CEF 154.0.33 runtime.'
-}
-$cefFiles = [ordered]@{
-    CefLibrary = 'libcef.dll'
-    CefElf = 'chrome_elf.dll'
-    CefD3d = 'd3dcompiler_47.dll'
-    CefDxCompiler = 'dxcompiler.dll'
-    CefDxil = 'dxil.dll'
-    CefIcu = 'icudtl.dat'
-    CefResources = 'resources.pak'
-    CefScale100 = 'chrome_100_percent.pak'
-    CefScale200 = 'chrome_200_percent.pak'
-    CefV8 = 'v8_context_snapshot.bin'
-    CefVulkan = 'vulkan-1.dll'
-    CefSwiftshader = 'vk_swiftshader.dll'
-    CefSwiftshaderManifest = 'vk_swiftshader_icd.json'
-}
-foreach ($entry in $cefFiles.GetEnumerator()) {
-    Copy-Item -LiteralPath (Join-Path $cef $entry.Value) -Destination $stage
-    $payload.Add($entry.Key, $entry.Value)
-}
-Copy-Item -LiteralPath (Join-Path $cef 'LICENSE.txt') -Destination (Join-Path $stage 'CEF-LICENSE.txt')
-Copy-Item -LiteralPath (Join-Path $cef 'CREDITS.html') -Destination (Join-Path $stage 'CEF-CREDITS.html')
-$payload.Add('CefLicense', 'CEF-LICENSE.txt')
-$payload.Add('CefCredits', 'CEF-CREDITS.html')
-$localeSource = Join-Path $cef 'locales'
-if (-not (Test-Path -LiteralPath (Join-Path $localeSource 'en-US.pak') -PathType Leaf)) {
-    throw 'The CEF runtime must include locales.'
-}
-$localeStage = Join-Path $stage 'locales'
-New-Item -ItemType Directory -Path $localeStage | Out-Null
-foreach ($locale in (Get-ChildItem -LiteralPath $localeSource -Filter '*.pak' -File | Sort-Object Name)) {
-    Copy-Item -LiteralPath $locale.FullName -Destination $localeStage
-    $payload.Add(('CefLocale_' + ($locale.BaseName -replace '-', '_')), ('locales\' + $locale.Name))
+if ($payload.Values -contains 'libcef.dll') {
+    throw 'D-07/P-0015: libcef.dll must not be packaged; external browsing uses system WebView2.'
 }
 $mt = Get-Command mt.exe -ErrorAction SilentlyContinue
 if ($mt) {
@@ -143,7 +108,8 @@ $directive = Join-Path $stage 'payload.ddf'
     '.OPTION EXPLICIT'
     '.Set Cabinet=ON'
     '.Set Compress=ON'
-    '.Set CompressionType=MSZIP'
+    '.Set CompressionType=LZX'
+    '.Set CompressionMemory=21'
     '.Set MaxDiskSize=0'
     '.Set MaxCabinetSize=0'
     '.Set InfFileName=nul'
@@ -185,7 +151,6 @@ Import-InstallerTable 'Property' @('Property','Value') @('s72','l0') @('Property
 Import-InstallerTable 'Directory' @('Directory','Directory_Parent','DefaultDir') @('s72','S72','l255') @('Directory') @(
     @('TARGETDIR','','SourceDir'), @('LocalAppDataFolder','TARGETDIR','.'),
     @('LocalPrograms','LocalAppDataFolder','Programs'), @('INSTALLFOLDER','LocalPrograms','DSHR'),
-    @('CefLocales','INSTALLFOLDER','locales'),
     @('ProgramMenuFolder','TARGETDIR','.'), @('PersonalFolder','TARGETDIR','.')
 )
 Import-InstallerTable 'Feature' @('Feature','Feature_Parent','Title','Description','Display','Level','Directory_','Attributes') @('s38','S38','L64','L255','I2','i2','S72','i2') @('Feature') @(
@@ -199,7 +164,7 @@ $files = [Collections.Generic.List[object[]]]::new()
 foreach ($entry in $payload.GetEnumerator()) {
     $id = $entry.Key
     $file = Get-Item -LiteralPath (Join-Path $stage $entry.Value)
-    $directory = if ($id.StartsWith('CefLocale_')) { 'CefLocales' } else { 'INSTALLFOLDER' }
+    $directory = 'INSTALLFOLDER'
     $components.Add(@($id, (InstallerGuid "component/$id"), $directory, 260, '', $id))
     $featureComponents.Add(@('Desktop', $id))
     $registry.Add(@($id, 1, 'Software\DSHR\DesktopInstaller', $id, '[INSTALLFOLDER]', $id))
@@ -279,7 +244,7 @@ if ((Split-Path -Parent $stageRoot) -ne $outputRoot) {
 $preview = Join-Path $outputRoot 'current'
 $ready = Join-Path $stageRoot 'preview'
 $previous = Join-Path $stageRoot 'previous-preview'
-New-Item -ItemType Directory -Path (Join-Path $ready 'locales') -Force | Out-Null
+New-Item -ItemType Directory -Path $ready -Force | Out-Null
 foreach ($relativePath in $payload.Values) {
     Copy-Item -LiteralPath (Join-Path $stage $relativePath) -Destination (Join-Path $ready $relativePath)
 }

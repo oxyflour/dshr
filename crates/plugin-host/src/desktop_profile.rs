@@ -95,6 +95,9 @@ impl DesktopRegistrations {
                 !self.0.has_primary_runtime(),
             "process.platform === 'win32'": cfg!(windows),
             "process.platform !== 'win32'": !cfg!(windows),
+            "process.platform !== 'darwin'": !cfg!(target_os = "macos"),
+            "process.platform !== 'darwin' && process.platform !== 'win32'":
+                !cfg!(any(target_os = "macos", windows)),
         })
     }
 

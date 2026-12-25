@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 import { bindClientHooks } from './react-state.mjs';
 
-export const sessionPanelClientDigest = '6e81128f3cedf2413037e3cf5c7f1702a3735931b9eda86c6c5d27474064f146';
+export const sessionPanelClientDigest = '799f431647de5a15b5dd8f04ec02d527c42985c4037bd88b53cb8bfb000a3b9d';
 export const sessionPanelAsideSeat = 'conversation.chat.aside';
 export const sessionPanelToggleSeat = 'conversation.session.header.utilities';
 const noop = () => {};

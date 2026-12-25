@@ -358,7 +358,10 @@ fn auto_sized_flex_none_negative_horizontal_margin_does_not_collapse() {
     );
     let out = LayoutSolver::solve(
         &root,
-        (AvailableLimit::Definite(260.0), AvailableLimit::Definite(32.0)),
+        (
+            AvailableLimit::Definite(260.0),
+            AvailableLimit::Definite(32.0),
+        ),
         &mut |req| {
             if req.node_id == 3 {
                 (28.0, 16.0)
@@ -791,4 +794,283 @@ fn empty_and_zero_sized_containers_are_safe() {
     assert_approx(out.root_size().1, 0.0);
     assert!(out.ordered_children(1).is_empty());
     assert!(out.rect(999).is_none());
+}
+
+#[test]
+fn flex_row_gap_preserved_with_margin_left_auto() {
+    let root = node(
+        1,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Flex),
+            flex_direction: Some(FlexDirectionMode::Row),
+            width: Some(LengthSpec::px(260.0)),
+            height: Some(LengthSpec::px(32.0)),
+            gap_column: Some(LengthSpec::px(6.0)),
+            ..Default::default()
+        },
+        vec![
+            leaf(
+                2,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(16.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                3,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(40.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                4,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(16.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(0.0),
+                    margin: Some(EdgesSpec {
+                        top: LengthSpec::px(0.0),
+                        right: LengthSpec::px(0.0),
+                        bottom: LengthSpec::px(0.0),
+                        left: LengthSpec::Auto,
+                    }),
+                    ..Default::default()
+                },
+            ),
+        ],
+    );
+    let out = solve_zero(&root, 260.0, 32.0);
+    assert_approx(out.rect(2).unwrap().x, 0.0);
+    assert_approx(out.rect(3).unwrap().x, 22.0);
+    assert_approx(out.rect(4).unwrap().x, 244.0);
+}
+
+#[test]
+fn flex_row_gap_preserved_with_empty_auto_margin_trailing() {
+    let root = node(
+        1,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Flex),
+            flex_direction: Some(FlexDirectionMode::Row),
+            width: Some(LengthSpec::px(260.0)),
+            height: Some(LengthSpec::px(32.0)),
+            gap_column: Some(LengthSpec::px(6.0)),
+            ..Default::default()
+        },
+        vec![
+            leaf(
+                2,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(16.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                3,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(40.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                4,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(0.0)),
+                    height: Some(LengthSpec::px(0.0)),
+                    margin: Some(EdgesSpec {
+                        top: LengthSpec::px(0.0),
+                        right: LengthSpec::px(0.0),
+                        bottom: LengthSpec::px(0.0),
+                        left: LengthSpec::Auto,
+                    }),
+                    ..Default::default()
+                },
+            ),
+        ],
+    );
+    let out = solve_zero(&root, 260.0, 32.0);
+    assert_approx(out.rect(2).unwrap().x, 0.0);
+    assert_approx(out.rect(3).unwrap().x, 22.0);
+    assert_approx(out.rect(4).unwrap().x, 260.0);
+}
+
+#[test]
+fn flex_row_gap_with_auto_margin_does_not_double_apply_when_free_space_zero_or_negative() {
+    let root = node(
+        1,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Flex),
+            flex_direction: Some(FlexDirectionMode::Row),
+            width: Some(LengthSpec::px(60.0)),
+            height: Some(LengthSpec::px(32.0)),
+            gap_column: Some(LengthSpec::px(6.0)),
+            ..Default::default()
+        },
+        vec![
+            leaf(
+                2,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(30.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(1.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                3,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(30.0)),
+                    height: Some(LengthSpec::px(16.0)),
+                    flex_shrink: Some(1.0),
+                    margin: Some(EdgesSpec {
+                        top: LengthSpec::px(0.0),
+                        right: LengthSpec::px(0.0),
+                        bottom: LengthSpec::px(0.0),
+                        left: LengthSpec::Auto,
+                    }),
+                    ..Default::default()
+                },
+            ),
+        ],
+    );
+    let out = solve_zero(&root, 60.0, 32.0);
+    let r2 = out.rect(2).unwrap();
+    let r3 = out.rect(3).unwrap();
+    assert_approx(r2.x, 0.0);
+    assert_approx(r2.width, 27.0);
+    assert_approx(r3.x, 33.0);
+    assert_approx(r3.width, 27.0);
+}
+
+#[test]
+fn flex_column_gap_preserved_with_margin_top_auto() {
+    let root = node(
+        1,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Flex),
+            flex_direction: Some(FlexDirectionMode::Column),
+            width: Some(LengthSpec::px(100.0)),
+            height: Some(LengthSpec::px(200.0)),
+            gap_row: Some(LengthSpec::px(8.0)),
+            ..Default::default()
+        },
+        vec![
+            leaf(
+                2,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(20.0)),
+                    height: Some(LengthSpec::px(20.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                3,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(20.0)),
+                    height: Some(LengthSpec::px(20.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                4,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(20.0)),
+                    height: Some(LengthSpec::px(20.0)),
+                    flex_shrink: Some(0.0),
+                    margin: Some(EdgesSpec {
+                        top: LengthSpec::Auto,
+                        right: LengthSpec::px(0.0),
+                        bottom: LengthSpec::px(0.0),
+                        left: LengthSpec::px(0.0),
+                    }),
+                    ..Default::default()
+                },
+            ),
+        ],
+    );
+    let out = solve_zero(&root, 100.0, 200.0);
+    assert_approx(out.rect(2).unwrap().y, 0.0);
+    assert_approx(out.rect(3).unwrap().y, 28.0);
+    assert_approx(out.rect(4).unwrap().y, 180.0);
+}
+
+#[test]
+fn flex_row_reverse_gap_preserved_with_auto_margin() {
+    let root = node(
+        1,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Flex),
+            flex_direction: Some(FlexDirectionMode::RowReverse),
+            width: Some(LengthSpec::px(200.0)),
+            height: Some(LengthSpec::px(32.0)),
+            gap_column: Some(LengthSpec::px(6.0)),
+            ..Default::default()
+        },
+        vec![
+            leaf(
+                2,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(20.0)),
+                    height: Some(LengthSpec::px(20.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                3,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(20.0)),
+                    height: Some(LengthSpec::px(20.0)),
+                    flex_shrink: Some(0.0),
+                    margin: Some(EdgesSpec {
+                        top: LengthSpec::px(0.0),
+                        right: LengthSpec::Auto,
+                        bottom: LengthSpec::px(0.0),
+                        left: LengthSpec::px(0.0),
+                    }),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                4,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(20.0)),
+                    height: Some(LengthSpec::px(20.0)),
+                    flex_shrink: Some(0.0),
+                    ..Default::default()
+                },
+            ),
+        ],
+    );
+    let out = solve_zero(&root, 200.0, 32.0);
+    let mut rects = [
+        out.rect(2).unwrap(),
+        out.rect(3).unwrap(),
+        out.rect(4).unwrap(),
+    ];
+    rects.sort_by(|a, b| a.x.total_cmp(&b.x));
+    for r in &rects {
+        assert!(r.x >= -0.5, "child escaped left bound: {r:?}");
+        assert!(r.x + r.width <= 200.5, "child escaped right bound: {r:?}");
+    }
+    for pair in rects.windows(2) {
+        let gap = pair[1].x - (pair[0].x + pair[0].width);
+        assert!(
+            gap >= 5.5,
+            "expected adjacent gap >= 6px, got {gap} between {:?} and {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
 }

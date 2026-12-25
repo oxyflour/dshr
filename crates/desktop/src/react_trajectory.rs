@@ -80,9 +80,12 @@ impl ReactTrajectory {
                 && let InputEvent::Changed(value) = event
                 && let Some(id) = client.input.edited(value)
             {
-                active
-                    .client
-                    .event(active.client.serial, id, "change", json!({ "value": value.as_ref() }));
+                active.client.event(
+                    active.client.serial,
+                    id,
+                    "change",
+                    json!({ "value": value.as_ref() }),
+                );
             }
         })
         .detach();
@@ -152,7 +155,8 @@ impl Conversation {
             older: false,
             _feed: None,
         });
-        let startup = cx.background_spawn(async { ReactClient::Trajectory.open::<ProtocolEnvelope>() });
+        let startup =
+            cx.background_spawn(async { ReactClient::Trajectory.open::<ProtocolEnvelope>() });
         let dark = cx.theme().mode.is_dark();
         cx.spawn(async move |owner, cx| {
             let startup = startup.await;
@@ -307,7 +311,12 @@ impl Conversation {
     pub(super) fn rendered_trajectory_search(
         &self,
     ) -> Option<&gpui::Entity<rok_ui::prelude::InputState>> {
-        self.react_trajectory.active.as_ref()?.surface.tree.as_ref()?;
+        self.react_trajectory
+            .active
+            .as_ref()?
+            .surface
+            .tree
+            .as_ref()?;
         self.react_trajectory.input.id?;
         Some(&self.react_trajectory.input.state)
     }
@@ -433,7 +442,11 @@ impl Conversation {
                 }),
             }.render(tree, cx)
         } else if let Some(error) = active.client.error.as_ref() {
-            div().p_3().text_sm().child(format!("轨迹无法打开（{error}）")).into_any_element()
+            div()
+                .p_3()
+                .text_sm()
+                .child(format!("轨迹无法打开（{error}）"))
+                .into_any_element()
         } else {
             div().into_any_element()
         };

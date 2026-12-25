@@ -54,9 +54,10 @@ function Check-Installed($product) {
     }
     $files = @('dshr.exe','dshr-rg.exe','RIPGREP-LICENSE.txt','RUST-THIRD-PARTY-NOTICES.txt','README.md')
     if ($product.Unified) {
-        $files += @('libnode.dll','NODE-LICENSE.txt','libcef.dll','resources.pak','locales\en-US.pak','CEF-LICENSE.txt','CEF-CREDITS.html')
+        $files += @('libnode.dll','NODE-LICENSE.txt')
         if (Test-Path -LiteralPath (Join-Path $targetFolder 'dshr-desktop.exe')) { throw 'The former desktop executable is still installed.' }
         if (Test-Path -LiteralPath (Join-Path $targetFolder 'DeepSeek Harness.exe')) { throw 'Official DeepSeek Harness.exe must not be installed.' }
+        if (Test-Path -LiteralPath (Join-Path $targetFolder 'libcef.dll')) { throw 'CEF libcef.dll must not be installed; external browsing uses system WebView2.' }
     } else {
         $files += 'dshr-desktop.exe'
     }
@@ -106,7 +107,9 @@ function Open-InstalledDesktop($phase, $product, $route = 'shortcut') {
             if ($title -ne 'DSHR') { throw "$phase opened unexpected window '$title'." }
             if ($desktop.MainModule.FileName -ne $exe) { throw "$phase used the wrong executable." }
             $cefLoaded = @($desktop.Modules | Where-Object ModuleName -eq 'libcef.dll').Count -gt 0
-            if ($product.Unified -and $cefLoaded) { throw "$phase loaded CEF before opening the sidebar." }
+            $webview2Loaded = @(Get-Process -Name 'msedgewebview2' -ErrorAction SilentlyContinue).Count -gt 0
+            if ($product.Unified -and $cefLoaded) { throw "$phase unexpectedly loaded libcef.dll." }
+            if ($product.Unified -and $webview2Loaded) { throw "$phase spawned msedgewebview2.exe before opening the external browser." }
             Start-Sleep -Milliseconds 250
             $desktop.Refresh()
             if (!$desktop.CloseMainWindow()) { throw "$phase could not close the main window." }
@@ -114,7 +117,7 @@ function Open-InstalledDesktop($phase, $product, $route = 'shortcut') {
             if ($desktop.ExitCode -ne 0) {
                 throw "$phase returned $($desktop.ExitCode) after closing its main window."
             }
-            [pscustomobject]@{ Phase = $phase; Route = $route; WindowTitle = $title; WindowReadyMs = $readyMs; ExitCode = $desktop.ExitCode; CefLoaded = $cefLoaded }
+            [pscustomobject]@{ Phase = $phase; Route = $route; WindowTitle = $title; WindowReadyMs = $readyMs; ExitCode = $desktop.ExitCode; CefLoaded = $cefLoaded; WebView2Loaded = $webview2Loaded }
         } finally {
             if (-not $desktop.HasExited) {
                 $desktop.Kill()
@@ -205,12 +208,6 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'The installed original-plugin permission bridge test failed.' }
         $permissionEvidence = Join-Path $fixture 'official-permission-bridge.json'
         $result | Set-Content -LiteralPath $permissionEvidence -Encoding utf8
-        if ($ProbeDesktop -and $installed.Unified) {
-            $sidebarChecks = @('--rust-sessions', '--check-profile')
-            if ([version]$installed.Version -ge [version]'0.2.2') { $sidebarChecks += '--check-pages' }
-            $sidebarEvidence = & node (Join-Path $PSScriptRoot 'verify-kurogane-sidebar.mjs') $desktop $official $targetFolder @sidebarChecks
-            if ($LASTEXITCODE -ne 0) { throw 'The installed single-browser regression failed.' }
-        }
     }
 
     Run-Installer '/x' $installed.Code 'uninstall'

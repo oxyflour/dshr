@@ -7,8 +7,8 @@ import { inspectDesktopArchive } from '../dsh/desktop-asar.mjs';
 export function desktopIndex(path) {
   const bytes = readFileSync(path);
   const sha256 = data => createHash('sha256').update(data).digest('hex');
-  if (sha256(bytes) !== 'a9d03513bcd6028132cb9e8061715a0ffb42267d027aff42a4a87f4d1b38ced1') {
-    throw new Error('Unexpected Desktop 0.3.0-rc.1 archive');
+  if (sha256(bytes) !== 'dcba596dba0a2658307a1565ff0bce2b01303d826e6b8fe52d977cff6eda4e96') {
+    throw new Error('Unexpected Desktop 0.3.0-rc.5 archive');
   }
   return inspectDesktopArchive(path, archive => {
     const base = archive.contentOffset;
@@ -41,6 +41,7 @@ export function desktopIndex(path) {
       add(root + '/package.json');
       add(root + '/cordis.patch.yml');
     }
+    add('dsh/node_modules/@deepseek-ai/dsh-web-app/cua.patch.yml');
     for (const name of ['standard', 'ptc', 'minimal', 'cordis', 'chat']) {
       add('dsh/node_modules/@deepseek-ai/dsh-web-app/presets/' + name + '.patch.yml');
     }

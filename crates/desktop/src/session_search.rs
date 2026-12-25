@@ -280,11 +280,7 @@ mod tests {
         let store = InteractiveSessions::open(&data_dir)?;
         store.rename(&workspace_b, "match-title", "Quartz rollout", 200)?;
         store.rename(&workspace_b, "match-text", "Specimen", 200)?;
-        let flags = WorkspaceState::change(
-            &home,
-            "archived-text",
-            WorkspaceAction::Archive,
-        )?;
+        let flags = WorkspaceState::change(&home, "archived-text", WorkspaceAction::Archive)?;
         let mut worker = None;
         let allowed = allowed_ids(&store, &flags, ArchiveFilter::Hide)?;
         let before = store.committed_log(&workspace_b, "match-text")?;
@@ -314,14 +310,15 @@ mod tests {
             content_search(&mut worker, &home, "quartz", &archived_only, &cancellation)?;
         assert_eq!(archived_content.matches.len(), 1);
         assert_eq!(archived_content.matches[0].0, "archived-text");
-        let restored = WorkspaceState::change(
-            &home,
-            "archived-text",
-            WorkspaceAction::Unarchive,
-        )?;
+        let restored = WorkspaceState::change(&home, "archived-text", WorkspaceAction::Unarchive)?;
         let restored_allowed = allowed_ids(&store, &restored, ArchiveFilter::Hide)?;
-        let reopened =
-            content_search(&mut worker, &home, "quartz", &restored_allowed, &cancellation)?;
+        let reopened = content_search(
+            &mut worker,
+            &home,
+            "quartz",
+            &restored_allowed,
+            &cancellation,
+        )?;
         assert!(reopened.matches.iter().any(|(id, _)| id == "archived-text"));
         turn(
             &workspace_a,

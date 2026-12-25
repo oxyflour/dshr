@@ -291,9 +291,9 @@ pub fn parse_length_spec(raw: &str) -> Option<LengthSpec> {
     }
     if let Some(rest) = trimmed.strip_suffix('%') {
         let val = rest.trim().parse::<f32>().ok()?;
-        return val.is_finite().then_some(LengthSpec::Percent {
-            value: val / 100.0,
-        });
+        return val
+            .is_finite()
+            .then_some(LengthSpec::Percent { value: val / 100.0 });
     }
     let lower = trimmed.to_ascii_lowercase();
     if let Some(rest) = lower.strip_suffix("px") {
@@ -360,9 +360,8 @@ fn parse_single_track(token: &str) -> Option<TrackSize> {
     }
     if let Some(rest) = lower.strip_suffix('%') {
         let val = rest.trim().parse::<f32>().ok()?;
-        return (val.is_finite() && val >= 0.0).then_some(TrackSize::Percent {
-            value: val / 100.0,
-        });
+        return (val.is_finite() && val >= 0.0)
+            .then_some(TrackSize::Percent { value: val / 100.0 });
     }
     if lower.starts_with("minmax(") && lower.ends_with(')') {
         let inner = &trimmed[7..trimmed.len() - 1];
@@ -476,10 +475,7 @@ pub fn parse_grid_template_areas(raw: &str) -> HashMap<String, GridAreaRect> {
                 i += 1;
             }
             let content = &raw[start..i];
-            let cells: Vec<String> = content
-                .split_whitespace()
-                .map(|s| s.to_owned())
-                .collect();
+            let cells: Vec<String> = content.split_whitespace().map(|s| s.to_owned()).collect();
             if !cells.is_empty() {
                 rows.push(cells);
             }

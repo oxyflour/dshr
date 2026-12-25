@@ -2,13 +2,13 @@
 
 双击 MSI 后从开始菜单打开 **DSHR Desktop Preview**。按当前 Windows 用户安装，默认程序目录是 `%LOCALAPPDATA%\Programs\DSHR`。双击 `dshr.exe` 或运行 `dshr --profile desktop` 也可打开桌面。Headless 和其他 CLI 命令从同一个 `dshr.exe` 运行。
 
-开发工作区统一从 `target/debug/dshr.exe` 双击启动。使用 `cargo build --locked -p dshr-desktop --bin dshr` 更新该文件，程序从同目录加载已准备的 CEF，沿用默认桌面数据目录。默认 Windows 打包另提供 MSI 与完整的试用运行目录。
+开发工作区统一从 `target/debug/dshr.exe` 双击启动。使用 `cargo build --locked -p dshr-desktop --bin dshr` 更新该文件，沿用默认桌面数据目录。发布构建使用 `cargo build --locked --profile dist -p dshr-desktop --bin dshr`（开启 Thin LTO、单代码生成单元和符号裁剪）。默认 Windows 打包另提供 MSI（`LZX:21` 压缩）与完整的试用运行目录。
 
 DSHR 的默认桌面数据目录是 `%LOCALAPPDATA%\DSHR`。从 Windows「已安装的应用」卸载会移除程序和开始菜单入口，保留会话和配置。覆盖安装使用版本号更高的安装包。
 
 ## 官方桌面插件
 
-原版插件需要 Windows x64 的 DeepSeek Harness Desktop `0.2.2-rc.5` 正式分发包。管理页、设置、自动化与会话扩展共用 MSI 随包的 Kurogane/CEF 浏览器，首次打开插件界面时加载。若官方 Desktop 安装在其他位置，可将 `DSHR_DESKTOP_DSH` 设为官方 exe 的绝对路径。
+内置 UI（设置、插件管理、自动化任务、工作区文件、终端和文档预览）由 GPUI 与进程内 `libnode.dll` 直接驱动，不再打包 CEF 运行时。右侧栏的外部网页预览按需使用系统 Microsoft Edge WebView2 运行时；若目标机器未安装 WebView2 运行时，侧栏会显示中文提示且不影响主程序运行。若官方 Desktop 安装在其他位置，可将 `DSHR_DESKTOP_DSH` 设为官方 exe 的绝对路径。
 
 点击「会话插件」在主窗口内打开原版会话面板，沿用当前工作区、会话及审批状态。侧栏「导入官方会话」可明确选取官方历史并在 DSHR 数据目录生成副本。
 

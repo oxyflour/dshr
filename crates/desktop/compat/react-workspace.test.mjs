@@ -1388,7 +1388,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   const name = '@deepseek-ai/dsh-experimental-auto-review';
   const result = enabled => ({ ok: true, value: { capabilities: { managementAvailable: true }, plugins: [],
     bundles: [{ name, enabled, official: true, availability: 'installation', optional: true,
-      version: '0.3.0-rc.1', rows: [], meta: { title: { zh: '测试包' } } }] } });
+      version: '0.3.0-rc.5', rows: [], meta: { title: { zh: '测试包' } } }] } });
   send({ kind: 'show', snapshot: snapshot(41) });
   const first = await next(inventory);
   assert.equal(first.generation, 41);
@@ -1656,7 +1656,7 @@ test('locked settings contributions follow the profile and release the inventory
   reply(await action('describe'), { ok: true, value, enabled });
   const rendered = await next(frame => button(frame, label));
   assert(!button(rendered, '内置插件'));
-  for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.1']) {
+  for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.5']) {
     assert(nodes(panel(rendered)).some(node => node.text === text), text);
   }
   assert(!nodes(panel(rendered)).some(node => node.text === 'enabled'),

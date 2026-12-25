@@ -181,7 +181,11 @@ impl Conversation {
         catalog
     }
 
-    pub(in crate::conversation) fn load_provider_models(&mut self, force: bool, cx: &mut Context<Self>) {
+    pub(in crate::conversation) fn load_provider_models(
+        &mut self,
+        force: bool,
+        cx: &mut Context<Self>,
+    ) {
         if !force && (self.provider_models_loading || self.provider_models.is_some()) {
             return;
         }
@@ -206,7 +210,11 @@ impl Conversation {
                         let changed = this.provider_models.as_ref() != Some(&groups);
                         this.provider_models = Some(groups);
                         if (changed || force)
-                            && this.react_input.selection.as_ref().is_some_and(|s| s.models)
+                            && this
+                                .react_input
+                                .selection
+                                .as_ref()
+                                .is_some_and(|s| s.models)
                             && this.react_input.is_current(this)
                         {
                             let catalog = this.build_model_catalog();

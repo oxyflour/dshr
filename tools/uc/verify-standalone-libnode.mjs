@@ -1,7 +1,7 @@
-// Standalone zero-DeepSeek-Harness.exe verification for P-0012:
-// Stages a self-contained directory containing dshr.exe + libnode.dll + CEF +
+// Standalone zero-DeepSeek-Harness.exe, zero-CEF verification for P-0012 / P-0015:
+// Stages a self-contained directory containing dshr.exe + libnode.dll + dshr-rg.exe +
 // resources/app.asar (+ unpacked) + resources/runtime/primary-runtime/dependencies/pnpm
-// with NO DeepSeek Harness.exe anywhere, DSHR_DESKTOP_DSH unset, scrubbed PATH, and
+// with NO DeepSeek Harness.exe and NO libcef.dll anywhere, DSHR_DESKTOP_DSH unset, scrubbed PATH, and
 // isolated LOCALAPPDATA. Verifies:
 //   1. Cold normal launch spawns 0 child processes and stays alive.
 //   2. dshr.exe --internal-node-worker + embedded crates/plugin-host/src/asar-vfs.mjs
@@ -22,7 +22,7 @@ const debugDir = resolve(root, 'target/debug');
 const dshrExeSrc = resolve(debugDir, 'dshr.exe');
 const dshResSrc = process.env.DSHR_DESKTOP_DSH
   ? resolve(dirname(process.env.DSHR_DESKTOP_DSH), 'resources')
-  : 'C:/Projects/dshr-codex/target/debug/dsh-0.3.0-rc.1/resources';
+  : 'C:/Projects/dshr-codex/target/debug/dsh-0.3.0-rc.5/resources';
 
 assert.ok(existsSync(dshrExeSrc), `Missing ${dshrExeSrc}`);
 assert.ok(existsSync(resolve(debugDir, 'libnode.dll')), 'Missing libnode.dll');
@@ -40,19 +40,10 @@ mkdirSync(profile, { recursive: true });
 mkdirSync(pnpmStore, { recursive: true });
 mkdirSync(home, { recursive: true });
 
-// Link or copy dshr.exe + libnode.dll + CEF runtime files into appDir.
-for (const entry of [
-  'dshr.exe', 'libnode.dll', 'dshr-rg.exe', 'libcef.dll', 'chrome_elf.dll',
-  'd3dcompiler_47.dll', 'dxcompiler.dll', 'dxil.dll', 'icudtl.dat',
-  'resources.pak', 'chrome_100_percent.pak', 'chrome_200_percent.pak',
-  'v8_context_snapshot.bin', 'vulkan-1.dll', 'vk_swiftshader.dll',
-  'vk_swiftshader_icd.json',
-]) {
+// Copy dshr.exe + libnode.dll + dshr-rg.exe into appDir (no bundled CEF runtime).
+for (const entry of ['dshr.exe', 'libnode.dll', 'dshr-rg.exe']) {
   const src = join(debugDir, entry);
   if (existsSync(src)) copyFileSync(src, join(appDir, entry));
-}
-if (existsSync(join(debugDir, 'locales'))) {
-  symlinkSync(join(debugDir, 'locales'), join(appDir, 'locales'), 'junction');
 }
 try {
   linkSync(join(dshResSrc, 'app.asar'), join(appDir, 'resources', 'app.asar'));
@@ -68,6 +59,7 @@ symlinkSync(
 
 const standaloneExe = join(appDir, 'dshr.exe');
 assert.ok(!existsSync(join(appDir, 'DeepSeek Harness.exe')), 'DeepSeek Harness.exe must not exist in standalone dir');
+assert.ok(!existsSync(join(appDir, 'libcef.dll')), 'libcef.dll must not exist in standalone dir');
 
 function tarEntry(name, content) {
   const data = Buffer.from(content, 'utf8');

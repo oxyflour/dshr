@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 const desktop = JSON.parse(await readFile(join(process.argv[1], '../package.json'), 'utf8'));
 const release = desktop.version;
-if (release !== '0.3.0-rc.1' || desktop.dshBuildCommit !== '644b8bfaad077cfdef8e12e9a99185faddc444bc') {
+if (release !== '0.3.0-rc.5' || desktop.dshBuildCommit !== '2166715e06e8545311716ac63f070f8ee8edcb19') {
   throw Error('The syntax comparison requires a locked Desktop release');
 }
 const byteLength = text => Buffer.byteLength(text);
@@ -27,6 +27,6 @@ async function openHighlighter() {
 }
 
 await serveExecutor(async (operation, args) => {
-  if (operation === 'hello') return { dsh: release, cordis: '4.2.0' };
+  if (operation === 'hello') return { dsh: release, cordis: '4.2.1' };
   return project(operation, args);
 }, () => {});

@@ -30,13 +30,12 @@ use super::{
     react_file_drag::StagedImage,
     react_file_menu::{self, FileMenu, FileReply, FileRequest, MenuSource, StoredImage},
     react_host::{
-        Event, FloatingPanel, FocusStyle, HorizontalScroll,
-        MarkdownPresentation, Node, PanelGrip, PopupAnchor, PortalPlacement, Presentation,
-        ReactClient, Scroll, Surface, TextField, anchored_portal_at, composing, hosted_listener,
-        modal_overlay, request_reply,
+        Event, FloatingPanel, FocusStyle, HorizontalScroll, MarkdownPresentation, Node, PanelGrip,
+        PopupAnchor, PortalPlacement, Presentation, ReactClient, Scroll, Surface, TextField,
+        anchored_portal_at, composing, hosted_listener, modal_overlay, request_reply,
     },
-    react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame},
     react_presented_files::{PresentedRequest, application_icon},
+    react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame},
     session_cordis::{CordisClientPort, CordisInvoke, CordisPanelCommand, cordis_unavailable},
     session_plugins::SessionResourceTarget,
     session_transcript::{PresentedFile, Row, ToolRow, WorkflowRun, reasoning_text},
@@ -1053,7 +1052,8 @@ impl ReactToolCards {
     }
 
     fn card_event(&self, id: u32, event: &str, fields: Value) {
-        let mut message = json!({"kind":"event", "serial":self.client.serial, "id":id, "event":event});
+        let mut message =
+            json!({"kind":"event", "serial":self.client.serial, "id":id, "event":event});
         if let Value::Object(fields) = fields {
             message.as_object_mut().unwrap().extend(fields);
         }
@@ -1296,13 +1296,12 @@ impl Conversation {
     pub(super) fn sync_tool_cards(&mut self, cx: &mut Context<Self>) {
         self.react_tool_cards.drain_evicted_to_stale();
         let running_status = self.running_status();
-        let pending_inputs: Vec<_> = if self.initial_echo().is_none()
-            && self.queue.steering_inputs().next().is_none()
-        {
-            Vec::new()
-        } else {
-            self.pending_chat_inputs().cloned().collect()
-        };
+        let pending_inputs: Vec<_> =
+            if self.initial_echo().is_none() && self.queue.steering_inputs().next().is_none() {
+                Vec::new()
+            } else {
+                self.pending_chat_inputs().cloned().collect()
+            };
         let pending = !pending_inputs.is_empty();
         let changed = self.react_tool_cards.pending_inputs != pending_inputs;
         self.place_chat_tail(running_status.is_some() || pending, changed);
@@ -1506,8 +1505,13 @@ impl Conversation {
             }
         }
         if let Some(scope) = client.scope.as_ref() {
-            let width_bucket = (f32::from(self.transcript.viewport_bounds().size.width) / 16.).round() as i32;
-            let bucket = (scope.appearance.dark, scope.appearance.font_size, width_bucket);
+            let width_bucket =
+                (f32::from(self.transcript.viewport_bounds().size.width) / 16.).round() as i32;
+            let bucket = (
+                scope.appearance.dark,
+                scope.appearance.font_size,
+                width_bucket,
+            );
             if client.measured_height_bucket != Some(bucket) {
                 if client.measured_height_bucket.is_some() {
                     client.measured_heights.borrow_mut().clear();
@@ -1788,562 +1792,676 @@ impl Conversation {
                     cancel.cancel();
                 }
             }
-            ProtocolFrame::Invoke(invoke) => match (invoke.service.as_str(), invoke.method.as_str())
-            {
-                ("quote", "insert") => {
-                    let Some(selection) = invoke.params["selection"].as_u64() else {
-                        return;
-                    };
-                    let client = &mut self.react_tool_cards;
-                    if client.quote_ticket != selection {
-                        return;
-                    }
-                    let Some(text) = client.quote_text.take() else {
-                        return;
-                    };
-                    self.clear_transcript_quote();
-                    if let Some(window) = self.main_window {
-                        let owner = cx.weak_entity();
-                        cx.defer(move |app| {
-                            let _ = window.update(app, |_, window, app| {
-                                let _ = owner.update(app, |this, cx| {
-                                    if this.react_tool_cards.client.serial == serial
-                                        && this.is_turn_scope(&scope)
-                                    {
-                                        let markdown = text
-                                            .split('\n')
-                                            .map(|line| format!("> {line}"))
-                                            .collect::<Vec<_>>()
-                                            .join("\n");
-                                        this.insert_draft_quote(text, markdown, window, cx);
-                                    }
+            ProtocolFrame::Invoke(invoke) => {
+                match (invoke.service.as_str(), invoke.method.as_str()) {
+                    ("quote", "insert") => {
+                        let Some(selection) = invoke.params["selection"].as_u64() else {
+                            return;
+                        };
+                        let client = &mut self.react_tool_cards;
+                        if client.quote_ticket != selection {
+                            return;
+                        }
+                        let Some(text) = client.quote_text.take() else {
+                            return;
+                        };
+                        self.clear_transcript_quote();
+                        if let Some(window) = self.main_window {
+                            let owner = cx.weak_entity();
+                            cx.defer(move |app| {
+                                let _ = window.update(app, |_, window, app| {
+                                    let _ = owner.update(app, |this, cx| {
+                                        if this.react_tool_cards.client.serial == serial
+                                            && this.is_turn_scope(&scope)
+                                        {
+                                            let markdown = text
+                                                .split('\n')
+                                                .map(|line| format!("> {line}"))
+                                                .collect::<Vec<_>>()
+                                                .join("\n");
+                                            this.insert_draft_quote(text, markdown, window, cx);
+                                        }
+                                    });
                                 });
                             });
-                        });
-                    }
-                    cx.notify();
-                }
-                ("quote", "dismiss") => {
-                    let Some(selection) = invoke.params["selection"].as_u64() else {
-                        return;
-                    };
-                    if self.react_tool_cards.quote_ticket == selection {
-                        self.clear_transcript_quote();
+                        }
                         cx.notify();
                     }
-                }
-                ("tools", "file") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(path) = invoke.params["path"].as_str() else { return };
-                    let line = invoke.params["line"].as_u64();
-                    let file = match self.hosted_row(card) {
-                        Some(Row::Tool(tool))
-                            if card.strip_prefix("tool:") == Some(tool.id.as_str())
-                                && tool.has_file_target(&scope.0, path) =>
-                        {
-                            FilePreview::new(path.to_owned(), line)
+                    ("quote", "dismiss") => {
+                        let Some(selection) = invoke.params["selection"].as_u64() else {
+                            return;
+                        };
+                        if self.react_tool_cards.quote_ticket == selection {
+                            self.clear_transcript_quote();
+                            cx.notify();
                         }
-                        Some(Row::Deliverables { turn, files })
-                            if deliverables_key(*turn) == card =>
-                        {
-                            files
-                                .iter()
-                                .find(|file| file.file.path == path)
-                                .map(|file| file.file.clone())
-                        }
-                        _ => None,
-                    };
-                    if let Some(file) = file {
-                        self.open_workspace_sidebar(&scope, file, cx);
                     }
-                }
-                ("tools", "presentedFile") => {
-                    let Some(request) = invoke.request else { return };
-                    let Ok(action) = serde_json::from_value::<PresentedRequest>(invoke.params)
-                    else {
-                        return;
-                    };
-                    self.request_presented_file(scope, serial, request, action, cx);
-                }
-                ("tools", "openChangesReview") => {
-                    let Some(card) = invoke.params["card"].as_str().map(str::to_owned) else {
-                        return;
-                    };
-                    let Some(seq) = invoke.params["seq"].as_u64() else { return };
-                    let Some(turn) = invoke.params["turn"].as_u64() else { return };
-                    let Some(index) = invoke.params["index"].as_u64().map(|v| v as usize) else {
-                        return;
-                    };
-                    if let Some(Row::WorkspaceReview {
-                        seq: recorded,
-                        turn: owner,
-                    }) = self.hosted_row(&card)
-                        && *recorded == seq
-                        && *owner == turn
-                        && card == workspace_review_key(seq)
-                    {
-                        self.show_review(card, seq, turn, index, cx);
-                    }
-                }
-                ("tools", "reviewResource") => {
-                    let Some(ticket) = invoke.params["ticket"].as_u64() else { return };
-                    let Some(seq) = invoke.params["seq"].as_u64() else { return };
-                    let Some(index) = invoke.params["index"].as_u64().map(|v| v as usize) else {
-                        return;
-                    };
-                    let Some(address) = invoke.params["address"].as_str().map(str::to_owned) else {
-                        return;
-                    };
-                    self.open_review_resource(scope, ticket, seq, index, address, cx);
-                }
-                ("fileMenu", "fileMenuTarget") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(path) = invoke.params["path"].as_str() else { return };
-                    let line = invoke.params["line"].as_u64();
-                    let own_preview = self.react_tool_cards.previews().any(|preview| {
-                        card.strip_prefix("preview:")
-                            .and_then(|id| id.parse::<u64>().ok())
-                            == Some(preview.id)
-                            && Path::new(path) == preview.absolute
-                            && line == preview.file.line
-                    });
-                    let recorded = own_preview
-                        || match self.hosted_row(card) {
+                    ("tools", "file") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(path) = invoke.params["path"].as_str() else {
+                            return;
+                        };
+                        let line = invoke.params["line"].as_u64();
+                        let file = match self.hosted_row(card) {
+                            Some(Row::Tool(tool))
+                                if card.strip_prefix("tool:") == Some(tool.id.as_str())
+                                    && tool.has_file_target(&scope.0, path) =>
+                            {
+                                FilePreview::new(path.to_owned(), line)
+                            }
                             Some(Row::Deliverables { turn, files })
                                 if deliverables_key(*turn) == card =>
                             {
-                                files.iter().any(|file| file.file.path == path)
+                                files
+                                    .iter()
+                                    .find(|file| file.file.path == path)
+                                    .map(|file| file.file.clone())
                             }
-                            Some(Row::Tool(tool))
-                                if card.strip_prefix("tool:") == Some(&tool.id) =>
-                            {
-                                tool.has_file_target(&scope.0, path)
-                            }
-                            _ => false,
+                            _ => None,
                         };
-                    if recorded && let Some(file) = FilePreview::new(path.to_owned(), line) {
-                        self.show_transcript_file_menu(&scope, file, None, cx);
+                        if let Some(file) = file {
+                            self.open_workspace_sidebar(&scope, file, cx);
+                        }
                     }
-                }
-                ("fileMenu", "imageMenuTarget") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(attachment_id) = invoke.params["attachmentId"].as_str() else {
-                        return;
-                    };
-                    if let Some(image) = self.transcript_image_target(card, attachment_id) {
-                        self.show_transcript_menu(&scope, MenuSource::Attachment(image), None, cx);
+                    ("tools", "presentedFile") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Ok(action) = serde_json::from_value::<PresentedRequest>(invoke.params)
+                        else {
+                            return;
+                        };
+                        self.request_presented_file(scope, serial, request, action, cx);
                     }
-                }
-                ("fileMenu", "previewImageMenuTarget") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(url) = invoke.params["url"].as_str().map(str::to_owned) else {
-                        return;
-                    };
-                    let Some(media_type) =
-                        invoke.params["mediaType"].as_str().map(str::to_owned)
-                    else {
-                        return;
-                    };
-                    let target = self
-                        .react_tool_cards
-                        .previews()
-                        .find(|preview| {
+                    ("tools", "openChangesReview") => {
+                        let Some(card) = invoke.params["card"].as_str().map(str::to_owned) else {
+                            return;
+                        };
+                        let Some(seq) = invoke.params["seq"].as_u64() else {
+                            return;
+                        };
+                        let Some(turn) = invoke.params["turn"].as_u64() else {
+                            return;
+                        };
+                        let Some(index) = invoke.params["index"].as_u64().map(|v| v as usize)
+                        else {
+                            return;
+                        };
+                        if let Some(Row::WorkspaceReview {
+                            seq: recorded,
+                            turn: owner,
+                        }) = self.hosted_row(&card)
+                            && *recorded == seq
+                            && *owner == turn
+                            && card == workspace_review_key(seq)
+                        {
+                            self.show_review(card, seq, turn, index, cx);
+                        }
+                    }
+                    ("tools", "reviewResource") => {
+                        let Some(ticket) = invoke.params["ticket"].as_u64() else {
+                            return;
+                        };
+                        let Some(seq) = invoke.params["seq"].as_u64() else {
+                            return;
+                        };
+                        let Some(index) = invoke.params["index"].as_u64().map(|v| v as usize)
+                        else {
+                            return;
+                        };
+                        let Some(address) = invoke.params["address"].as_str().map(str::to_owned)
+                        else {
+                            return;
+                        };
+                        self.open_review_resource(scope, ticket, seq, index, address, cx);
+                    }
+                    ("fileMenu", "fileMenuTarget") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(path) = invoke.params["path"].as_str() else {
+                            return;
+                        };
+                        let line = invoke.params["line"].as_u64();
+                        let own_preview = self.react_tool_cards.previews().any(|preview| {
                             card.strip_prefix("preview:")
                                 .and_then(|id| id.parse::<u64>().ok())
                                 == Some(preview.id)
-                                && preview.images.iter().any(|image| image.source == url)
-                        })
-                        .map(|preview| (preview.file.clone(), preview.absolute.clone()));
-                    if let Some((file, absolute)) = target
-                        && let Some(menu) = self.open_transcript_menu(
-                            &scope,
-                            MenuSource::Workspace(file.clone()),
-                            None,
-                            cx,
-                        )
-                    {
-                        let client = &mut self.react_tool_cards;
-                        if let Some(target) = client.file_menu.target.as_mut() {
-                            target.absolute = Some(absolute);
-                        }
-                        client.send(json!({"kind":"showFileMenu", "serial":client.client.serial, "menu":menu,
-                            "image":{"sessionId":scope.1,"path":file.path,"url":url,"mediaType":media_type}}));
-                    }
-                }
-                ("fileMenu", "request") => {
-                    let Some(request) = invoke.request else { return };
-                    let Some(menu) = invoke.params["menu"].as_u64() else { return };
-                    let Ok(action) = serde_json::from_value::<FileRequest>(invoke.params) else {
-                        return;
-                    };
-                    self.request_file_menu_action(scope, serial, menu, request, action, cx);
-                }
-                ("fileMenu", "notice") => {
-                    let Some(menu) = invoke.params["menu"].as_u64() else { return };
-                    let Some(text) = invoke.params["text"].as_str().map(str::to_owned) else {
-                        return;
-                    };
-                    if self
-                        .react_tool_cards
-                        .file_menu
-                        .target
-                        .as_ref()
-                        .is_some_and(|target| target.id == menu)
-                    {
-                        self.status = Some(text);
-                        cx.notify();
-                    }
-                }
-                ("fileMenu", "dismissed") => {
-                    let Some(menu) = invoke.params["menu"].as_u64() else { return };
-                    if self
-                        .react_tool_cards
-                        .file_menu
-                        .target
-                        .as_ref()
-                        .is_some_and(|target| target.id == menu)
-                    {
-                        self.react_tool_cards.file_menu.close();
-                    }
-                }
-                ("filePreview", "request") => {
-                    let Some(request) = invoke.request else { return };
-                    let Some(preview) = invoke.params["preview"].as_u64() else { return };
-                    let offset = invoke.params["offset"].as_u64();
-                    let page = invoke.params["page"].as_u64().and_then(|v| u32::try_from(v).ok());
-                    let workbook = invoke.params["workbook"].as_bool().unwrap_or(false);
-                    let image = invoke.params["image"].as_bool().unwrap_or(false);
-                    let action = if workbook && offset.is_none() && !image && page.is_none() {
-                        Some(FileRequest::Read)
-                    } else if workbook {
-                        None
-                    } else {
-                        match (offset, image, page) {
-                            (Some(offset), false, None) if (1..1 << 53).contains(&offset) => {
-                                Some(FileRequest::ReadPage { offset })
-                            }
-                            (None, false, None) => Some(FileRequest::Stat),
-                            (None, true, None) => Some(FileRequest::ReadPreviewImage),
-                            (None, false, Some(_)) => Some(FileRequest::Read),
-                            _ => None,
-                        }
-                    };
-                    self.request_preview_file(&scope, serial, preview, request, action, page, cx);
-                }
-                ("filePreview", "close") => {
-                    let Some(preview) = invoke.params["preview"].as_u64() else { return };
-                    if self
-                        .react_tool_cards
-                        .file_preview
-                        .as_ref()
-                        .is_some_and(|active| active.id == preview)
-                    {
-                        self.close_floating_file(cx);
-                    } else if self
-                        .react_tool_cards
-                        .dock
-                        .file
-                        .as_ref()
-                        .is_some_and(|active| active.id == preview)
-                    {
-                        self.close_docked_file(cx);
-                    }
-                }
-                ("tools", "startImageDrag") => {
-                    let Some(request) = invoke.request else { return };
-                    let Some(ticket) = invoke.params["ticket"].as_u64() else { return };
-                    let Some(source) = invoke.params["source"].as_str() else { return };
-                    self.start_image_drag(serial, request, ticket, source, cx);
-                }
-                ("tools", "referenceStat") => {
-                    use super::react_file_menu::workspace_read::{self, Access};
-                    let Some(request) = invoke.request else { return };
-                    let Some(path) = invoke.params["path"].as_str().map(str::to_owned) else {
-                        return;
-                    };
-                    let worker = self.react_tool_cards.client.worker.clone();
-                    let home = self.data_home.as_ref().ok().cloned();
-                    let enabled = self.ui_preferences.references.ui;
-                    cx.background_executor()
-                        .spawn(async move {
-                            // Mentions are untrusted text. Probe only the selected workspace
-                            // and never return file metadata or use the external preview route.
-                            let probe = || -> Option<Value> {
-                                let home = home.filter(|_| enabled)?;
-                                let cancel = Cancellation::default();
-                                let runtime = tokio::runtime::Builder::new_current_thread()
-                                    .enable_all()
-                                    .build()
-                                    .ok()?;
-                                let _lease = runtime
-                                    .block_on(workspace_read::authorize(&home, Access::File, &cancel))
-                                    .ok()?;
-                                let FileReply::Result(result) = workspace_read::read(
-                                    FileRequest::Stat,
-                                    &scope.0,
-                                    &path,
-                                    None,
-                                    &cancel,
-                                )
-                                .ok()?
-                                else {
-                                    return None;
-                                };
-                                if result["ok"] == true
-                                    || result["error"]["code"] == "workspace-file/not-regular-file"
+                                && Path::new(path) == preview.absolute
+                                && line == preview.file.line
+                        });
+                        let recorded = own_preview
+                            || match self.hosted_row(card) {
+                                Some(Row::Deliverables { turn, files })
+                                    if deliverables_key(*turn) == card =>
                                 {
-                                    Some(json!({"ok":true}))
-                                } else {
-                                    None
+                                    files.iter().any(|file| file.file.path == path)
                                 }
+                                Some(Row::Tool(tool))
+                                    if card.strip_prefix("tool:") == Some(&tool.id) =>
+                                {
+                                    tool.has_file_target(&scope.0, path)
+                                }
+                                _ => false,
                             };
-                            let result = probe().unwrap_or_else(
+                        if recorded && let Some(file) = FilePreview::new(path.to_owned(), line) {
+                            self.show_transcript_file_menu(&scope, file, None, cx);
+                        }
+                    }
+                    ("fileMenu", "imageMenuTarget") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(attachment_id) = invoke.params["attachmentId"].as_str() else {
+                            return;
+                        };
+                        if let Some(image) = self.transcript_image_target(card, attachment_id) {
+                            self.show_transcript_menu(
+                                &scope,
+                                MenuSource::Attachment(image),
+                                None,
+                                cx,
+                            );
+                        }
+                    }
+                    ("fileMenu", "previewImageMenuTarget") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(url) = invoke.params["url"].as_str().map(str::to_owned) else {
+                            return;
+                        };
+                        let Some(media_type) =
+                            invoke.params["mediaType"].as_str().map(str::to_owned)
+                        else {
+                            return;
+                        };
+                        let target = self
+                            .react_tool_cards
+                            .previews()
+                            .find(|preview| {
+                                card.strip_prefix("preview:")
+                                    .and_then(|id| id.parse::<u64>().ok())
+                                    == Some(preview.id)
+                                    && preview.images.iter().any(|image| image.source == url)
+                            })
+                            .map(|preview| (preview.file.clone(), preview.absolute.clone()));
+                        if let Some((file, absolute)) = target
+                            && let Some(menu) = self.open_transcript_menu(
+                                &scope,
+                                MenuSource::Workspace(file.clone()),
+                                None,
+                                cx,
+                            )
+                        {
+                            let client = &mut self.react_tool_cards;
+                            if let Some(target) = client.file_menu.target.as_mut() {
+                                target.absolute = Some(absolute);
+                            }
+                            client.send(json!({"kind":"showFileMenu", "serial":client.client.serial, "menu":menu,
+                            "image":{"sessionId":scope.1,"path":file.path,"url":url,"mediaType":media_type}}));
+                        }
+                    }
+                    ("fileMenu", "request") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Some(menu) = invoke.params["menu"].as_u64() else {
+                            return;
+                        };
+                        let Ok(action) = serde_json::from_value::<FileRequest>(invoke.params)
+                        else {
+                            return;
+                        };
+                        self.request_file_menu_action(scope, serial, menu, request, action, cx);
+                    }
+                    ("fileMenu", "notice") => {
+                        let Some(menu) = invoke.params["menu"].as_u64() else {
+                            return;
+                        };
+                        let Some(text) = invoke.params["text"].as_str().map(str::to_owned) else {
+                            return;
+                        };
+                        if self
+                            .react_tool_cards
+                            .file_menu
+                            .target
+                            .as_ref()
+                            .is_some_and(|target| target.id == menu)
+                        {
+                            self.status = Some(text);
+                            cx.notify();
+                        }
+                    }
+                    ("fileMenu", "dismissed") => {
+                        let Some(menu) = invoke.params["menu"].as_u64() else {
+                            return;
+                        };
+                        if self
+                            .react_tool_cards
+                            .file_menu
+                            .target
+                            .as_ref()
+                            .is_some_and(|target| target.id == menu)
+                        {
+                            self.react_tool_cards.file_menu.close();
+                        }
+                    }
+                    ("filePreview", "request") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Some(preview) = invoke.params["preview"].as_u64() else {
+                            return;
+                        };
+                        let offset = invoke.params["offset"].as_u64();
+                        let page = invoke.params["page"]
+                            .as_u64()
+                            .and_then(|v| u32::try_from(v).ok());
+                        let workbook = invoke.params["workbook"].as_bool().unwrap_or(false);
+                        let image = invoke.params["image"].as_bool().unwrap_or(false);
+                        let action = if workbook && offset.is_none() && !image && page.is_none() {
+                            Some(FileRequest::Read)
+                        } else if workbook {
+                            None
+                        } else {
+                            match (offset, image, page) {
+                                (Some(offset), false, None) if (1..1 << 53).contains(&offset) => {
+                                    Some(FileRequest::ReadPage { offset })
+                                }
+                                (None, false, None) => Some(FileRequest::Stat),
+                                (None, true, None) => Some(FileRequest::ReadPreviewImage),
+                                (None, false, Some(_)) => Some(FileRequest::Read),
+                                _ => None,
+                            }
+                        };
+                        self.request_preview_file(
+                            &scope, serial, preview, request, action, page, cx,
+                        );
+                    }
+                    ("filePreview", "close") => {
+                        let Some(preview) = invoke.params["preview"].as_u64() else {
+                            return;
+                        };
+                        if self
+                            .react_tool_cards
+                            .file_preview
+                            .as_ref()
+                            .is_some_and(|active| active.id == preview)
+                        {
+                            self.close_floating_file(cx);
+                        } else if self
+                            .react_tool_cards
+                            .dock
+                            .file
+                            .as_ref()
+                            .is_some_and(|active| active.id == preview)
+                        {
+                            self.close_docked_file(cx);
+                        }
+                    }
+                    ("tools", "startImageDrag") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Some(ticket) = invoke.params["ticket"].as_u64() else {
+                            return;
+                        };
+                        let Some(source) = invoke.params["source"].as_str() else {
+                            return;
+                        };
+                        self.start_image_drag(serial, request, ticket, source, cx);
+                    }
+                    ("tools", "referenceStat") => {
+                        use super::react_file_menu::workspace_read::{self, Access};
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Some(path) = invoke.params["path"].as_str().map(str::to_owned) else {
+                            return;
+                        };
+                        let worker = self.react_tool_cards.client.worker.clone();
+                        let home = self.data_home.as_ref().ok().cloned();
+                        let enabled = self.ui_preferences.references.ui;
+                        cx.background_executor()
+                            .spawn(async move {
+                                // Mentions are untrusted text. Probe only the selected workspace
+                                // and never return file metadata or use the external preview route.
+                                let probe = || -> Option<Value> {
+                                    let home = home.filter(|_| enabled)?;
+                                    let cancel = Cancellation::default();
+                                    let runtime = tokio::runtime::Builder::new_current_thread()
+                                        .enable_all()
+                                        .build()
+                                        .ok()?;
+                                    let _lease = runtime
+                                        .block_on(workspace_read::authorize(
+                                            &home,
+                                            Access::File,
+                                            &cancel,
+                                        ))
+                                        .ok()?;
+                                    let FileReply::Result(result) = workspace_read::read(
+                                        FileRequest::Stat,
+                                        &scope.0,
+                                        &path,
+                                        None,
+                                        &cancel,
+                                    )
+                                    .ok()?
+                                    else {
+                                        return None;
+                                    };
+                                    if result["ok"] == true
+                                        || result["error"]["code"]
+                                            == "workspace-file/not-regular-file"
+                                    {
+                                        Some(json!({"ok":true}))
+                                    } else {
+                                        None
+                                    }
+                                };
+                                let result = probe().unwrap_or_else(
                                 || json!({"ok":false,"error":{"code":"workspace-file/not-found"}}),
                             );
-                            if let Some(worker) = worker {
-                                let _ = worker.try_send(request_reply(serial, request, result));
-                            }
-                        })
-                        .detach();
-                }
-                ("tools", "resource") => {
-                    if self.ui_preferences.references.ui
-                        && let Some(address) = invoke.params["address"].as_str()
-                        && let Some(file) = FilePreview::session_resource(address, &scope.1)
-                    {
-                        self.open_workspace_sidebar(&scope, file, cx);
+                                if let Some(worker) = worker {
+                                    let _ = worker.try_send(request_reply(serial, request, result));
+                                }
+                            })
+                            .detach();
                     }
-                }
-                ("tools", "skillResource") => {
-                    if self.ui_preferences.skill_client
-                        && let Some(address) = invoke.params["address"].as_str().map(str::to_owned)
-                    {
-                        self.open_selected_preview(scope, serial, address, None, false, cx);
+                    ("tools", "resource") => {
+                        if self.ui_preferences.references.ui
+                            && let Some(address) = invoke.params["address"].as_str()
+                            && let Some(file) = FilePreview::session_resource(address, &scope.1)
+                        {
+                            self.open_workspace_sidebar(&scope, file, cx);
+                        }
                     }
-                }
-                ("tools", "child") => {
-                    if let Some(card) = invoke.params["card"].as_str()
-                        && let Some(child) = self
-                            .hosted_tool(card)
-                            .and_then(|tool| tool.hosted_child(self))
+                    ("tools", "skillResource") => {
+                        if self.ui_preferences.skill_client
+                            && let Some(address) =
+                                invoke.params["address"].as_str().map(str::to_owned)
+                        {
+                            self.open_selected_preview(scope, serial, address, None, false, cx);
+                        }
+                    }
+                    ("tools", "child") => {
+                        if let Some(card) = invoke.params["card"].as_str()
+                            && let Some(child) = self
+                                .hosted_tool(card)
+                                .and_then(|tool| tool.hosted_child(self))
+                                .map(str::to_owned)
+                        {
+                            self.open_subagent_sidebar(&scope, &child, cx);
+                        }
+                    }
+                    ("tools", "question") => {
+                        if let Some(card) = invoke.params["card"].as_str()
+                            && let Some(id) = invoke.params["id"].as_str()
+                            && self.hosted_tool(card).is_some()
+                            && let Some(question) = self
+                                .questions
+                                .iter_mut()
+                                .find(|question| question.request.call_id == id)
+                        {
+                            question.visible = true;
+                            cx.notify();
+                        }
+                    }
+                    ("tools", "branch") => {
+                        if let Some(card) = invoke.params["card"].as_str()
+                            && let Some(seq) = invoke.params["seq"].as_u64()
+                            && self.hosted_reply(card).is_some_and(|message| {
+                                ReplyState::new(message, self).fork_at == Some(seq)
+                            })
+                        {
+                            self.fork_after_reply(seq, cx);
+                        }
+                    }
+                    ("feedback", "request") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Ok(operation) =
+                            serde_json::from_value::<super::session_feedback::FeedbackOperation>(
+                                invoke.params["operation"].clone(),
+                            )
+                        else {
+                            return;
+                        };
+                        let args = invoke.params["args"].clone();
+                        let worker = self.react_tool_cards.client.worker.clone();
+                        self.request_hosted_feedback(
+                            scope,
+                            operation,
+                            args,
+                            move |result| {
+                                if let Some(worker) = worker {
+                                    let _ = worker.try_send(request_reply(serial, request, result));
+                                }
+                            },
+                            cx,
+                        );
+                    }
+                    ("tools", "scheduleCatalogRequest") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let worker = self.react_tool_cards.client.worker.clone();
+                        let work = self.request_hosted_schedule(
+                            super::session_schedule::CatalogScope::All,
+                            None,
+                            cx,
+                        );
+                        cx.background_executor()
+                            .spawn(async move {
+                                let result = match work {
+                                    Some(work) => work.await,
+                                    None => None,
+                                }
+                                .unwrap_or_else(|| json!({"ok":false}));
+                                if let Some(worker) = worker {
+                                    let _ = worker.try_send(request_reply(serial, request, result));
+                                }
+                            })
+                            .detach();
+                    }
+                    ("cordis", "inventoryRequest") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let work = self.request_cordis_inventory(scope.1, cx);
+                        self.reply_to_cordis_client(serial, request, work, cx);
+                    }
+                    ("cordis", "projections") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Ok(keys) =
+                            serde_json::from_value::<Vec<String>>(invoke.params["keys"].clone())
+                        else {
+                            return;
+                        };
+                        let after = invoke.params["after"].as_i64();
+                        let activation = self
+                            .active_input
+                            .as_ref()
+                            .map(|input| input.goal_activation())
+                            .unwrap_or_default();
+                        let work = self.store().ok().map(|store| {
+                            cx.background_executor().spawn(async move {
+                                store
+                                    .client_projections(
+                                        &scope.0,
+                                        &scope.1,
+                                        &keys,
+                                        after,
+                                        &activation,
+                                    )
+                                    .ok()
+                            })
+                        });
+                        self.reply_to_cordis_client(serial, request, work, cx);
+                    }
+                    ("cordis", "themeSettings") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Ok(edits) =
+                            serde_json::from_value::<Vec<Value>>(invoke.params["edits"].clone())
+                        else {
+                            return;
+                        };
+                        let work = self.request_cordis_theme(edits, cx);
+                        self.reply_to_cordis_client(serial, request, work, cx);
+                    }
+                    ("cordis", "clientLoaded") => {
+                        let Some(request) = invoke.params["request"].as_u64() else {
+                            return;
+                        };
+                        let result = invoke.params["result"].clone();
+                        if let Some(reply) = self
+                            .react_tool_cards
+                            .cordis_client_requests
+                            .remove(&request)
+                        {
+                            let _ = reply.try_send(result);
+                        }
+                    }
+                    ("cordis", "clientInvoke") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Ok(action) = serde_json::from_value::<CordisInvoke>(invoke.params)
+                        else {
+                            return;
+                        };
+                        let work = self.request_cordis_invoke(scope.1, action, cx);
+                        self.reply_to_cordis_client(serial, request, work, cx);
+                    }
+                    ("cordis", "clientResume") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Some(approval_request_id) = invoke.params["approvalRequestId"]
+                            .as_str()
                             .map(str::to_owned)
-                    {
-                        self.open_subagent_sidebar(&scope, &child, cx);
+                        else {
+                            return;
+                        };
+                        let work = self.request_cordis_panel(
+                            CordisPanelCommand::ResumeClient {
+                                request_id: approval_request_id,
+                            },
+                            cx,
+                        );
+                        self.reply_to_cordis_client(serial, request, work, cx);
                     }
-                }
-                ("tools", "question") => {
-                    if let Some(card) = invoke.params["card"].as_str()
-                        && let Some(id) = invoke.params["id"].as_str()
-                        && self.hosted_tool(card).is_some()
-                        && let Some(question) = self
-                            .questions
-                            .iter_mut()
-                            .find(|question| question.request.call_id == id)
-                    {
-                        question.visible = true;
-                        cx.notify();
+                    ("tools", "skillCatalogRequest") => {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        self.request_skill_catalog(scope.1, serial, request, cx);
                     }
-                }
-                ("tools", "branch") => {
-                    if let Some(card) = invoke.params["card"].as_str()
-                        && let Some(seq) = invoke.params["seq"].as_u64()
-                        && self
-                            .hosted_reply(card)
-                            .is_some_and(|message| ReplyState::new(message, self).fork_at == Some(seq))
-                    {
-                        self.fork_after_reply(seq, cx);
+                    ("tools", "scheduleTask") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(task) = invoke.params["task"].as_str().map(str::to_owned) else {
+                            return;
+                        };
+                        if let Some(Row::ScheduleCreated { turn, events, .. }) =
+                            self.hosted_row(card)
+                            && card == schedule_created_key(*turn)
+                            && events
+                                .iter()
+                                .any(|event| created_schedule_id(event).as_deref() == Some(&task))
+                        {
+                            self.open_schedule_task(scope, task, cx);
+                        }
                     }
-                }
-                ("feedback", "request") => {
-                    let Some(request) = invoke.request else { return };
-                    let Ok(operation) = serde_json::from_value::<
-                        super::session_feedback::FeedbackOperation,
-                    >(invoke.params["operation"].clone())
-                    else {
-                        return;
-                    };
-                    let args = invoke.params["args"].clone();
-                    let worker = self.react_tool_cards.client.worker.clone();
-                    self.request_hosted_feedback(
-                        scope,
-                        operation,
-                        args,
-                        move |result| {
-                            if let Some(worker) = worker {
-                                let _ = worker.try_send(request_reply(serial, request, result));
-                            }
-                        },
-                        cx,
-                    );
-                }
-                ("tools", "scheduleCatalogRequest") => {
-                    let Some(request) = invoke.request else { return };
-                    let worker = self.react_tool_cards.client.worker.clone();
-                    let work = self.request_hosted_schedule(
-                        super::session_schedule::CatalogScope::All,
-                        None,
-                        cx,
-                    );
-                    cx.background_executor()
-                        .spawn(async move {
-                            let result = match work {
-                                Some(work) => work.await,
-                                None => None,
-                            }
-                            .unwrap_or_else(|| json!({"ok":false}));
-                            if let Some(worker) = worker {
-                                let _ = worker.try_send(request_reply(serial, request, result));
-                            }
-                        })
-                        .detach();
-                }
-                ("cordis", "inventoryRequest") => {
-                    let Some(request) = invoke.request else { return };
-                    let work = self.request_cordis_inventory(scope.1, cx);
-                    self.reply_to_cordis_client(serial, request, work, cx);
-                }
-                ("cordis", "projections") => {
-                    let Some(request) = invoke.request else { return };
-                    let Ok(keys) =
-                        serde_json::from_value::<Vec<String>>(invoke.params["keys"].clone())
-                    else {
-                        return;
-                    };
-                    let after = invoke.params["after"].as_i64();
-                    let activation = self
-                        .active_input
-                        .as_ref()
-                        .map(|input| input.goal_activation())
-                        .unwrap_or_default();
-                    let work = self.store().ok().map(|store| {
-                        cx.background_executor().spawn(async move {
-                            store
-                                .client_projections(&scope.0, &scope.1, &keys, after, &activation)
-                                .ok()
-                        })
-                    });
-                    self.reply_to_cordis_client(serial, request, work, cx);
-                }
-                ("cordis", "themeSettings") => {
-                    let Some(request) = invoke.request else { return };
-                    let Ok(edits) =
-                        serde_json::from_value::<Vec<Value>>(invoke.params["edits"].clone())
-                    else {
-                        return;
-                    };
-                    let work = self.request_cordis_theme(edits, cx);
-                    self.reply_to_cordis_client(serial, request, work, cx);
-                }
-                ("cordis", "clientLoaded") => {
-                    let Some(request) = invoke.params["request"].as_u64() else { return };
-                    let result = invoke.params["result"].clone();
-                    if let Some(reply) = self
-                        .react_tool_cards
-                        .cordis_client_requests
-                        .remove(&request)
-                    {
-                        let _ = reply.try_send(result);
+                    ("tools", "workflowMember") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(child) = invoke.params["child"].as_str() else {
+                            return;
+                        };
+                        if let Some(Row::WorkflowRun(run)) = self.hosted_row(card)
+                            && card == workflow_run_key(run.anchor)
+                            && let Some(member) = WorkflowView::new(self, run)
+                                .active_members
+                                .into_iter()
+                                .find(|member| member.id == child)
+                        {
+                            self.show_child(
+                                &scope,
+                                scope.1.clone(),
+                                member.id,
+                                member.mode,
+                                true,
+                                cx,
+                            );
+                        }
                     }
-                }
-                ("cordis", "clientInvoke") => {
-                    let Some(request) = invoke.request else { return };
-                    let Ok(action) = serde_json::from_value::<CordisInvoke>(invoke.params) else {
-                        return;
-                    };
-                    let work = self.request_cordis_invoke(scope.1, action, cx);
-                    self.reply_to_cordis_client(serial, request, work, cx);
-                }
-                ("cordis", "clientResume") => {
-                    let Some(request) = invoke.request else { return };
-                    let Some(approval_request_id) = invoke.params["approvalRequestId"]
-                        .as_str()
-                        .map(str::to_owned)
-                    else {
-                        return;
-                    };
-                    let work = self.request_cordis_panel(
-                        CordisPanelCommand::ResumeClient {
-                            request_id: approval_request_id,
-                        },
-                        cx,
-                    );
-                    self.reply_to_cordis_client(serial, request, work, cx);
-                }
-                ("tools", "skillCatalogRequest") => {
-                    let Some(request) = invoke.request else { return };
-                    self.request_skill_catalog(scope.1, serial, request, cx);
-                }
-                ("tools", "scheduleTask") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(task) = invoke.params["task"].as_str().map(str::to_owned) else {
-                        return;
-                    };
-                    if let Some(Row::ScheduleCreated { turn, events, .. }) = self.hosted_row(card)
-                        && card == schedule_created_key(*turn)
-                        && events
-                            .iter()
-                            .any(|event| created_schedule_id(event).as_deref() == Some(&task))
-                    {
-                        self.open_schedule_task(scope, task, cx);
+                    ("tools", "returnToLatest") => {
+                        if self.react_tool_cards.latest_control_visible
+                            && self.offers_return_to_latest()
+                        {
+                            self.return_to_latest_turn(cx);
+                        }
                     }
-                }
-                ("tools", "workflowMember") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(child) = invoke.params["child"].as_str() else { return };
-                    if let Some(Row::WorkflowRun(run)) = self.hosted_row(card)
-                        && card == workflow_run_key(run.anchor)
-                        && let Some(member) = WorkflowView::new(self, run)
-                            .active_members
-                            .into_iter()
-                            .find(|member| member.id == child)
-                    {
-                        self.show_child(&scope, scope.1.clone(), member.id, member.mode, true, cx);
+                    ("tools", "navigateTurn") => {
+                        let Some(turn) = invoke.params["turn"].as_u64() else {
+                            return;
+                        };
+                        let Some(seq) = invoke.params["seq"].as_u64() else {
+                            return;
+                        };
+                        let entries = self.messages.outline.entries();
+                        if entries
+                            .binary_search_by_key(&turn, |entry| entry.turn)
+                            .is_ok_and(|index| entries[index].seq == seq)
+                        {
+                            self.jump_to_turn(turn, cx);
+                        }
                     }
-                }
-                ("tools", "returnToLatest") => {
-                    if self.react_tool_cards.latest_control_visible
-                        && self.offers_return_to_latest()
-                    {
-                        self.return_to_latest_turn(cx);
+                    ("tools", "processDisclosure") => {
+                        let Some(card) = invoke.params["card"].as_str() else {
+                            return;
+                        };
+                        let Some(turn) = invoke.params["turn"].as_u64() else {
+                            return;
+                        };
+                        let Some(open) = invoke.params["open"].as_bool() else {
+                            return;
+                        };
+                        if card != format!("process:{turn}") {
+                            return;
+                        }
+                        self.flush_card_batch_effects(effects, cx);
+                        let index = self
+                            .react_tool_cards
+                            .requests
+                            .borrow()
+                            .cards
+                            .get(card)
+                            .map(|request| request.index);
+                        if let Some(rows) = index.and_then(|index| {
+                            self.messages
+                                .set_process_open(index, turn, open, self.ui_preferences)
+                        }) {
+                            let count = rows.len();
+                            self.transcript.splice(rows, count);
+                            effects.notify = true;
+                        }
                     }
+                    _ => {}
                 }
-                ("tools", "navigateTurn") => {
-                    let Some(turn) = invoke.params["turn"].as_u64() else { return };
-                    let Some(seq) = invoke.params["seq"].as_u64() else { return };
-                    let entries = self.messages.outline.entries();
-                    if entries
-                        .binary_search_by_key(&turn, |entry| entry.turn)
-                        .is_ok_and(|index| entries[index].seq == seq)
-                    {
-                        self.jump_to_turn(turn, cx);
-                    }
-                }
-                ("tools", "processDisclosure") => {
-                    let Some(card) = invoke.params["card"].as_str() else { return };
-                    let Some(turn) = invoke.params["turn"].as_u64() else { return };
-                    let Some(open) = invoke.params["open"].as_bool() else { return };
-                    if card != format!("process:{turn}") {
-                        return;
-                    }
-                    self.flush_card_batch_effects(effects, cx);
-                    let index = self
-                        .react_tool_cards
-                        .requests
-                        .borrow()
-                        .cards
-                        .get(card)
-                        .map(|request| request.index);
-                    if let Some(rows) = index.and_then(|index| {
-                        self.messages
-                            .set_process_open(index, turn, open, self.ui_preferences)
-                    }) {
-                        let count = rows.len();
-                        self.transcript.splice(rows, count);
-                        effects.notify = true;
-                    }
-                }
-                _ => {}
-            },
+            }
             ProtocolFrame::External { url } => {
                 if let Ok(parsed) = url::Url::parse(&url)
                     && matches!(parsed.scheme(), "http" | "https")
@@ -2396,11 +2514,9 @@ impl Conversation {
         cx: &mut Context<Self>,
     ) {
         let send = move |client: &ReactToolCards, status: u16, body: Option<Value>| {
-            client.client.reply(
-                serial,
-                request,
-                json!({"status": status, "body": body}),
-            );
+            client
+                .client
+                .reply(serial, request, json!({"status": status, "body": body}));
         };
         if let Some((card, seq, index)) = action.coordinates() {
             let valid = match self.hosted_row(card) {
@@ -4172,28 +4288,18 @@ pub(super) fn render_card(
                     .w_full()
                     .min_w_0()
                     .child(render_node_with_live(
-                        card,
-                        &card.tree,
-                        false,
-                        live,
-                        true,
-                        view,
-                        owner,
-                        cx,
-                        None,
+                        card, &card.tree, false, live, true, view, owner, cx, None,
                     ))
-                    .child(
-                        div().absolute().inset_0().child(canvas(
-                            move |bounds, _, _| {
-                                if bounds.size.height > px(0.) {
-                                    heights
-                                        .borrow_mut()
-                                        .insert(measure_key.clone(), bounds.size.height);
-                                }
-                            },
-                            |_, (), _, _| {},
-                        )),
-                    )
+                    .child(div().absolute().inset_0().child(canvas(
+                        move |bounds, _, _| {
+                            if bounds.size.height > px(0.) {
+                                heights
+                                    .borrow_mut()
+                                    .insert(measure_key.clone(), bounds.size.height);
+                            }
+                        },
+                        |_, (), _, _| {},
+                    )))
                     .into_any_element()
             }
             None => match client.client.error.as_ref() {
@@ -4696,8 +4802,10 @@ fn locked_chat_running_mask_decodes_to_native_animation_frames()
     let tree = runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                if let ProtocolEnvelope { frame: ProtocolFrame::Card { key, tree }, .. } =
-                    receive.recv().await.map_err(std::io::Error::other)??
+                if let ProtocolEnvelope {
+                    frame: ProtocolFrame::Card { key, tree },
+                    ..
+                } = receive.recv().await.map_err(std::io::Error::other)??
                     && key == RUNNING_STATUS_SEAT
                 {
                     return Ok::<_, std::io::Error>(tree);

@@ -363,9 +363,27 @@ fn grid_auto_flow_column_and_row_dense() {
             ..Default::default()
         },
         vec![
-            leaf(2, CssLayoutStyle { width: Some(LengthSpec::px(60.0)), ..Default::default() }),
-            leaf(3, CssLayoutStyle { width: Some(LengthSpec::px(60.0)), ..Default::default() }),
-            leaf(4, CssLayoutStyle { width: Some(LengthSpec::px(60.0)), ..Default::default() }),
+            leaf(
+                2,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(60.0)),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                3,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(60.0)),
+                    ..Default::default()
+                },
+            ),
+            leaf(
+                4,
+                CssLayoutStyle {
+                    width: Some(LengthSpec::px(60.0)),
+                    ..Default::default()
+                },
+            ),
         ],
     );
     let out = solve(&col_grid, 300.0, 80.0);

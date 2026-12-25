@@ -17,13 +17,14 @@ static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static PAINT_ATTR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)\b(?:fill|stroke|stop-color)\s*=\s*"([^"]+)""#).expect("SVG paint attr syntax")
+    Regex::new(r#"(?i)\b(?:fill|stroke|stop-color)\s*=\s*"([^"]+)""#)
+        .expect("SVG paint attr syntax")
 });
 
 static CURRENT_COLOR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)currentColor").expect("currentColor regex"));
 
-const POLYCHROME_CACHE_LIMIT: usize = 256;
+const POLYCHROME_CACHE_LIMIT: usize = 512;
 
 struct PolychromeCache {
     map: HashMap<u64, Arc<RenderImage>>,
@@ -101,15 +102,21 @@ impl HostedSvg {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
             markup.hash(&mut hasher);
             hex.hash(&mut hasher);
-            size_hint.map(|(w, h)| (w.round() as u32, h.round() as u32)).hash(&mut hasher);
+            size_hint
+                .map(|(w, h)| (w.round() as u32, h.round() as u32))
+                .hash(&mut hasher);
             (scale * 100.0).round().to_bits().hash(&mut hasher);
             rotate.hash(&mut hasher);
             hasher.finish()
         };
-        if let Ok(cache) = POLYCHROME_CACHE.lock()
-            && let Some(hit) = cache.map.get(&key)
+        if let Ok(mut cache) = POLYCHROME_CACHE.lock()
+            && let Some(hit) = cache.map.get(&key).cloned()
         {
-            return Some(Arc::clone(hit));
+            if cache.order.back().copied() != Some(key) {
+                cache.order.retain(|k| *k != key);
+                cache.order.push_back(key);
+            }
+            return Some(hit);
         }
 
         let resolved = if markup.contains("currentColor") || markup.contains("currentcolor") {
@@ -159,12 +166,17 @@ impl HostedSvg {
             .ok()??;
 
         if let Ok(mut cache) = POLYCHROME_CACHE.lock() {
-            if cache.map.len() >= POLYCHROME_CACHE_LIMIT
-                && let Some(evicted) = cache.order.pop_front()
-            {
-                cache.map.remove(&evicted);
+            if !cache.map.contains_key(&key) {
+                if cache.map.len() >= POLYCHROME_CACHE_LIMIT
+                    && let Some(evicted) = cache.order.pop_front()
+                {
+                    cache.map.remove(&evicted);
+                }
+                cache.order.push_back(key);
+            } else if cache.order.back().copied() != Some(key) {
+                cache.order.retain(|k| *k != key);
+                cache.order.push_back(key);
             }
-            cache.order.push_back(key);
             cache.map.insert(key, Arc::clone(&rendered));
         }
         Some(rendered)
@@ -429,10 +441,14 @@ mod tests {
                 saw_light = true;
             }
         }
-        assert!(saw_dark && saw_light, "expected both dark pill and white glyph pixels");
+        assert!(
+            saw_dark && saw_light,
+            "expected both dark pill and white glyph pixels"
+        );
 
         let mono = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0h16v16H0z" fill="currentColor"/></svg>"#;
-        let mono_svg: HostedSvg = serde_json::from_str(&serde_json::to_string(mono).unwrap()).unwrap();
+        let mono_svg: HostedSvg =
+            serde_json::from_str(&serde_json::to_string(mono).unwrap()).unwrap();
         assert!(!mono_svg.polychrome);
     }
 }

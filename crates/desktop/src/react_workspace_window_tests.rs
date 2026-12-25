@@ -1914,7 +1914,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     let exe = crate::compatibility_host::desktop_installation()?;
                     let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
                     let manifest_json: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
-                    assert_eq!(manifest_json["version"], "0.3.0-rc.1");
+                    assert_eq!(manifest_json["version"], "0.3.0-rc.5");
                     let control = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
                         node.handles("click") && !node.disabled && node.label.as_deref() == Some(label))
                         .map(|node| (node.id, node.selected));
@@ -1984,7 +1984,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         }
                         window.update(cx, |this, _, _| {
                             let panel = seat(this, SEAT).unwrap();
-                            for expected in ["0.3.0-rc.1", "版本与更新", "数据管理", "会话偏好"] {
+                            for expected in ["0.3.0-rc.5", "版本与更新", "数据管理", "会话偏好"] {
                                 assert!(panel.find(|node| node.text.as_deref().is_some_and(|text| text.contains(expected))).is_some(), "{expected}");
                             }
                             assert!(find_group(this, "内置插件").is_none());

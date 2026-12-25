@@ -20,8 +20,6 @@ mod desktop_instance;
 mod file_preview;
 mod input_catalog;
 #[cfg(windows)]
-mod libnode_cef_probe;
-#[cfg(windows)]
 mod mcp;
 #[cfg(windows)]
 mod model_preferences;
@@ -73,15 +71,13 @@ fn main() -> std::process::ExitCode {
     let flag = first.as_deref().and_then(std::ffi::OsStr::to_str);
     // Explorer must not allocate a console on a normal desktop launch. A CLI
     // invocation can reuse its caller's console, including redirected stdio.
-    if first.is_some()
-        && !flag.is_some_and(|arg| arg.starts_with("--type=") || arg == "--internal-node-worker")
-    {
+    if first.is_some() && !flag.is_some_and(|arg| arg == "--internal-node-worker") {
         use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
         // SAFETY: the documented parent sentinel takes no pointers. No parent
         // console is normal for GUI launches and callers using only pipes.
         unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
     }
-    if !flag.is_some_and(|arg| arg.starts_with("--type=") || arg == "--internal-node-worker")
+    if !flag.is_some_and(|arg| arg == "--internal-node-worker")
         && let Ok(exe) = std::env::current_exe()
     {
         dshr_plugin_host::register_embedded_node_worker(exe);
@@ -96,14 +92,7 @@ fn main() -> std::process::ExitCode {
         None => false,
     };
     match flag {
-        // CEF puts its process type at the front of the child command line.
-        // Leave a literal --type= argument in a CLI task to the CLI parser.
-        Some(flag) if flag.starts_with("--type=") => sidebar_browser::dispatch_helper(),
         Some("--compat-permission-probe") => probe_exit(permission_probe::run()),
-        Some("--libnode-cef-probe") => {
-            let reverse = args.next().is_some_and(|a| a == "reverse");
-            probe_exit(libnode_cef_probe::run(reverse))
-        }
         Some("--internal-node-worker") => {
             let mut rest: Vec<String> = args.map(|a| a.to_string_lossy().into_owned()).collect();
             let mut worker_args = vec!["dshr-node".to_owned()];
@@ -154,7 +143,7 @@ fn desktop_application() -> Application {
     #[cfg(windows)]
     let application = {
         // GPUI 0.2.2 places its DirectComposition target above child HWNDs.
-        // Select its DirectX HWND swap chain so the embedded CEF window is visible.
+        // Select its DirectX HWND swap chain so the embedded WebView2 child window is visible.
         const DISABLE_DIRECT_COMPOSITION: &str = "GPUI_DISABLE_DIRECT_COMPOSITION";
         let previous = std::env::var_os(DISABLE_DIRECT_COMPOSITION);
         // SAFETY: Windows supports process environment changes from any thread.

@@ -3,7 +3,7 @@ import { createClientContext } from './react-client-context.mjs';
 import * as React from 'react';
 import { createLocale, createSlots } from './react-host.mjs';
 
-const packages = { approval: '9ea4f4fc3f0e3ae01b093c4e09bfad6ca1276d9c4b13d3df7a786e344a634552' };
+const packages = { approval: 'd4aa778b0e978b63d38feb233764e690323358c50da9d0ffceb85590310d6b0e' };
 
 export function createApprovalClient(host) {
   const { jsx, emit } = host;

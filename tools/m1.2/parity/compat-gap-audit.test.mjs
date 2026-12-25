@@ -30,8 +30,8 @@ test('scanCompatOverrideLines detects lowercase CSS hashes and prefix slices wit
   );
 });
 
-test('compat gap audit upgrade gate stays clean for locked 0.3.0-rc.1', { timeout: 60000 }, () => {
-  const exe = process.env.DSHR_DESKTOP_DSH || join(ROOT, 'target/debug/dsh-0.3.0-rc.1/DeepSeek Harness.exe');
+test('compat gap audit upgrade gate stays clean for locked 0.3.0-rc.5', { timeout: 60000 }, () => {
+  const exe = process.env.DSHR_DESKTOP_DSH || join(ROOT, 'target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe');
   if (!existsSync(join(dirname(exe), 'resources', 'app.asar'))) return;
 
   const stdout = execFileSync(process.execPath, [AUDIT_SCRIPT], {

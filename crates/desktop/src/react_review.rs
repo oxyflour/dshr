@@ -171,7 +171,9 @@ impl Conversation {
         let client = &mut self.react_tool_cards;
         client.dock.cancel();
         if client.dock.file.take().is_some() {
-            client.send(json!({"kind":"closeFilePreview","docked":true,"serial":client.client.serial}));
+            client.send(
+                json!({"kind":"closeFilePreview","docked":true,"serial":client.client.serial}),
+            );
         }
     }
 
@@ -196,7 +198,9 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(in crate::conversation) fn right_sidebar_document_snapshot(&self) -> Option<serde_json::Value> {
+    pub(in crate::conversation) fn right_sidebar_document_snapshot(
+        &self,
+    ) -> Option<serde_json::Value> {
         let fullscreen = self.document_fullscreen()?;
         let client = &self.react_tool_cards;
         let scope = self.selected_scope()?;

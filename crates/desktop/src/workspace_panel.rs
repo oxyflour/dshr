@@ -94,7 +94,11 @@ pub(super) fn resolve_relative_folder(root: &Path, folder: &Path) -> io::Result<
     Ok(folder.to_path_buf())
 }
 
-pub(super) fn list_files(home: &Path, root: &Path, folder: &Path) -> io::Result<Vec<(String, bool)>> {
+pub(super) fn list_files(
+    home: &Path,
+    root: &Path,
+    folder: &Path,
+) -> io::Result<Vec<(String, bool)>> {
     entries(home, root, folder)
 }
 
@@ -140,7 +144,12 @@ pub(super) fn search_files_in_root(
     let root_path = base;
     let excluded: Vec<String> = excluded_paths
         .iter()
-        .map(|raw| raw.trim().trim_matches('/').replace('\\', "/").to_lowercase())
+        .map(|raw| {
+            raw.trim()
+                .trim_matches('/')
+                .replace('\\', "/")
+                .to_lowercase()
+        })
         .filter(|s| !s.is_empty())
         .collect();
     let is_excluded = |rel: &str, name: &str| -> bool {
@@ -634,7 +643,10 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(super) fn discover_terminal_shells(&mut self, cx: &mut Context<Self>) -> Result<Option<Vec<serde_json::Value>>, String> {
+    pub(super) fn discover_terminal_shells(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Result<Option<Vec<serde_json::Value>>, String> {
         if let Some(cached) = self
             .workspace_panel
             .as_ref()
@@ -724,7 +736,10 @@ impl Conversation {
         }
     }
 
-    pub(super) fn right_sidebar_workspace_snapshot(&self, cx: &gpui::App) -> Option<serde_json::Value> {
+    pub(super) fn right_sidebar_workspace_snapshot(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<serde_json::Value> {
         let p = self
             .workspace_panel
             .as_ref()
@@ -858,7 +873,10 @@ impl Conversation {
                             let cursor_h = (bounds.size.height - px(2.)).max(px(1.));
                             window.paint_quad(gpui::fill(
                                 gpui::Bounds::new(
-                                    gpui::point(bounds.origin.x + cursor_x, bounds.origin.y + px(1.)),
+                                    gpui::point(
+                                        bounds.origin.x + cursor_x,
+                                        bounds.origin.y + px(1.),
+                                    ),
                                     gpui::size(px(2.), cursor_h),
                                 ),
                                 term_cursor,
@@ -896,21 +914,19 @@ impl Conversation {
                 .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
                     window.focus(&focus)
                 })
-                .on_key_down(cx.listener(
-                    move |this, event: &gpui::KeyDownEvent, _, cx| {
-                        if let Some(data) = input(&event.keystroke) {
-                            cx.stop_propagation();
-                            if this
-                                .workspace_panel
-                                .as_ref()
-                                .and_then(|p| p.terminal.as_ref())
-                                .is_some_and(|t| t.writable)
-                            {
-                                this.terminal_action(ticket, Action::Input(data), cx);
-                            }
+                .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+                    if let Some(data) = input(&event.keystroke) {
+                        cx.stop_propagation();
+                        if this
+                            .workspace_panel
+                            .as_ref()
+                            .and_then(|p| p.terminal.as_ref())
+                            .is_some_and(|t| t.writable)
+                        {
+                            this.terminal_action(ticket, Action::Input(data), cx);
                         }
-                    },
-                ))
+                    }
+                }))
                 .child(
                     gpui::canvas(
                         move |bounds, window, _| {
@@ -923,15 +939,18 @@ impl Conversation {
                                 underline: None,
                                 strikethrough: None,
                             };
-                            let shaped = window
-                                .text_system()
-                                .shape_line(SAMPLE.into(), px(14.), &[run], None);
+                            let shaped = window.text_system().shape_line(
+                                SAMPLE.into(),
+                                px(14.),
+                                &[run],
+                                None,
+                            );
                             let measured_cell_w =
                                 (f32::from(shaped.width) / SAMPLE.len() as f32).max(1.0);
-                            let measured_line_h =
-                                (f32::from(shaped.ascent) + f32::from(shaped.descent))
-                                    .ceil()
-                                    .max(16.0);
+                            let measured_line_h = (f32::from(shaped.ascent)
+                                + f32::from(shaped.descent))
+                            .ceil()
+                            .max(16.0);
                             let w = (f32::from(bounds.size.width) - 16.).max(0.);
                             let h = (f32::from(bounds.size.height) - 16.).max(0.);
                             let next_cols = ((w / measured_cell_w).floor() as u16).max(40);
@@ -1004,14 +1023,16 @@ impl Conversation {
 
     pub(super) fn navigate_browser_url(&mut self, raw: &str, cx: &mut Context<Self>) {
         if let Some(p) = self.workspace_panel.as_mut().filter(|p| p.web) {
-            p.search.update(cx, |state, cx| state.set_text(raw.to_owned(), cx));
+            p.search
+                .update(cx, |state, cx| state.set_text(raw.to_owned(), cx));
             if let Some(url) = url::Url::parse(raw.trim())
                 .ok()
                 .filter(crate::web_compat::external)
             {
                 p.browsing = true;
                 p.error = None;
-                self.embedded_sidebar.update(cx, |v, cx| v.navigate(url, cx));
+                self.embedded_sidebar
+                    .update(cx, |v, cx| v.navigate(url, cx));
             } else {
                 p.error = Some("请输入完整的 HTTP 或 HTTPS 地址".into());
             }
@@ -1025,7 +1046,12 @@ impl Conversation {
         }
     }
 
-    pub(super) fn open_workspace_entry(&mut self, name: &str, is_dir: bool, cx: &mut Context<Self>) {
+    pub(super) fn open_workspace_entry(
+        &mut self,
+        name: &str,
+        is_dir: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(scope) = self
             .workspace_panel
             .as_ref()
@@ -1049,8 +1075,9 @@ impl Conversation {
             match win_file::physical_directory(&scope.0).and_then(|base| {
                 let root_clean = win_file::unprefixed(&base)?;
                 let full_clean = win_file::resolve_file_path(&root_clean, &candidate)?;
-                win_file::relative::relative(&root_clean, &full_clean)
-                    .ok_or_else(|| io::Error::new(io::ErrorKind::PermissionDenied, "outside workspace"))
+                win_file::relative::relative(&root_clean, &full_clean).ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::PermissionDenied, "outside workspace")
+                })
             }) {
                 Ok(rel) => rel,
                 Err(_) => return,
@@ -1089,9 +1116,18 @@ mod tests {
         let sub = root_dir.path().join("src").join("nested");
         std::fs::create_dir_all(&sub)?;
 
-        assert_eq!(resolve_relative_folder(root_dir.path(), Path::new(""))?, PathBuf::new());
-        assert_eq!(resolve_relative_folder(root_dir.path(), Path::new("."))?, PathBuf::new());
-        assert_eq!(resolve_relative_folder(root_dir.path(), root_dir.path())?, PathBuf::new());
+        assert_eq!(
+            resolve_relative_folder(root_dir.path(), Path::new(""))?,
+            PathBuf::new()
+        );
+        assert_eq!(
+            resolve_relative_folder(root_dir.path(), Path::new("."))?,
+            PathBuf::new()
+        );
+        assert_eq!(
+            resolve_relative_folder(root_dir.path(), root_dir.path())?,
+            PathBuf::new()
+        );
         assert_eq!(
             resolve_relative_folder(root_dir.path(), &sub)?,
             PathBuf::from("src").join("nested")
@@ -1120,12 +1156,8 @@ mod tests {
         std::fs::write(root_dir.path().join(".secret.txt"), "hidden")?;
         std::fs::write(root_dir.path().join("node_modules/pkg/index.js"), "")?;
 
-        let (found, truncated) = search_files_in_root(
-            root_dir.path(),
-            "main",
-            false,
-            &["node_modules".into()],
-        )?;
+        let (found, truncated) =
+            search_files_in_root(root_dir.path(), "main", false, &["node_modules".into()])?;
         assert!(!truncated);
         assert_eq!(found, vec![("src/main.rs".to_owned(), false)]);
 
@@ -1135,12 +1167,8 @@ mod tests {
         let (hidden_on, _) = search_files_in_root(root_dir.path(), "secret", true, &[])?;
         assert_eq!(hidden_on, vec![(".secret.txt".to_owned(), false)]);
 
-        let (excluded, _) = search_files_in_root(
-            root_dir.path(),
-            "index",
-            false,
-            &["node_modules".into()],
-        )?;
+        let (excluded, _) =
+            search_files_in_root(root_dir.path(), "index", false, &["node_modules".into()])?;
         assert!(excluded.is_empty());
         Ok(())
     }

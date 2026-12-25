@@ -844,9 +844,11 @@ fn full_access_preset_and_admissions_work_natively() -> io::Result<()> {
     assert!(events.iter().any(|event| {
         event["type"] == "sandbox/mode" && event["data"]["mode"] == "danger-full-access"
     }));
-    assert!(events.iter().any(|event| {
-        event["type"] == "approval/policy" && event["data"]["policy"] == "never"
-    }));
+    assert!(
+        events.iter().any(|event| {
+            event["type"] == "approval/policy" && event["data"]["policy"] == "never"
+        })
+    );
     assert!(matches!(
         Permissions {
             preset: Some("danger-full-access"),

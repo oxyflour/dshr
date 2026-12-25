@@ -151,7 +151,7 @@ impl DesktopSettings {
                     .await?,
                 );
                 let updates = Mutex::new(remote.stream(SERVICE, "watch", vec![])?);
-                let version = "0.3.0-rc.1";
+                let version = "0.3.0-rc.5";
                 Ok::<_, io::Error>(Arc::new(DesktopAccount {
                     updates,
                     remote,

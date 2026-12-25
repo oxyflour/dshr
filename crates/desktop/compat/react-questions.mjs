@@ -3,7 +3,7 @@ import * as React from 'react';
 import { bindStore, createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
 
 const packages = {
-  'user-questions': '9d634d235ec9f5a9b249cfef4e1590de6e07b7ca38dfbbdb5e27b1f082b44b37',
+  'user-questions': 'ce3fa91007430bd4371017895a1cdd8368188ad2594ff432dd922a9d7cbd20e2',
   plan: 'a3b7d149f8f2cfe2fe7a8325295353315d5f1c63e42e64466980fcb5b06b1ef8',
 };
 const noop = () => {};

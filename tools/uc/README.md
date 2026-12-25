@@ -1,19 +1,19 @@
 # 上游兼容性对照工具
 
-## Windows 开发版使用 0.3.0-rc.1
+## Windows 开发版使用 0.3.0-rc.5
 
-在仓库根目录运行。需要 7-Zip、Node、npm、Git 和 Rust。开发版只需要锁定的 0.3.0-rc.1 分发包。110 个 Client 入口、图标、虚拟列表和语法资源均从同一个 `resources/app.asar` 按 SHA-256 校验读取。无需安装旧版 Desktop 或准备渲染缓存。0.3 安装包只解压到项目目录，系统安装和用户数据保持不变。请保留开发版 exe 同目录下的 CEF 文件和 `dsh-0.3.0-rc.1` 目录。
+在仓库根目录运行。需要 7-Zip、Node、npm、Git 和 Rust。开发版只需要锁定的 0.3.0-rc.5 分发包。111 个 Client 入口、图标、虚拟列表和语法资源均从同一个 `resources/app.asar` 按 SHA-256 校验读取。无需安装旧版 Desktop 或准备渲染缓存。0.3 安装包只解压到项目目录，系统安装和用户数据保持不变。请保留开发版 exe 同目录下的 CEF 文件和 `dsh-0.3.0-rc.5` 目录。
 
 ```powershell
 npm ci --prefix tools/uc --ignore-scripts --no-audit --no-fund
 node tools/uc/fetch.mjs
-npm install --prefix target/uc/rc1 --no-audit --no-fund --ignore-scripts --save-exact node-win-x64@24.22.3 @deepseek-ai/dsh@0.3.0-rc.1
-curl.exe -fL https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe -o target/uc/rc1-desktop.exe
+npm install --prefix target/uc/rc5 --no-audit --no-fund --ignore-scripts --save-exact node-win-x64@24.22.3 @deepseek-ai/dsh@0.3.0-rc.5
+curl.exe -fL https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.5-win-x64.exe -o target/uc/rc5-desktop.exe
 node tools/uc/stage-windows.mjs
 if ($LASTEXITCODE) { throw '0.3 包校验失败' }
 git diff --no-index --ignore-cr-at-eol crates/desktop/compat/desktop-index-0.3.json target/uc/desktop-index.json
 if ($LASTEXITCODE) { throw 'Desktop 索引不匹配' }
-& target/uc/rc1/node_modules/node-win-x64/bin/node.exe tools/uc/builtin-schemas.mjs
+& target/uc/rc5/node_modules/node-win-x64/bin/node.exe tools/uc/builtin-schemas.mjs
 if ($LASTEXITCODE) { throw 'Rust 内置工具与原包的接口或激活行为不一致' }
 cargo build --locked -p dshr-desktop --bin dshr
 ```
@@ -23,14 +23,14 @@ cargo build --locked -p dshr-desktop --bin dshr
 双击 `target/debug/dshr.exe`。已有的 `DSHR_DESKTOP_DSH` 显式路径优先，其次是开发构建同目录的版本目录，目录不存在时才使用系统安装。目录残缺或版本校验失败时停止加载。测试程序位于 deps 子目录，需要显式指定分发包。以下环境变量只在当前 PowerShell 会话生效。
 
 ```powershell
-$env:PATH="$(Resolve-Path 'target/uc/rc1/node_modules/node-win-x64/bin');$env:PATH"
-$env:DSHR_DESKTOP_DSH=(Resolve-Path 'target/debug/dsh-0.3.0-rc.1/DeepSeek Harness.exe').Path
+$env:PATH="$(Resolve-Path 'target/uc/rc5/node_modules/node-win-x64/bin');$env:PATH"
+$env:DSHR_DESKTOP_DSH=(Resolve-Path 'target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe').Path
 cargo test --locked -p dshr-desktop --bin dshr -- --ignored installed_turn_bindings_without_host installed_live_preset_catalog --test-threads=1
-node tools/m0.5/profile-interop.mjs target/uc/rc1 target/debug/dshr.exe
-node tools/m0.3/plugin-host-interop.mjs target/uc/rc1 target/debug/dshr.exe
+node tools/m0.5/profile-interop.mjs target/uc/rc5 target/debug/dshr.exe
+node tools/m0.3/plugin-host-interop.mjs target/uc/rc5 target/debug/dshr.exe
 ```
 
-CLI 需要原包时沿用 `--dsh-install target/uc/rc1`。用旧版做对照时，将上述显式路径指向旧版安装并使用隔离数据目录。请勿将已写入新格式的会话直接交给旧版。此流程不修改发布基线。
+CLI 需要原包时沿用 `--dsh-install target/uc/rc5`。用旧版做对照时，将上述显式路径指向旧版安装并使用隔离数据目录。请勿将已写入新格式的会话直接交给旧版。此流程不修改发布基线。
 
 ## 验证桌面可用性
 

@@ -306,7 +306,8 @@ impl Conversation {
             .filter(|p| self.is_turn_scope(&p.scope))?;
         let ticket = panel.ticket;
         let owner = cx.entity();
-        let transcript = list(panel.list.clone(), move |index, _, cx| {
+        let transcript =
+            list(panel.list.clone(), move |index, _, cx| {
                 let this = owner.read(cx);
                 let Some(row) = this
                     .child_panel

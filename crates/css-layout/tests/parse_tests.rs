@@ -187,10 +187,7 @@ fn parses_grid_repeat_and_fit_content() {
     );
     assert_eq!(
         parse_grid_tracks("[sidebar] 200px [main] 1fr [end]"),
-        vec![
-            TrackSize::Px { value: 200.0 },
-            TrackSize::Fr { value: 1.0 },
-        ]
+        vec![TrackSize::Px { value: 200.0 }, TrackSize::Fr { value: 1.0 },]
     );
     assert_eq!(parse_grid_tracks("repeat(0, 1fr)"), vec![]);
 }

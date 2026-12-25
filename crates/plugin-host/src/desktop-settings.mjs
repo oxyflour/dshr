@@ -4,8 +4,8 @@ async function settingsForm(row) {
   const module = await import(locked(row.name.slice('@deepseek-ai/'.length)));
   const Config = module.Config ?? module.default?.Config;
   if (Config?.type !== 'object') throw Error('Missing settings schema: ' + row.id);
-  const { default: Schema } = await import(locked('schemastery', '3.20.0'));
-  const { isVolatile } = await import(locked('cosmokit', '1.10.0'));
+  const { default: Schema } = await import(locked('schemastery', '3.20.1'));
+  const { isVolatile } = await import(locked('cosmokit', '1.10.1'));
   const { redactSecrets } = await import(locked('dsh-settings'));
   const fields = Object.entries(Config.dict).filter(([, field]) => field.meta.volatile);
   const form = Schema.object(Object.fromEntries(fields));

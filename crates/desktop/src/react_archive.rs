@@ -133,7 +133,7 @@ mod tests {
                 .keys()
                 .filter(|p| p.ends_with("/lib/client.js"))
                 .count(),
-            110
+            111
         );
         assert!(
             !current
@@ -147,7 +147,7 @@ mod tests {
     #[ignore = "requires the staged 0.3 Windows Desktop"]
     fn installed_renderer_verifies_every_entry_from_one_archive() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/debug/dsh-0.3.0-rc.1/resources/app.asar");
+            .join("../../target/debug/dsh-0.3.0-rc.5/resources/app.asar");
         let mut archive = Archive::open(&path).unwrap();
         let files = &archive.index.files;
         assert_eq!(

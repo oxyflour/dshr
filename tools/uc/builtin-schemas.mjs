@@ -7,10 +7,10 @@ import { cache, root } from './source.mjs';
 import { createOfficeHandlers } from '../../crates/plugin-host/src/office.mjs';
 import { createTeamHandlers } from '../../crates/plugin-host/src/team.mjs';
 
-const req = createRequire(join(cache, 'rc1/package.json'));
+const req = createRequire(join(cache, 'rc5/package.json'));
 const load = name => {
   const id = '@deepseek-ai/dsh-' + name;
-  assert.equal(req(id + '/package.json').version, '0.3.0-rc.1');
+  assert.equal(req(id + '/package.json').version, '0.3.0-rc.5');
   return req(id);
 };
 const { projectToolSchema } = load('tools');

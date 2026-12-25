@@ -22,9 +22,9 @@ use dshr_agent_core::{
     run_interactive_job_wake, run_interactive_schedule_wake, run_interactive_turn_with_preset,
 };
 use gpui::{
-    App, Context, Div, Entity, EntityInputHandler, ExternalPaths, FocusHandle,
-    KeyBinding, ListAlignment, ListOffset, ListState, PathPromptOptions, StyledImage, Subscription,
-    Window, div, img, list, prelude::*, px,
+    App, Context, Div, Entity, EntityInputHandler, ExternalPaths, FocusHandle, KeyBinding,
+    ListAlignment, ListOffset, ListState, PathPromptOptions, StyledImage, Subscription, Window,
+    div, img, list, prelude::*, px,
 };
 use rok_ui::components::input as input_actions;
 use rok_ui::prelude::{ActiveTheme, AppRoot, Attachment, Dialog, InputState};
@@ -749,7 +749,7 @@ impl Conversation {
         });
         let weak = conversation.downgrade();
         window.on_window_should_close(app, move |window, cx| {
-            // DSH-ADAPT[window-close] 已确认关闭时先隐藏顶层窗口，避免 CEF 退出时短暂露出底层控件。
+            // DSH-ADAPT[window-close] 已确认关闭时先隐藏顶层窗口，避免内嵌浏览器退出时短暂露出底层控件。
             use raw_window_handle::RawWindowHandle;
             use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
             if let Ok(handle) = raw_window_handle::HasWindowHandle::window_handle(&*window)
@@ -2444,489 +2444,530 @@ impl Render for Conversation {
         let entity = cx.entity();
         let message_font_size = f32::from(self.ui_preferences.conversation_font_size);
         let sidebar_collapsed = self.left_sidebar_collapsed();
-        let initial_viewport = window.viewport_size().width
-            - px(if sidebar_collapsed {
-                0.
+        let show_main_column = self.embedded_plugin_page == Some(PluginsPage::Settings)
+            || self.current_schedule_task().is_some()
+            || (!self
+                .child_panel
+                .as_ref()
+                .map(|panel| panel.full)
+                .or_else(|| self.document_fullscreen())
+                .unwrap_or(self.embedded_sidebar_fullscreen)
+                && self.embedded_plugin_page.is_none());
+        let main_column = show_main_column.then(|| {
+            let initial_viewport = window.viewport_size().width
+                - px(if sidebar_collapsed {
+                    0.
+                } else {
+                    self.left_sidebar_width()
+                });
+            let center_w = self.center_column_width(window);
+            let viewport = if blank {
+                px(center_w)
             } else {
-                self.left_sidebar_width()
-            });
-        let center_w = self.center_column_width(window);
-        let viewport = if blank {
-            px(center_w)
-        } else {
-            let measured = self.transcript.viewport_bounds().size.width;
-            if measured > px(0.) {
-                measured
-            } else {
-                initial_viewport
-            }
-        };
-        let chat_content_width = (f32::from(viewport) * 0.64).clamp(680., 880.);
-        let transcript_max_width = chat_content_width + TRANSCRIPT_ROW_PADDING * 2.;
-        let composer_card_max_width = chat_content_width + 32.;
-        let composer_outer_max_width = chat_content_width + 64.;
-        let bubble_content_width = ((viewport - px(TRANSCRIPT_ROW_PADDING * 2.))
-            * USER_BUBBLE_WIDTH
-            - px(USER_BUBBLE_PADDING * 2.))
-        .max(px(24.));
-        let transcript = list(self.transcript.clone(), move |index, window, cx| {
-            let messages = &entity.read(cx).messages;
-            if index == messages.display_len() {
-                return react_tool_cards::render_chat_tail(&entity, bubble_content_width, cx);
-            }
-            let index = match messages.display_row(index) {
-                Some(session_transcript::DisplayRow::Content(index)) => *index,
-                Some(session_transcript::DisplayRow::Process(range)) => {
-                    return messages.render_process(
-                        range,
-                        &entity,
-                        message_font_size,
-                        f32::from(window.viewport_size().height),
-                        cx,
-                    );
+                let measured = self.transcript.viewport_bounds().size.width;
+                if measured > px(0.) {
+                    measured
+                } else {
+                    initial_viewport
                 }
-                None => return div().into_any_element(),
             };
-            let Some(row) = messages.get(index) else {
-                return div().into_any_element();
-            };
-            let session_transcript::Row::Message(message) = row else {
-                return row
-                    .render_activity(index, &entity, message_font_size, cx)
-                    .unwrap_or_else(|| div().into_any_element());
-            };
-            if entity.read(cx).can_render_process_control()
-                && messages.hides_process_reply(index, message, entity.read(cx).ui_preferences)
-            {
-                return div().into_any_element();
-            }
-            if let Some(notice) = &message.job_notice {
-                return react_tool_cards::render_card(
-                    react_tool_cards::CardSource::JobNotice {
-                        id: message.hosted_text_id,
-                        notice,
-                    },
-                    index,
-                    &entity,
-                    cx,
-                );
-            }
-            if let Some(command) = &message.command {
-                return react_tool_cards::render_card(
-                    react_tool_cards::CardSource::Command { id: message.hosted_text_id, command },
-                    index,
-                    &entity,
-                    cx,
-                );
-            }
-            if message.text.is_empty() && message.attachments.is_empty() {
-                return div().into_any_element();
-            }
-            let user = message.role == MessageRole::User;
-            let hosted_user = user.then(|| react_tool_cards::render_user(
-                message, index, bubble_content_width, &entity, cx,
-            )).flatten();
-            let row = if user {
-                let fallback = hosted_user
-                    .is_none()
-                    .then(|| entity.read(cx).react_tool_cards.client.error.as_deref())
-                    .flatten()
-                    .map(|error| {
-                        let summary = error.lines().next().unwrap_or(error);
+            let chat_content_width = (f32::from(viewport) * 0.64).clamp(680., 880.);
+            let transcript_max_width = chat_content_width + TRANSCRIPT_ROW_PADDING * 2.;
+            let composer_card_max_width = chat_content_width + 32.;
+            let composer_outer_max_width = chat_content_width + 64.;
+            let bubble_content_width = ((viewport - px(TRANSCRIPT_ROW_PADDING * 2.))
+                * USER_BUBBLE_WIDTH
+                - px(USER_BUBBLE_PADDING * 2.))
+            .max(px(24.));
+            let transcript = (!archived && !blank).then(|| {
+                let transcript = list(self.transcript.clone(), move |index, window, cx| {
+                    let messages = &entity.read(cx).messages;
+                    if index == messages.display_len() {
+                        return react_tool_cards::render_chat_tail(
+                            &entity,
+                            bubble_content_width,
+                            cx,
+                        );
+                    }
+                    let index = match messages.display_row(index) {
+                        Some(session_transcript::DisplayRow::Content(index)) => *index,
+                        Some(session_transcript::DisplayRow::Process(range)) => {
+                            return messages.render_process(
+                                range,
+                                &entity,
+                                message_font_size,
+                                f32::from(window.viewport_size().height),
+                                cx,
+                            );
+                        }
+                        None => return div().into_any_element(),
+                    };
+                    let Some(row) = messages.get(index) else {
+                        return div().into_any_element();
+                    };
+                    let session_transcript::Row::Message(message) = row else {
+                        return row
+                            .render_activity(index, &entity, message_font_size, cx)
+                            .unwrap_or_else(|| div().into_any_element());
+                    };
+                    if entity.read(cx).can_render_process_control()
+                        && messages.hides_process_reply(
+                            index,
+                            message,
+                            entity.read(cx).ui_preferences,
+                        )
+                    {
+                        return div().into_any_element();
+                    }
+                    if let Some(notice) = &message.job_notice {
+                        return react_tool_cards::render_card(
+                            react_tool_cards::CardSource::JobNotice {
+                                id: message.hosted_text_id,
+                                notice,
+                            },
+                            index,
+                            &entity,
+                            cx,
+                        );
+                    }
+                    if let Some(command) = &message.command {
+                        return react_tool_cards::render_card(
+                            react_tool_cards::CardSource::Command {
+                                id: message.hosted_text_id,
+                                command,
+                            },
+                            index,
+                            &entity,
+                            cx,
+                        );
+                    }
+                    if message.text.is_empty() && message.attachments.is_empty() {
+                        return div().into_any_element();
+                    }
+                    let user = message.role == MessageRole::User;
+                    let hosted_user = user
+                        .then(|| {
+                            react_tool_cards::render_user(
+                                message,
+                                index,
+                                bubble_content_width,
+                                &entity,
+                                cx,
+                            )
+                        })
+                        .flatten();
+                    let row = if user {
+                        let fallback = hosted_user
+                            .is_none()
+                            .then(|| entity.read(cx).react_tool_cards.client.error.as_deref())
+                            .flatten()
+                            .map(|error| {
+                                let summary = error.lines().next().unwrap_or(error);
+                                div()
+                                    .text_sm()
+                                    .text_color(cx.theme().colors.muted_foreground)
+                                    .child(format!("消息加载失败 · {summary}"))
+                            });
                         div()
-                            .text_sm()
-                            .text_color(cx.theme().colors.muted_foreground)
-                            .child(format!("消息加载失败 · {summary}"))
-                    });
-                div()
-                    .w_full()
-                    .px(px(TRANSCRIPT_ROW_PADDING))
-                    .py_3()
-                    .flex()
-                    .justify_end()
-                    .child(
-                        div()
-                            .min_w_0()
+                            .w_full()
+                            .px(px(TRANSCRIPT_ROW_PADDING))
+                            .py_3()
                             .flex()
-                            .flex_col()
-                            .gap_1()
-                            .text_size(px(message_font_size))
-                            .line_height(px(message_font_size * (22. / 14.)))
-                            .max_w(gpui::relative(USER_BUBBLE_WIDTH))
-                            .items_end()
-                            .children(hosted_user)
-                            .children(fallback),
-                    )
-            } else {
-                let turn_process = (!message.text.is_empty()
-                    && message.role == MessageRole::Assistant
-                    && message.reply_actions.is_some())
-                    .then(|| messages.render_reply_turn_process(index, &entity, cx))
-                    .flatten();
-                let has_turn_process = turn_process.is_some();
-                let assistant_images = (!message.attachments.is_empty()).then(|| {
-                    let images = message
-                        .attachments
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(attachment_index, attachment)| {
-                            if message.role == MessageRole::Assistant
-                                && matches!(attachment, MessageAttachment::Image { .. })
-                            {
+                            .justify_end()
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .text_size(px(message_font_size))
+                                    .line_height(px(message_font_size * (22. / 14.)))
+                                    .max_w(gpui::relative(USER_BUBBLE_WIDTH))
+                                    .items_end()
+                                    .children(hosted_user)
+                                    .children(fallback),
+                            )
+                    } else {
+                        let turn_process = (!message.text.is_empty()
+                            && message.role == MessageRole::Assistant
+                            && message.reply_actions.is_some())
+                        .then(|| messages.render_reply_turn_process(index, &entity, cx))
+                        .flatten();
+                        let has_turn_process = turn_process.is_some();
+                        let assistant_images = (!message.attachments.is_empty()).then(|| {
+                            let images = message
+                                .attachments
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(attachment_index, attachment)| {
+                                    if message.role == MessageRole::Assistant
+                                        && matches!(attachment, MessageAttachment::Image { .. })
+                                    {
+                                        react_tool_cards::render_message_text(
+                                            react_tool_cards::CardSource::AssistantImage {
+                                                id: message.hosted_text_id,
+                                                index: attachment_index,
+                                                image: attachment,
+                                            },
+                                            index,
+                                            None,
+                                            &entity,
+                                            cx,
+                                        )
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect::<Vec<_>>();
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_2()
+                                .children(images)
+                        });
+                        let assistant_body = (!message.text.is_empty()
+                            && message.role == MessageRole::Assistant)
+                            .then(|| {
+                                let running = messages.is_streaming(index);
                                 react_tool_cards::render_message_text(
-                                    react_tool_cards::CardSource::AssistantImage {
+                                    react_tool_cards::CardSource::Assistant {
                                         id: message.hosted_text_id,
-                                        index: attachment_index,
-                                        image: attachment,
+                                        revision: message.hosted_text_revision,
+                                        text: &message.text,
+                                        reasoning: false,
+                                        running,
+                                        interrupted: message.interrupted,
                                     },
                                     index,
                                     None,
                                     &entity,
                                     cx,
                                 )
-                            } else {
-                                None
-                            }
+                            })
+                            .flatten();
+                        let actions = (message.role == MessageRole::Assistant
+                            && (message.copy_text().is_some() || message.feedback_id.is_some()))
+                        .then(|| {
+                            react_tool_cards::render_message_text(
+                                react_tool_cards::CardSource::Reply(message),
+                                index,
+                                None,
+                                &entity,
+                                cx,
+                            )
                         })
-                        .collect::<Vec<_>>();
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap_2()
-                        .children(images)
-                });
-                let assistant_body = (!message.text.is_empty()
-                    && message.role == MessageRole::Assistant)
-                    .then(|| {
-                        let running = messages.is_streaming(index);
-                        react_tool_cards::render_message_text(
-                            react_tool_cards::CardSource::Assistant {
-                                id: message.hosted_text_id,
-                                revision: message.hosted_text_revision,
-                                text: &message.text,
-                                reasoning: false,
-                                running,
-                                interrupted: message.interrupted,
-                            },
-                            index,
-                            None,
-                            &entity,
-                            cx,
-                        )
-                    })
-                    .flatten();
-                let actions = (message.role == MessageRole::Assistant
-                    && (message.copy_text().is_some() || message.feedback_id.is_some()))
-                    .then(|| {
-                        react_tool_cards::render_message_text(
-                            react_tool_cards::CardSource::Reply(message),
-                            index,
-                            None,
-                            &entity,
-                            cx,
-                        )
-                    })
-                    .flatten();
-                div()
-                    .w_full()
-                    .px(px(TRANSCRIPT_ROW_PADDING))
-                    .when(has_turn_process, |row| row.pt_1().pb_3())
-                    .when(!has_turn_process, |row| row.py_3())
+                        .flatten();
+                        div()
+                            .w_full()
+                            .px(px(TRANSCRIPT_ROW_PADDING))
+                            .when(has_turn_process, |row| row.pt_1().pb_3())
+                            .when(!has_turn_process, |row| row.py_3())
+                            .flex()
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .w_full()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .text_size(px(message_font_size))
+                                    .line_height(px(message_font_size * (22. / 14.)))
+                                    .children(assistant_images)
+                                    .children(turn_process.map(|tp| div().mb_2().child(tp)))
+                                    .children(assistant_body)
+                                    .children(actions),
+                            )
+                    };
+                    #[cfg(feature = "render-probe")]
+                    let row = {
+                        let view = entity.read(cx);
+                        let marker = view.render_probe.as_ref().and_then(|probe| {
+                            probe.marker(view.session.as_ref().ok()?, &message.text, &entity)
+                        });
+                        row.when_some(marker, |row, marker| row.relative().child(marker))
+                    };
+                    row.into_any_element()
+                })
+                .min_h_0()
+                .flex_1()
+                .w_full()
+                .max_w(px(transcript_max_width))
+                .mx_auto()
+                .pt_4();
+                let rail = self.turn_rail(window, cx);
+                let latest = self.latest_turn_control(rail.is_some(), cx);
+                let transcript = div()
+                    .relative()
+                    .min_h_0()
+                    .flex_1()
                     .flex()
                     .child(
                         div()
                             .min_w_0()
-                            .w_full()
+                            .min_h_0()
+                            .flex_1()
                             .flex()
                             .flex_col()
-                            .gap_1()
-                            .text_size(px(message_font_size))
-                            .line_height(px(message_font_size * (22. / 14.)))
-                            .children(assistant_images)
-                            .children(turn_process.map(|tp| div().mb_2().child(tp)))
-                            .children(assistant_body)
-                            .children(actions),
+                            .child(transcript)
+                            .when(stopping, |column| {
+                                column.child(
+                                    div()
+                                        .w_full()
+                                        .max_w(px(transcript_max_width))
+                                        .mx_auto()
+                                        .px(px(TRANSCRIPT_ROW_PADDING))
+                                        .py_2()
+                                        .text_sm()
+                                        .text_color(colors.muted_foreground)
+                                        .child("正在停止…"),
+                                )
+                            }),
                     )
-            };
-            #[cfg(feature = "render-probe")]
-            let row = {
-                let view = entity.read(cx);
-                let marker = view.render_probe.as_ref().and_then(|probe| {
-                    probe.marker(view.session.as_ref().ok()?, &message.text, &entity)
-                });
-                row.when_some(marker, |row, marker| row.relative().child(marker))
-            };
-            row.into_any_element()
-        })
-        .min_h_0()
-        .flex_1()
-        .w_full()
-        .max_w(px(transcript_max_width))
-        .mx_auto()
-        .pt_4();
-        let rail = self.turn_rail(window, cx);
-        let latest = self.latest_turn_control(rail.is_some(), cx);
-        let transcript = div()
-            .relative()
-            .min_h_0()
-            .flex_1()
-            .flex()
-            .child(
-                div()
-                    .min_w_0()
-                    .min_h_0()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .child(transcript)
-                    .when(stopping, |column| {
-                        column.child(
-                            div()
-                                .w_full()
-                                .max_w(px(transcript_max_width))
-                                .mx_auto()
-                                .px(px(TRANSCRIPT_ROW_PADDING))
-                                .py_2()
-                                .text_sm()
-                                .text_color(colors.muted_foreground)
-                                .child("正在停止…"),
-                        )
-                    }),
-            )
-            .children(rail)
-            .children(latest);
-        let input_overlay =
-            self.react_input_panel(composing_enabled && !stopping, editing, window, cx);
-        let suggestion_active = self.react_input_menu_open();
-        let composer_input =
-            div()
-                .key_context(if suggestion_active {
-                    "DshrComposer DshrSlashMenu"
-                } else {
-                    "DshrComposer"
-                })
-                .on_action(cx.listener(|this, _: &PreviousSlashOption, window, cx| {
-                    this.react_input_key("up", window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &NextSlashOption, window, cx| {
-                    this.react_input_key("down", window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &AcceptSlashOption, window, cx| {
-                    this.react_input_key("tab", window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &BackFromSlashOptions, window, cx| {
-                    this.react_input_key("tabBack", window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &DismissSlashOptions, window, cx| {
-                    this.react_input_key("escape", window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SubmitMessage, window, cx| {
-                    this.submit_key(false, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &AcceleratedSubmit, window, cx| {
-                    this.submit_key(true, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &InsertNewline, window, cx| {
-                    this.composer.update(cx, |input, cx| {
-                        if input.marked_text_range(window, cx).is_none() {
-                            input.replace_text_in_range(None, "\n", window, cx);
+                    .children(rail)
+                    .children(latest);
+                transcript
+            });
+            let composer = (!archived).then(|| {
+                let input_overlay =
+                    self.react_input_panel(composing_enabled && !stopping, editing, window, cx);
+                let suggestion_active = self.react_input_menu_open();
+                let composer_input = div()
+                    .key_context(if suggestion_active {
+                        "DshrComposer DshrSlashMenu"
+                    } else {
+                        "DshrComposer"
+                    })
+                    .on_action(cx.listener(|this, _: &PreviousSlashOption, window, cx| {
+                        this.react_input_key("up", window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &NextSlashOption, window, cx| {
+                        this.react_input_key("down", window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &AcceptSlashOption, window, cx| {
+                        this.react_input_key("tab", window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &BackFromSlashOptions, window, cx| {
+                        this.react_input_key("tabBack", window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &DismissSlashOptions, window, cx| {
+                        this.react_input_key("escape", window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &SubmitMessage, window, cx| {
+                        this.submit_key(false, window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &AcceleratedSubmit, window, cx| {
+                        this.submit_key(true, window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &InsertNewline, window, cx| {
+                        this.composer.update(cx, |input, cx| {
+                            if input.marked_text_range(window, cx).is_none() {
+                                input.replace_text_in_range(None, "\n", window, cx);
+                            }
+                        });
+                    }))
+                    .on_action(cx.listener(|this, _: &PasteWithAttachments, window, cx| {
+                        this.paste_with_attachments(window, cx);
+                    }))
+                    .capture_action(
+                        cx.listener(|this, _: &input_actions::MoveLeft, window, cx| {
+                            this.edit_reference(
+                                composer_references::ReferenceEdit::Move { forward: false },
+                                window,
+                                cx,
+                            );
+                        }),
+                    )
+                    .capture_action(cx.listener(
+                        |this, _: &input_actions::MoveRight, window, cx| {
+                            this.edit_reference(
+                                composer_references::ReferenceEdit::Move { forward: true },
+                                window,
+                                cx,
+                            );
+                        },
+                    ))
+                    .capture_action(cx.listener(
+                        |this, _: &input_actions::DeleteBackward, window, cx| {
+                            this.edit_reference(
+                                composer_references::ReferenceEdit::Delete { forward: false },
+                                window,
+                                cx,
+                            );
+                        },
+                    ))
+                    .capture_action(cx.listener(
+                        |this, _: &input_actions::DeleteForward, window, cx| {
+                            this.edit_reference(
+                                composer_references::ReferenceEdit::Delete { forward: true },
+                                window,
+                                cx,
+                            );
+                        },
+                    ))
+                    .capture_action(cx.listener(|this, _: &input_actions::Copy, window, cx| {
+                        this.edit_reference(
+                            composer_references::ReferenceEdit::Copy { cut: false },
+                            window,
+                            cx,
+                        );
+                    }))
+                    .capture_action(cx.listener(|this, _: &input_actions::Cut, window, cx| {
+                        this.edit_reference(
+                            composer_references::ReferenceEdit::Copy { cut: true },
+                            window,
+                            cx,
+                        );
+                    }))
+                    .child({
+                        #[cfg(any(test, feature = "render-probe"))]
+                        {
+                            bbox_probe::wrap(
+                                self.composer_field(composing_enabled, blank, cx),
+                                "control:composer.editor",
+                                "textbox",
+                                "Editor",
+                                true,
+                                "base",
+                            )
+                        }
+                        #[cfg(not(any(test, feature = "render-probe")))]
+                        {
+                            self.composer_field(composing_enabled, blank, cx)
                         }
                     });
-                }))
-                .on_action(cx.listener(|this, _: &PasteWithAttachments, window, cx| {
-                    this.paste_with_attachments(window, cx);
-                }))
-                .capture_action(
-                    cx.listener(|this, _: &input_actions::MoveLeft, window, cx| {
-                        this.edit_reference(
-                            composer_references::ReferenceEdit::Move { forward: false },
-                            window,
-                            cx,
-                        );
-                    }),
-                )
-                .capture_action(
-                    cx.listener(|this, _: &input_actions::MoveRight, window, cx| {
-                        this.edit_reference(
-                            composer_references::ReferenceEdit::Move { forward: true },
-                            window,
-                            cx,
-                        );
-                    }),
-                )
-                .capture_action(cx.listener(
-                    |this, _: &input_actions::DeleteBackward, window, cx| {
-                        this.edit_reference(
-                            composer_references::ReferenceEdit::Delete { forward: false },
-                            window,
-                            cx,
-                        );
-                    },
-                ))
-                .capture_action(cx.listener(
-                    |this, _: &input_actions::DeleteForward, window, cx| {
-                        this.edit_reference(
-                            composer_references::ReferenceEdit::Delete { forward: true },
-                            window,
-                            cx,
-                        );
-                    },
-                ))
-                .capture_action(cx.listener(|this, _: &input_actions::Copy, window, cx| {
-                    this.edit_reference(
-                        composer_references::ReferenceEdit::Copy { cut: false },
-                        window,
-                        cx,
-                    );
-                }))
-                .capture_action(cx.listener(|this, _: &input_actions::Cut, window, cx| {
-                    this.edit_reference(
-                        composer_references::ReferenceEdit::Copy { cut: true },
-                        window,
-                        cx,
-                    );
-                }))
-                .child({
-                    #[cfg(any(test, feature = "render-probe"))]
-                    {
-                        bbox_probe::wrap(
-                            self.composer_field(composing_enabled, blank, cx),
-                            "control:composer.editor",
-                            "textbox",
-                            "Editor",
-                            true,
-                            "base",
-                        )
-                    }
-                    #[cfg(not(any(test, feature = "render-probe")))]
-                    {
-                        self.composer_field(composing_enabled, blank, cx)
-                    }
-                });
-        let shell = match self.react_input_bar(composer_input.into_any_element(), cx) {
-            Ok(shell) => shell,
-            Err(composer_input) => div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .children(self.react_composer.client.error.as_ref().map(|error| {
-                    let summary = error.lines().next().unwrap_or(error);
+                let shell = match self.react_input_bar(composer_input.into_any_element(), cx) {
+                    Ok(shell) => shell,
+                    Err(composer_input) => div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .children(self.react_composer.client.error.as_ref().map(|error| {
+                            let summary = error.lines().next().unwrap_or(error);
+                            div()
+                                .text_sm()
+                                .text_color(colors.muted_foreground)
+                                .child(format!("输入栏加载失败 · {summary}"))
+                        }))
+                        .child(composer_input)
+                        .into_any_element(),
+                };
+                let composer_siblings =
                     div()
-                        .text_sm()
-                        .text_color(colors.muted_foreground)
-                        .child(format!("输入栏加载失败 · {summary}"))
-                }))
-                .child(composer_input)
-                .into_any_element(),
-        };
-        let composer_siblings = div()
-            .w_full()
-            .min_w_0()
-            .px(px(16.))
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .w_full()
-                    .min_w_0()
-                    .when(!blank, |col| col.max_w(px(composer_card_max_width)).mx_auto())
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .children(self.status.iter().cloned().map(|status| {
-                        div()
-                            .w_full()
-                            .text_sm()
-                            .text_color(colors.muted_foreground)
-                            .child(status)
-                    }))
-                    .when(
-                        self.inherits_default_permission
-                            && self.ui_preferences.default_permission_unsupported,
-                        |col| {
-                            col.child(
+                        .w_full()
+                        .min_w_0()
+                        .px(px(16.))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .w_full()
+                                .min_w_0()
+                                .when(!blank, |col| {
+                                    col.max_w(px(composer_card_max_width)).mx_auto()
+                                })
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.))
+                                .children(self.status.iter().cloned().map(|status| {
+                                    div()
+                                        .w_full()
+                                        .text_sm()
+                                        .text_color(colors.muted_foreground)
+                                        .child(status)
+                                }))
+                                .when(
+                                    self.inherits_default_permission
+                                        && self.ui_preferences.default_permission_unsupported,
+                                    |col| {
+                                        col.child(
                                 div()
                                     .w_full()
                                     .text_sm()
                                     .text_color(colors.muted_foreground)
                                     .child("所选默认权限需要原版运行器。此会话使用仅可查看。"),
                             )
-                        },
-                    )
-                    .children(self.react_approval_panel(cx))
-                    .children(self.react_composer_seat("goal", cx))
-                    .children(self.react_composer_seat("todos", cx))
-                    .children(self.react_question_panel(window, cx))
-                    .children(self.react_composer_seat("queue", cx)),
-            );
-        let composer_root = div()
-            .w_full()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .child(composer_siblings)
-            .child(
-                div()
-                    .relative()
+                                    },
+                                )
+                                .children(self.react_approval_panel(cx))
+                                .children(self.react_composer_seat("goal", cx))
+                                .children(self.react_composer_seat("todos", cx))
+                                .children(self.react_question_panel(window, cx))
+                                .children(self.react_composer_seat("queue", cx)),
+                        );
+                let composer_root = div()
                     .w_full()
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(react_host::track_popup_anchor(
-                        self.react_composer.input_anchor.clone(),
-                    ))
-                    .children(
-                        input_overlay.and_then(|overlay| self.place_composer_overlay(overlay, cx)),
-                    )
-                    .child(shell),
-            );
-        #[cfg(any(test, feature = "render-probe"))]
-        let composer_root =
-            bbox_probe::wrap(composer_root, "region:composer", "region", "", false, "base");
-        let composer = div()
-            .w_full()
-            .min_w_0()
-            .when(blank, |composer| {
-                composer.max_w(px(composer_outer_max_width)).mx_auto()
-            })
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .when(!self.agent_preset_locked, |composer| {
-                composer.child(
-                    div()
-                        .w_full()
-                        .min_w_0()
-                        .px(px(16.))
-                        .child(
-                            div()
-                                .w_full()
-                                .min_w_0()
-                                .when(!blank, |row| {
-                                    row.max_w(px(composer_card_max_width)).mx_auto()
-                                })
-                                .flex()
-                                .flex_wrap()
-                                .items_center()
-                                .gap(px(4.))
-                                .mt(px(4.))
-                                .pl(px(4.))
-                                .children(self.react_composer_workspace_picker(cx))
-                                .children(
-                                    self.input_control_seat(
+                    .gap(px(6.))
+                    .child(composer_siblings)
+                    .child(
+                        div()
+                            .relative()
+                            .w_full()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .child(react_host::track_popup_anchor(
+                                self.react_composer.input_anchor.clone(),
+                            ))
+                            .children(
+                                input_overlay
+                                    .and_then(|overlay| self.place_composer_overlay(overlay, cx)),
+                            )
+                            .child(shell),
+                    );
+                #[cfg(any(test, feature = "render-probe"))]
+                let composer_root = bbox_probe::wrap(
+                    composer_root,
+                    "region:composer",
+                    "region",
+                    "",
+                    false,
+                    "base",
+                );
+                let composer = div()
+                    .w_full()
+                    .min_w_0()
+                    .when(blank, |composer| {
+                        composer.max_w(px(composer_outer_max_width)).mx_auto()
+                    })
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .when(!self.agent_preset_locked, |composer| {
+                        composer.child(
+                            div().w_full().min_w_0().px(px(16.)).child(
+                                div()
+                                    .w_full()
+                                    .min_w_0()
+                                    .when(!blank, |row| {
+                                        row.max_w(px(composer_card_max_width)).mx_auto()
+                                    })
+                                    .flex()
+                                    .flex_wrap()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .mt(px(4.))
+                                    .pl(px(4.))
+                                    .children(self.react_composer_workspace_picker(cx))
+                                    .children(self.input_control_seat(
                                         react_input::InputControlSeat::AgentPreset,
                                         cx,
-                                    ),
-                                ),
-                        ),
-                )
-            })
-            .child(composer_root);
-
-        let trajectory = self.trajectory_panel(window, cx);
+                                    )),
+                            ),
+                        )
+                    })
+                    .child(composer_root);
+                composer
+            });
+            let trajectory = (!archived && !blank)
+                .then(|| self.trajectory_panel(window, cx))
+                .flatten();
+            (transcript, composer, trajectory)
+        });
         let image_preview = self
             .markdown_image_preview
             .as_ref()
@@ -3092,7 +3133,9 @@ impl Render for Conversation {
                                                         .as_ref()
                                                         .map(|panel| panel.full)
                                                         .or_else(|| self.document_fullscreen())
-                                                        .unwrap_or(self.embedded_sidebar_fullscreen)),
+                                                        .unwrap_or(
+                                                            self.embedded_sidebar_fullscreen,
+                                                        )),
                                             |layout| {
                                                 layout.child({
                                                     #[cfg(any(test, feature = "render-probe"))]
@@ -3106,25 +3149,19 @@ impl Render for Conversation {
                                                             "base",
                                                         )
                                                     }
-                                                    #[cfg(not(any(test, feature = "render-probe")))]
+                                                    #[cfg(not(any(
+                                                        test,
+                                                        feature = "render-probe"
+                                                    )))]
                                                     {
                                                         self.sidebar(window, cx)
                                                     }
                                                 })
                                             },
                                         )
-                                        .when(
-                                            self.embedded_plugin_page
-                                                == Some(PluginsPage::Settings)
-                                                || self.current_schedule_task().is_some()
-                                                || (!self
-                                                    .child_panel
-                                                    .as_ref()
-                                                    .map(|panel| panel.full)
-                                                    .or_else(|| self.document_fullscreen())
-                                                    .unwrap_or(self.embedded_sidebar_fullscreen)
-                                                    && self.embedded_plugin_page.is_none()),
-                                            |frame| {
+                                        .when_some(
+                                            main_column,
+                                            |frame, (transcript, composer, trajectory)| {
                                                 let header = div()
                                                     .w_full()
                                                     .flex()
@@ -3186,10 +3223,13 @@ impl Render for Conversation {
                                             .gap(px(8.))
                                             .occlude()
                                             .children(self.react_conversation_welcome(cx))
-                                            .child(composer),
+                                            .children(composer),
                                     )
                                     .into_any_element()
                                                 } else {
+                                                    let transcript = transcript.expect(
+                                                        "transcript built for active session",
+                                                    );
                                                     #[cfg(any(test, feature = "render-probe"))]
                                                     let transcript_el = bbox_probe::wrap(
                                                         transcript,
@@ -3213,8 +3253,10 @@ impl Render for Conversation {
                                                         .flex()
                                                         .flex_col()
                                                         .child(trajectory.unwrap_or(transcript_el))
-                                                        .child(composer)
-                                                        .children(self.react_session_panel_aside(cx))
+                                                        .children(composer)
+                                                        .children(
+                                                            self.react_session_panel_aside(cx),
+                                                        )
                                                         .into_any_element()
                                                 };
                                                 let main_el: gpui::AnyElement = {

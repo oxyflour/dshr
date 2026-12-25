@@ -178,11 +178,10 @@ impl ReactComposer {
 
     fn show(&self) {
         if let Some(((_, session), dark)) = &self.selection {
-            self.client.send_scoped(
-                json!({"kind":"show", "session":session, "dark":dark,
+            self.client
+                .send_scoped(json!({"kind":"show", "session":session, "dark":dark,
                     "containerWidth": self.last_container_width,
-                    "snapshot":self.snapshot}),
-            );
+                    "snapshot":self.snapshot}));
         } else {
             self.client.hide();
         }
@@ -201,7 +200,11 @@ impl ReactComposer {
 
     fn apply_tree(&mut self, tree: Option<Node>, cx: &mut Context<Conversation>) {
         let had_dialog = self.dialog().is_some();
-        self.tree_serial = if tree.is_some() { self.client.serial } else { 0 };
+        self.tree_serial = if tree.is_some() {
+            self.client.serial
+        } else {
+            0
+        };
         self.tree = tree;
         for (field, seat) in self.inputs.iter_mut().zip(EDITOR_SEATS) {
             let editor = self
@@ -690,8 +693,7 @@ impl Conversation {
                 }
             }
             "dropResult" => {
-                let Ok(DropResultParams { token, indices }) =
-                    serde_json::from_value(invoke.params)
+                let Ok(DropResultParams { token, indices }) = serde_json::from_value(invoke.params)
                 else {
                     return;
                 };
@@ -715,7 +717,9 @@ impl Conversation {
         }
         client.dragging = true;
         let serial = client.client.serial;
-        client.client.send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragenter"}));
+        client
+            .client
+            .send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragenter"}));
         let clock = cx.background_executor().clone();
         // GPUI translates Windows/OLE drag entry and submit to mouse events.
         // A file drag can leave the HWND without producing a mouse-up event.
@@ -731,7 +735,9 @@ impl Conversation {
                         return true;
                     }
                     client.dragging = false;
-                    client.client.send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragleave"}));
+                    client
+                        .client
+                        .send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragleave"}));
                     false
                 });
                 if !matches!(keep, Ok(true)) {
@@ -752,7 +758,9 @@ impl Conversation {
         }).collect();
         if client.selection.is_some()
             && client.is_tree_current()
-            && client.client.send_scoped(json!({"kind":"fileDrag", "phase":"drop", "token":token, "files":files}))
+            && client.client.send_scoped(
+                json!({"kind":"fileDrag", "phase":"drop", "token":token, "files":files}),
+            )
         {
             client.drops.insert(token, paths.to_vec());
         } else {
@@ -805,7 +813,9 @@ impl Conversation {
                                 move |this| {
                                     let client = &this.react_composer;
                                     if client.client.serial == serial {
-                                        client.client.send(json!({"kind":"outside", "serial":serial}));
+                                        client
+                                            .client
+                                            .send(json!({"kind":"outside", "serial":serial}));
                                     }
                                 },
                             )

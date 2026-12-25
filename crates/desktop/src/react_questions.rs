@@ -287,7 +287,9 @@ impl Conversation {
                                 id,
                                 continued: true,
                             } => {
-                                let Some(request) = invoke.request else { return };
+                                let Some(request) = invoke.request else {
+                                    return;
+                                };
                                 let (reply, result) = mpsc::channel();
                                 let task = cx.background_executor().spawn(async move {
                                     matches!(result.recv(), Ok(ActionResult::Accepted))
@@ -404,7 +406,9 @@ impl Conversation {
             cx,
             move |this, id, event| {
                 if this.react_questions.selected.is_some() {
-                    this.react_questions.client.event(serial, id, event, Value::Null);
+                    this.react_questions
+                        .client
+                        .event(serial, id, event, Value::Null);
                 }
             },
         );
@@ -462,11 +466,15 @@ impl Conversation {
                                     && !key.repeat
                                     && matches!(key.key, "Enter" | " ") =>
                             {
-                                client.client.event(serial, id, "key", json!({ "key": key.key }));
+                                client
+                                    .client
+                                    .event(serial, id, "key", json!({ "key": key.key }));
                                 cx.stop_propagation();
                             }
                             HostedEvent::SubmitText if client.input.id == Some(id) => {
-                                client.client.event(serial, id, "key", json!({ "key": "Enter" }));
+                                client
+                                    .client
+                                    .event(serial, id, "key", json!({ "key": "Enter" }));
                             }
                             _ => {}
                         }

@@ -1,21 +1,18 @@
-use std::{
-    cell::Cell,
-    ffi::c_void,
-    io,
-    num::NonZeroIsize,
-    path::Path,
-    ptr::null_mut,
-    rc::Rc,
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::{ffi::c_void, io, path::Path, ptr::null_mut, rc::Rc};
 
-use gpui::{BackgroundExecutor, Bounds, ForegroundExecutor, Pixels, Task, Window};
-use kurogane::{AppInstance, BrowserBounds, BrowserHandle, NavigationDecision, NewWindowDecision};
-use raw_window_handle::{
-    HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
-};
+use gpui::{Bounds, Pixels, Window};
+use raw_window_handle::RawWindowHandle;
 use url::Url;
+use webview2_com::{
+    CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
+    Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PERMISSION_STATE_DENY, CreateCoreWebView2EnvironmentWithOptions,
+        ICoreWebView2, ICoreWebView2Controller,
+    },
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler,
+    PermissionRequestedEventHandler, take_pwstr,
+};
+use windows_core_webview2::{HRESULT, PCWSTR, PWSTR};
 use windows_sys::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
@@ -24,16 +21,39 @@ use windows_sys::Win32::{
         WS_CLIPSIBLINGS,
     },
 };
+use windows_webview2::Win32::Foundation::{HWND as WvHwnd, RECT};
 
-const MAX_PUMP_DELAY: Duration = Duration::from_millis(33);
+const ERROR_FILE_NOT_FOUND_HRESULT: i32 = 0x8007_0002_u32 as i32;
+const MISSING_RUNTIME_MESSAGE: &str =
+    "未检测到 Microsoft Edge WebView2 运行时，无法在侧栏内嵌打开网页";
 
-/// CEF re-executes this binary for Chromium subprocesses. Run this before GPUI
-/// or any DSH host can start in a helper process.
-pub(crate) fn dispatch_helper() -> ! {
-    if let Err(error) = kurogane::App::url("about:blank").start_embedded() {
-        eprintln!("dshr: Chromium helper: {error}");
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct BrowserBounds {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+fn wide_null(value: &str) -> Vec<u16> {
+    value.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn format_webview2_error(err: &impl std::fmt::Display, hresult: Option<HRESULT>) -> String {
+    if hresult.is_some_and(|hr| hr.0 == ERROR_FILE_NOT_FOUND_HRESULT) {
+        return MISSING_RUNTIME_MESSAGE.to_owned();
     }
-    std::process::exit(1);
+    let text = err.to_string();
+    if text.contains("0x80070002") || text.contains("ERROR_FILE_NOT_FOUND") {
+        MISSING_RUNTIME_MESSAGE.to_owned()
+    } else {
+        text
+    }
+}
+
+fn webview2_io_error(err: windows_core_webview2::Error) -> io::Error {
+    let hr = err.code();
+    io::Error::other(format_webview2_error(&err, Some(hr)))
 }
 
 struct BrowserParent(HWND);
@@ -57,7 +77,7 @@ impl BrowserParent {
         }
         let class: Vec<_> = "STATIC\0".encode_utf16().collect();
         // SAFETY: GPUI owns the parent on this thread. The built-in STATIC
-        // class gives us one clipping and visibility boundary for CEF.
+        // class gives us one clipping and visibility boundary for WebView2.
         let child = unsafe {
             CreateWindowExW(
                 0,
@@ -81,18 +101,9 @@ impl BrowserParent {
     }
 }
 
-impl HasWindowHandle for BrowserParent {
-    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        let hwnd = NonZeroIsize::new(self.0 as isize).ok_or(HandleError::Unavailable)?;
-        let raw = Win32WindowHandle::new(hwnd);
-        // SAFETY: the borrow is bounded by the owner of the HWND.
-        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(raw)) })
-    }
-}
-
 impl Drop for BrowserParent {
     fn drop(&mut self) {
-        // SAFETY: this is the original UI thread, and CEF is already closed.
+        // SAFETY: this is the original UI thread, and WebView2 is already closed.
         unsafe { DestroyWindow(self.0) };
     }
 }
@@ -110,100 +121,155 @@ pub(crate) fn physical_bounds(bounds: Bounds<Pixels>, window: &Window) -> Browse
     }
 }
 
-/// A GPUI-owned native child and one CEF browser. The pump holds the child
-/// window until CEF acknowledges closing the browser.
+struct WebViewInner {
+    controller: ICoreWebView2Controller,
+    webview: ICoreWebView2,
+}
+
+/// A GPUI-owned native child hosting one unprivileged WebView2 instance.
+/// No host objects, message bridges, or script injection are registered.
 pub(crate) struct SidebarBrowser {
-    runtime: Rc<AppInstance>,
-    browser: BrowserHandle,
+    inner: Option<WebViewInner>,
     parent: Rc<BrowserParent>,
     bounds: BrowserBounds,
     visible: bool,
-    closed: Rc<Cell<bool>>,
-    _pump: Task<()>,
+    closed: bool,
 }
 
 impl SidebarBrowser {
-    pub(crate) fn start(
+    pub(crate) async fn start(
         parent: RawWindowHandle,
         bounds: BrowserBounds,
         url: &Url,
         profile: &Path,
-        configure: impl FnOnce(kurogane::App) -> kurogane::App,
-        foreground: &ForegroundExecutor,
-        clock: BackgroundExecutor,
     ) -> io::Result<Self> {
+        if !external(url) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "只允许打开 HTTP 或 HTTPS 网页",
+            ));
+        }
         let parent = Rc::new(BrowserParent::new(parent)?);
-        let (wake, notifications) = async_channel::bounded(1);
-        let deadline = Arc::new(Mutex::new(None::<Instant>));
-        let requested = Arc::clone(&deadline);
-        let app = kurogane::App::url(url.as_str())
-            .profile_dir(profile)
-            .on_new_window(|_, _| NewWindowDecision::Deny)
-            .on_navigation(move |request, _| {
-                if Url::parse(request.url()).is_ok_and(|url| external(&url)) {
-                    NavigationDecision::Allow
+        let profile_str = profile.to_string_lossy();
+        let profile_w = wide_null(&profile_str);
+
+        let (env_tx, env_rx) = async_channel::bounded(1);
+        let env_handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(
+            move |result, environment| {
+                let outcome = result.and_then(|()| {
+                    environment.ok_or_else(|| {
+                        windows_core_webview2::Error::from(HRESULT(ERROR_FILE_NOT_FOUND_HRESULT))
+                    })
+                });
+                let _ = env_tx.try_send(outcome);
+                Ok(())
+            },
+        ));
+        // SAFETY: Called on the UI thread with null-terminated UTF-16 profile path.
+        unsafe {
+            CreateCoreWebView2EnvironmentWithOptions(
+                PCWSTR::null(),
+                PCWSTR(profile_w.as_ptr()),
+                None,
+                &env_handler,
+            )
+        }
+        .map_err(webview2_io_error)?;
+
+        let environment = env_rx
+            .recv()
+            .await
+            .map_err(|_| io::Error::other("WebView2 环境初始化已取消"))?
+            .map_err(webview2_io_error)?;
+
+        let (ctrl_tx, ctrl_rx) = async_channel::bounded(1);
+        let ctrl_handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
+            move |result, controller| {
+                let outcome = result.and_then(|()| {
+                    controller.ok_or_else(|| {
+                        windows_core_webview2::Error::from(windows_core_webview2::HRESULT(
+                            -2147467259,
+                        ))
+                    })
+                });
+                let _ = ctrl_tx.try_send(outcome);
+                Ok(())
+            },
+        ));
+        // SAFETY: `parent.0` is kept alive by `Rc<BrowserParent>` across the await.
+        unsafe { environment.CreateCoreWebView2Controller(WvHwnd(parent.0), &ctrl_handler) }
+            .map_err(webview2_io_error)?;
+
+        let controller = ctrl_rx
+            .recv()
+            .await
+            .map_err(|_| io::Error::other("WebView2 控制器初始化已取消"))?
+            .map_err(webview2_io_error)?;
+
+        // SAFETY: Controller is alive on the owning UI thread.
+        let webview = unsafe { controller.CoreWebView2() }.map_err(webview2_io_error)?;
+
+        let mut token = 0_i64;
+        let nav_handler = NavigationStartingEventHandler::create(Box::new(|_, args| {
+            if let Some(args) = args {
+                let mut raw = PWSTR::null();
+                // SAFETY: `args` is valid for the duration of the callback.
+                if unsafe { args.Uri(&mut raw) }.is_ok() {
+                    let uri = take_pwstr(raw);
+                    if !Url::parse(&uri).is_ok_and(|parsed| external(&parsed)) {
+                        // SAFETY: Cancel non-HTTP(S) or credential-bearing navigation.
+                        let _ = unsafe { args.SetCancel(true) };
+                    }
                 } else {
-                    NavigationDecision::Deny
-                }
-            })
-            .scheduler(move |request| {
-                let due = request.deadline(Instant::now());
-                if let Ok(mut next) = requested.lock() {
-                    *next = Some(next.map_or(due, |previous| previous.min(due)));
-                }
-                let _ = wake.try_send(());
-            });
-        let runtime = Rc::new(configure(app).start_embedded().map_err(io::Error::other)?);
-        let browser = runtime
-            .create_child_browser(&*parent, Self::content_bounds(bounds), url.as_str())
-            .map_err(io::Error::other)?;
-        let pump_runtime = Rc::clone(&runtime);
-        let pump_parent = Rc::clone(&parent);
-        let closed = Rc::new(Cell::new(false));
-        let pump_closed = Rc::clone(&closed);
-        let pump = foreground.spawn(async move {
-            let mut next = Instant::now();
-            while !pump_runtime.should_shutdown() {
-                if let Some(request) = deadline.lock().ok().and_then(|mut value| value.take()) {
-                    next = next.min(request);
-                }
-                let now = Instant::now();
-                if now >= next {
-                    next = now + MAX_PUMP_DELAY;
-                    pump_runtime.pump();
-                } else {
-                    futures_lite::future::race(
-                        async {
-                            let _ = notifications.recv().await;
-                        },
-                        clock.timer(next - now),
-                    )
-                    .await;
+                    // SAFETY: Deny navigation if the target URI cannot be read.
+                    let _ = unsafe { args.SetCancel(true) };
                 }
             }
-            pump_runtime.shutdown();
-            pump_closed.set(true);
-            drop(pump_parent);
-        });
+            Ok(())
+        }));
+        // SAFETY: Handler stays alive via COM refcount inside WebView2.
+        unsafe { webview.add_NavigationStarting(&nav_handler, &mut token) }
+            .map_err(webview2_io_error)?;
+
+        let new_window_handler = NewWindowRequestedEventHandler::create(Box::new(|_, args| {
+            if let Some(args) = args {
+                // SAFETY: Deny popups and secondary windows.
+                let _ = unsafe { args.SetHandled(true) };
+            }
+            Ok(())
+        }));
+        // SAFETY: Handler stays alive via COM refcount inside WebView2.
+        unsafe { webview.add_NewWindowRequested(&new_window_handler, &mut token) }
+            .map_err(webview2_io_error)?;
+
+        let perm_handler = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+            if let Some(args) = args {
+                // SAFETY: Deny all browser permission requests for unprivileged web pages.
+                let _ = unsafe { args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY) };
+            }
+            Ok(())
+        }));
+        // SAFETY: Handler stays alive via COM refcount inside WebView2.
+        unsafe { webview.add_PermissionRequested(&perm_handler, &mut token) }
+            .map_err(webview2_io_error)?;
+
         let sidebar = Self {
-            runtime,
-            browser,
+            inner: Some(WebViewInner {
+                controller,
+                webview,
+            }),
             parent,
             bounds,
             visible: false,
-            closed,
-            _pump: pump,
+            closed: false,
         };
         sidebar.position();
-        Ok(sidebar)
-    }
-
-    fn content_bounds(bounds: BrowserBounds) -> BrowserBounds {
-        BrowserBounds {
-            x: 0,
-            y: 0,
-            ..bounds
+        if let Some(inner) = &sidebar.inner {
+            // SAFETY: Controller starts hidden until `set_visible(true)`.
+            let _ = unsafe { inner.controller.SetIsVisible(false) };
         }
+        sidebar.navigate(url);
+        Ok(sidebar)
     }
 
     fn position(&self) {
@@ -220,7 +286,16 @@ impl SidebarBrowser {
                 SWP_NOACTIVATE,
             );
         }
-        self.browser.set_bounds(Self::content_bounds(bounds));
+        if let Some(inner) = &self.inner {
+            let rect = RECT {
+                left: 0,
+                top: 0,
+                right: bounds.width,
+                bottom: bounds.height,
+            };
+            // SAFETY: Controller is alive on the owning UI thread.
+            let _ = unsafe { inner.controller.SetBounds(rect) };
+        }
     }
 
     pub(crate) fn set_bounds(&mut self, bounds: BrowserBounds) {
@@ -235,23 +310,67 @@ impl SidebarBrowser {
             self.visible = visible;
             // SAFETY: the container is owned by this UI-thread state.
             unsafe { ShowWindow(self.parent.0, if visible { SW_SHOWNA } else { SW_HIDE }) };
+            if let Some(inner) = &self.inner {
+                // SAFETY: Controller is alive on the owning UI thread.
+                let _ = unsafe { inner.controller.SetIsVisible(visible) };
+            }
         }
     }
 
-    pub(crate) fn browser(&self) -> &BrowserHandle {
-        &self.browser
+    pub(crate) fn navigate(&self, url: &Url) {
+        if !external(url) {
+            return;
+        }
+        if let Some(inner) = &self.inner {
+            let target = wide_null(url.as_str());
+            // SAFETY: `target` is null-terminated UTF-16 and lives for the call.
+            let _ = unsafe { inner.webview.Navigate(PCWSTR(target.as_ptr())) };
+        }
     }
 
-    pub(crate) fn browser_count(&self) -> usize {
-        self.runtime.handle().browser_count()
+    pub(crate) fn go_back(&self) {
+        if let Some(inner) = &self.inner {
+            // SAFETY: WebView2 is alive on the owning UI thread.
+            let _ = unsafe { inner.webview.GoBack() };
+        }
     }
 
-    pub(crate) fn close(&self) {
-        self.browser.close(true);
+    pub(crate) fn go_forward(&self) {
+        if let Some(inner) = &self.inner {
+            // SAFETY: WebView2 is alive on the owning UI thread.
+            let _ = unsafe { inner.webview.GoForward() };
+        }
+    }
+
+    pub(crate) fn reload(&self) {
+        if let Some(inner) = &self.inner {
+            // SAFETY: WebView2 is alive on the owning UI thread.
+            let _ = unsafe { inner.webview.Reload() };
+        }
+    }
+
+    pub(crate) fn close(&mut self) {
+        if self.closed {
+            return;
+        }
+        self.closed = true;
+        self.visible = false;
+        if let Some(inner) = self.inner.take() {
+            // SAFETY: Close and release WebView2 before destroying the child HWND.
+            let _ = unsafe { inner.controller.SetIsVisible(false) };
+            let _ = unsafe { inner.controller.Close() };
+            drop(inner);
+        }
     }
 
     pub(crate) fn closed(&self) -> bool {
-        self.closed.get()
+        self.closed
+    }
+}
+
+impl Drop for SidebarBrowser {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 
@@ -260,4 +379,41 @@ pub(crate) fn external(url: &Url) -> bool {
         && url.host_str().is_some()
         && url.username().is_empty()
         && url.password().is_none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_runtime_error_is_localized() {
+        let missing = HRESULT(ERROR_FILE_NOT_FOUND_HRESULT);
+        assert_eq!(
+            format_webview2_error(&"missing", Some(missing)),
+            MISSING_RUNTIME_MESSAGE
+        );
+        assert_eq!(
+            format_webview2_error(&"CreateCoreWebView2Environment failed: 0x80070002", None),
+            MISSING_RUNTIME_MESSAGE
+        );
+        assert_eq!(
+            format_webview2_error(&"other error", Some(HRESULT(-2147467259))),
+            "other error"
+        );
+    }
+
+    #[test]
+    fn external_url_policy_allows_only_plain_http_and_https() {
+        assert!(external(&Url::parse("https://example.org/docs").unwrap()));
+        assert!(external(&Url::parse("http://127.0.0.1:8080/").unwrap()));
+        for denied in [
+            "file:///C:/Windows/System32",
+            "javascript:alert(1)",
+            "data:text/html,hi",
+            "https://user:pass@example.org/",
+            "https://user@example.org/",
+        ] {
+            assert!(!external(&Url::parse(denied).unwrap()), "{denied}");
+        }
+    }
 }

@@ -280,7 +280,7 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
         message: `${box.key || box.label || box.role} collapsed vertically (${r.width}x${r.height})`,
       });
     }
-    if (!box.source?.scrollableChild) {
+    if (box.role !== 'flex-item' && !box.source?.scrollableChild) {
       if (r.x < -tol || r.y < -tol || r.right > vw + tol || r.bottom > vh + tol) {
         violations.push({
           kind: 'out-of-viewport',
@@ -367,6 +367,49 @@ export function auditSingleSnapshot(rawSnapshot, options = {}) {
         rect: inter,
         message: `${btn.key || btn.label || btn.role} overlaps text ${txt.key || txt.label || txt.role} in ${btn.zLayer} layer`,
       });
+    }
+  }
+
+  // Same-parent single-line flex-row gap invariant (catches collapsed gaps such as
+  // Taffy 0.9.0 dropping `gap` when a sibling carries `margin-left/right: auto`).
+  const flexRowGroups = new Map();
+  for (const box of visibleBoxes) {
+    const pid = box.source?.flexParentId;
+    const gap = box.source?.flexRowGap;
+    if (pid == null || !Number.isFinite(gap) || gap < 2) continue;
+    const groupKey = `${box.source?.namespace ?? ''}:${pid}:${box.zLayer}`;
+    let group = flexRowGroups.get(groupKey);
+    if (!group) { group = []; flexRowGroups.set(groupKey, group); }
+    group.push(box);
+  }
+  for (const items of flexRowGroups.values()) {
+    if (items.length < 2) continue;
+    items.sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
+    for (let i = 1; i < items.length; i++) {
+      const prev = items[i - 1];
+      const next = items[i];
+      const vOverlap = Math.min(prev.rect.bottom, next.rect.bottom) - Math.max(prev.rect.y, next.rect.y);
+      if (vOverlap <= 1) continue;
+      const expectedGap = Math.min(prev.source.flexRowGap, next.source.flexRowGap);
+      const actualGap = next.rect.x - prev.rect.right;
+      const minAllowed = expectedGap - Math.min(2.0, Math.max(1.5, expectedGap * 0.35));
+      if (actualGap < minAllowed) {
+        const y = Math.max(prev.rect.y, next.rect.y);
+        const x = Math.min(prev.rect.right, next.rect.x);
+        const width = Math.max(1, Math.abs(actualGap));
+        const height = Math.max(1, vOverlap);
+        violations.push({
+          kind: 'collapsed-flex-gap',
+          severity: 'FAIL',
+          key: prev.key || prev.role,
+          otherKey: next.key || next.role,
+          zLayer: prev.zLayer,
+          expectedGap,
+          actualGap: Number(actualGap.toFixed(2)),
+          rect: { x, y, width, height, right: x + width, bottom: y + height, area: width * height },
+          message: `flex row gap collapsed between ${prev.key || prev.label || prev.role} and ${next.key || next.label || next.role} (expected >= ${minAllowed.toFixed(2)}px from ${expectedGap}px, got ${actualGap.toFixed(2)}px)`,
+        });
+      }
     }
   }
 
@@ -595,7 +638,7 @@ function renderAuditSection(audit) {
   const vh = audit.viewport.height;
   const shapes = [];
   for (const box of audit.snapshot.boxes) {
-    if (!box.visible) continue;
+    if (!box.visible || box.role === 'flex-item') continue;
     const r = box.rect;
     const stroke = box.zLayer === 'popup' ? '#7c3aed' : box.zLayer === 'dialog' ? '#db2777' : '#2563eb';
     const dash = box.key.startsWith('region:') ? ' stroke-dasharray="4 3"' : '';

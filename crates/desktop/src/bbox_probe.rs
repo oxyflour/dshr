@@ -52,6 +52,10 @@ pub(super) struct BoxSource {
     pub(super) node_id: Option<u32>,
     #[serde(skip_serializing_if = "is_false")]
     pub(super) scrollable_child: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) flex_parent_id: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) flex_row_gap: Option<f32>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -87,6 +91,15 @@ thread_local! {
     static LAYER_DEPTH: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
     static SCROLLABLE_DEPTH: Cell<u32> = const { Cell::new(0) };
     static TAB_DEPTH: Cell<u32> = const { Cell::new(0) };
+    static PENDING_FLEX_ROW_ITEM: Cell<Option<(u32, f32)>> = const { Cell::new(None) };
+}
+
+pub(super) fn set_pending_flex_row_item(item: Option<(u32, f32)>) {
+    PENDING_FLEX_ROW_ITEM.with(|cell| cell.set(item));
+}
+
+pub(super) fn take_pending_flex_row_item() -> Option<(u32, f32)> {
+    PENDING_FLEX_ROW_ITEM.with(|cell| cell.take())
 }
 
 pub(super) struct ScrollableGuard;
@@ -181,6 +194,7 @@ pub(super) fn begin_capture() {
     LAYER_DEPTH.with(|cell| cell.set((0, 0)));
     SCROLLABLE_DEPTH.with(|cell| cell.set(0));
     TAB_DEPTH.with(|cell| cell.set(0));
+    PENDING_FLEX_ROW_ITEM.with(|cell| cell.set(None));
     CAPTURE.with(|cell| {
         *cell.borrow_mut() = Some(Vec::new());
     });
@@ -321,35 +335,74 @@ pub(super) fn wrap(
                 namespace: None,
                 node_id: None,
                 scrollable_child: false,
+                flex_parent_id: None,
+                flex_row_gap: None,
             },
         },
     }
     .into_any_element()
 }
 
-pub(super) fn wrap_hosted(namespace: &'static str, node: &Node, element: AnyElement) -> AnyElement {
+pub(super) fn wrap_hosted(
+    namespace: &'static str,
+    node: &Node,
+    element: AnyElement,
+    flex_row_item: Option<(u32, f32)>,
+) -> AnyElement {
     if !is_active() {
         return element;
     }
-    let Some(meta) = node.bbox_meta(namespace) else {
-        return element;
-    };
-    BboxProbe {
-        child: element,
-        meta: BoxMeta {
-            key: meta.key,
-            role: meta.role,
-            label: meta.label,
-            interactive: meta.interactive,
-            z_layer: meta.z_layer,
-            source: BoxSource {
-                namespace: Some(namespace),
-                node_id: Some(node.id),
-                scrollable_child: meta.scrollable_child,
+    let flex_parent_id = flex_row_item.map(|(pid, _)| pid);
+    let flex_row_gap = flex_row_item.map(|(_, gap)| gap);
+    if let Some(meta) = node.bbox_meta(namespace) {
+        return BboxProbe {
+            child: element,
+            meta: BoxMeta {
+                key: meta.key,
+                role: meta.role,
+                label: meta.label,
+                interactive: meta.interactive,
+                z_layer: meta.z_layer,
+                source: BoxSource {
+                    namespace: Some(namespace),
+                    node_id: Some(node.id),
+                    scrollable_child: meta.scrollable_child,
+                    flex_parent_id,
+                    flex_row_gap,
+                },
             },
-        },
+        }
+        .into_any_element();
     }
-    .into_any_element()
+    if let Some((pid, gap)) = flex_row_item {
+        let label: String = node
+            .collect_text()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(48)
+            .collect();
+        return BboxProbe {
+            child: element,
+            meta: BoxMeta {
+                key: format!("flex-item:{namespace}:{pid}:{}", node.id),
+                role: "flex-item",
+                label,
+                interactive: false,
+                z_layer: effective_layer("base"),
+                source: BoxSource {
+                    namespace: Some(namespace),
+                    node_id: Some(node.id),
+                    scrollable_child: in_scrollable(),
+                    flex_parent_id: Some(pid),
+                    flex_row_gap: Some(gap),
+                },
+            },
+        }
+        .into_any_element();
+    }
+    element
 }
 
 pub(super) struct HostedBboxMeta {
@@ -406,6 +459,8 @@ mod tests {
                     namespace: None,
                     node_id: None,
                     scrollable_child: false,
+                    flex_parent_id: None,
+                    flex_row_gap: None,
                 },
             });
         });

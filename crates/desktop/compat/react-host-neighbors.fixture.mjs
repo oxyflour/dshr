@@ -23,8 +23,8 @@ clients.set('jobs', host.load({ jobs: 'f2b6b1af957b757fd1ff61b0f50dddf5202322d42
   components: { MenuSurface: menu.MenuSurface },
 }).get('jobs'));
 const pages = host.load({
-  'settings-general': '3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411',
-  'plugin-manager': 'c2e985cae66829c2a83b3afd9db8eb50b02f9baab5ba9c2e402d79d66f4cd759',
+  'settings-general': '7881236256d3af79432c84d69cb96b93182325d05ab9a98ff0193553aa7362e0',
+  'plugin-manager': 'b4a3d1f97ec1fc0b7a13ed8ab77d896388617bd885acf3ce89d08c754713bc8e',
 }, {
   components: { ConnectionIndicator: () => null, useModalLayer: () => {} },
 });

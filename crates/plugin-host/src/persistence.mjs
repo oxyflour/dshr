@@ -7,12 +7,12 @@ import { pathToFileURL } from 'node:url';
 const protocol = 1;
 const require = createRequire(resolve(process.argv[1], 'package.json'));
 const release = require('@deepseek-ai/dsh/package.json').version;
-if (release !== '0.3.0-rc.1') throw Error('incorrect DSH release');
+if (release !== '0.3.0-rc.5') throw Error('incorrect DSH release');
 for (const name of ['dsh', 'dsh-session', 'dsh-session-persistence', 'dsh-session-persistence-jsonl']) {
   if (require(`@deepseek-ai/${name}/package.json`).version !== release) throw Error(`${name} requires ${release}`);
 }
 const cordis = require('@deepseek-ai/cordis/package.json').version;
-if (cordis !== '4.2.0') throw Error('incorrect Cordis release');
+if (cordis !== '4.2.1') throw Error('incorrect Cordis release');
 
 globalThis.console = new Console(process.stderr);
 const load = (name) => import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`)));

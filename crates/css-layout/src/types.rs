@@ -156,14 +156,24 @@ impl LengthSpec {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum TrackSize {
-    Px { value: f32 },
-    Percent { value: f32 },
-    Fr { value: f32 },
+    Px {
+        value: f32,
+    },
+    Percent {
+        value: f32,
+    },
+    Fr {
+        value: f32,
+    },
     Auto,
     MinContent,
     MaxContent,
-    FitContentPx { value: f32 },
-    FitContentPercent { value: f32 },
+    FitContentPx {
+        value: f32,
+    },
+    FitContentPercent {
+        value: f32,
+    },
     MinMax {
         min: Box<TrackSize>,
         max: Box<TrackSize>,

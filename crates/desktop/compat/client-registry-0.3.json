@@ -66,7 +66,7 @@
   {
     "id": "ui-settings-account",
     "name": "@deepseek-ai/dsh-client-ui-settings-account",
-    "digest": "a07d4eed478338411648849976fbe508e446e323d3ddfff6310202ce51c56bb8",
+    "digest": "4ccce7579f158c6aebd20c856858794b53ab86904e239b28fd76fd4a96029eb7",
     "slots": [
       "shell.overlay",
       "settings.models.sign-in",
@@ -330,7 +330,7 @@
   {
     "id": "ui-sidebar",
     "name": "@deepseek-ai/dsh-client-ui-sidebar",
-    "digest": "465ef0bd1f355b5ace2942b038c580ee0148ea49a293f3dae509ea6dc1b4e549",
+    "digest": "8828308da47be80a827c81fae82aba3aa480ade55f9112d656293f3bed2497dd",
     "slots": [
       "sidebar",
       "sidebar.panel.icon",
@@ -474,7 +474,7 @@
   {
     "id": "ui-settings-general",
     "name": "@deepseek-ai/dsh-client-ui-settings-general",
-    "digest": "3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411",
+    "digest": "7881236256d3af79432c84d69cb96b93182325d05ab9a98ff0193553aa7362e0",
     "slots": [
       "settings.general.group.display.item",
       "settings.general.group.updates.item",
@@ -564,7 +564,7 @@
   {
     "id": "ui-plugin-manager",
     "name": "@deepseek-ai/dsh-client-ui-plugin-manager",
-    "digest": "c2e985cae66829c2a83b3afd9db8eb50b02f9baab5ba9c2e402d79d66f4cd759",
+    "digest": "b4a3d1f97ec1fc0b7a13ed8ab77d896388617bd885acf3ce89d08c754713bc8e",
     "slots": [
       "conversation.user.text.node",
       "shell.overlay",
@@ -642,7 +642,7 @@
   {
     "id": "ui-approval",
     "name": "@deepseek-ai/dsh-client-ui-approval",
-    "digest": "9ea4f4fc3f0e3ae01b093c4e09bfad6ca1276d9c4b13d3df7a786e344a634552",
+    "digest": "d4aa778b0e978b63d38feb233764e690323358c50da9d0ffceb85590310d6b0e",
     "slots": [
       "conversation.approval.card",
       "conversation.composer"
@@ -744,7 +744,7 @@
   {
     "id": "ui-tool",
     "name": "@deepseek-ai/dsh-client-ui-tool",
-    "digest": "0b60f80f6b3f479fea4b20c777b68438c2fb6403346f4d7d4d071f6afdc264ea",
+    "digest": "fb0a9c3a3a8ed55aade5e86c3562d5082390ba4efa76e91a45a8369317ca3337",
     "slots": [
       "tool.call.toolview",
       "conversation.chat.node"
@@ -1096,7 +1096,7 @@
   {
     "id": "ui-session-panel",
     "name": "@deepseek-ai/dsh-client-ui-session-panel",
-    "digest": "6e81128f3cedf2413037e3cf5c7f1702a3735931b9eda86c6c5d27474064f146",
+    "digest": "799f431647de5a15b5dd8f04ec02d527c42985c4037bd88b53cb8bfb000a3b9d",
     "slots": [
       "conversation.session.panel.fold",
       "conversation.session.panel.details",
@@ -1381,7 +1381,7 @@
   {
     "id": "ui-user-questions",
     "name": "@deepseek-ai/dsh-client-ui-user-questions",
-    "digest": "9d634d235ec9f5a9b249cfef4e1590de6e07b7ca38dfbbdb5e27b1f082b44b37",
+    "digest": "ce3fa91007430bd4371017895a1cdd8368188ad2594ff432dd922a9d7cbd20e2",
     "slots": [
       "conversation.composer",
       "conversation.chat.node"

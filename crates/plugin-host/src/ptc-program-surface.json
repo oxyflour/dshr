@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0-rc.5",
   "schemas": [
     {
       "name": "run_code",

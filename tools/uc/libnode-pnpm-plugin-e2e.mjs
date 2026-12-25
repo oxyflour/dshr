@@ -18,9 +18,9 @@ import { gzipSync } from 'node:zlib';
 const DSHR_EXE = process.env.DSHR_LIBNODE_EXE
   ?? 'C:\\Projects\\dshr-libnode\\target\\debug\\dshr.exe';
 const ASAR_PATH = process.env.DSHR_ASAR_PATH
-  ?? 'C:\\Projects\\dshr-codex\\target\\debug\\dsh-0.3.0-rc.1\\resources\\app.asar';
+  ?? 'C:\\Projects\\dshr-codex\\target\\debug\\dsh-0.3.0-rc.5\\resources\\app.asar';
 const PNPM_CJS = process.env.DSHR_PNPM_CJS
-  ?? 'C:\\Projects\\dshr-codex\\target\\debug\\dsh-0.3.0-rc.1\\resources\\runtime\\primary-runtime\\dependencies\\pnpm\\bin\\pnpm.cjs';
+  ?? 'C:\\Projects\\dshr-codex\\target\\debug\\dsh-0.3.0-rc.5\\resources\\runtime\\primary-runtime\\dependencies\\pnpm\\bin\\pnpm.cjs';
 const VFS_URL = pathToFileURL(path.resolve('C:\\Projects\\dshr-libnode\\tools\\uc\\libnode-asar-vfs.mjs')).href;
 
 function makeTarHeader(name, size) {

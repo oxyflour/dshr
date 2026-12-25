@@ -178,7 +178,7 @@ fn installed_preset_declarations_ignore_legacy_grants() -> io::Result<()> {
     let mut archive =
         crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
     let manifest: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
-    assert_eq!(manifest["version"], "0.3.0-rc.1");
+    assert_eq!(manifest["version"], "0.3.0-rc.5");
     let expected = vec!["standard", "chat", "ptc", "minimal", "cordis"];
     assert_eq!(
         initial

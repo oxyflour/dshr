@@ -134,7 +134,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
   }
 
   const client = host.load({
-    'settings-general': '3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411',
+    'settings-general': '7881236256d3af79432c84d69cb96b93182325d05ab9a98ff0193553aa7362e0',
   }, {
     components: { ConnectionIndicator: () => null, useModalLayer: noop },
     services: {

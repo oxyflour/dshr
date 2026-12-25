@@ -18,11 +18,11 @@ export function verifyRelease(archive) {
   deepStrictEqual(
     { desktop: info.desktop, bundledCli: info.bundledCli, release: info.release },
     {
-      desktop: { name: '@deepseek-ai/dsh-desktop', version: '0.3.0-rc.1' },
-      bundledCli: { name: '@deepseek-ai/dsh', version: '0.3.0-rc.1' },
+      desktop: { name: '@deepseek-ai/dsh-desktop', version: '0.3.0-rc.5' },
+      bundledCli: { name: '@deepseek-ai/dsh', version: '0.3.0-rc.5' },
       release: {
         schemaVersion: 1,
-        version: '0.3.0-rc.1',
+        version: '0.3.0-rc.5',
         hostProtocolVersion: 5,
         nodeVersion: '24.22.3',
         pnpmVersion: '11.28.5',

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use taffy::{
-    AvailableSpace, Cache, CacheTree, Display, Layout, LayoutBlockContainer,
-    LayoutFlexboxContainer, LayoutGridContainer, LayoutInput, LayoutOutput, LayoutPartialTree,
-    NodeId, RunMode, Size, Style, TraversePartialTree, compute_block_layout, compute_cached_layout,
-    compute_flexbox_layout, compute_grid_layout, compute_hidden_layout, compute_leaf_layout,
-    compute_root_layout,
+    AvailableSpace, Cache, CacheTree, Display, FlexDirection, FlexWrap, Layout,
+    LayoutBlockContainer, LayoutFlexboxContainer, LayoutGridContainer, LayoutInput, LayoutOutput,
+    LayoutPartialTree, NodeId, Position, ResolveOrZero, RunMode, Size, Style, TraversePartialTree,
+    compute_block_layout, compute_cached_layout, compute_flexbox_layout, compute_grid_layout,
+    compute_hidden_layout, compute_leaf_layout, compute_root_layout,
 };
 
 use crate::normalize::{CalcRegistry, NormalizedNode, normalize_tree};
@@ -103,7 +103,10 @@ where
         Self: 'a;
 
     fn child_ids(&self, parent_node_id: NodeId) -> Self::ChildIter<'_> {
-        self.nodes[usize::from(parent_node_id)].children.iter().copied()
+        self.nodes[usize::from(parent_node_id)]
+            .children
+            .iter()
+            .copied()
     }
 
     fn child_count(&self, parent_node_id: NodeId) -> usize {
@@ -149,7 +152,9 @@ where
             match (display, is_leaf) {
                 (Display::None, _) => compute_hidden_layout(tree, node_id),
                 (Display::Block, false) => compute_block_layout(tree, node_id, inputs),
-                (Display::Flex, false) => compute_flexbox_layout(tree, node_id, inputs),
+                (Display::Flex, false) => {
+                    compute_flexbox_layout_with_auto_margin_gap_fix(tree, node_id, inputs)
+                }
                 (Display::Grid, false) => compute_grid_layout(tree, node_id, inputs),
                 (_, true) => {
                     let external_id = tree.nodes[idx].id;
@@ -165,7 +170,9 @@ where
                                 known_width: known_dimensions.width,
                                 known_height: known_dimensions.height,
                                 available_width: AvailableLimit::from_taffy(available_space.width),
-                                available_height: AvailableLimit::from_taffy(available_space.height),
+                                available_height: AvailableLimit::from_taffy(
+                                    available_space.height,
+                                ),
                             });
                             Size {
                                 width: w.max(0.0),
@@ -177,6 +184,137 @@ where
             }
         })
     }
+}
+
+/// Work around an upstream `taffy 0.9.0` flexbox bug (`flexbox.rs:1666-1684`):
+/// when `free_space > 0.0 && num_auto_margins > 0`, Taffy distributes free space
+/// into the `auto` margins and skips the `else` branch that assigns `gap` to
+/// `child.offset_main`, dropping every inter-item gap in that line to `0.0`.
+fn compute_flexbox_layout_with_auto_margin_gap_fix<F>(
+    tree: &mut SolverTree<'_, F>,
+    node_id: NodeId,
+    inputs: LayoutInput,
+) -> LayoutOutput
+where
+    F: FnMut(MeasureRequest) -> (f32, f32),
+{
+    let mut output = compute_flexbox_layout(tree, node_id, inputs);
+    if inputs.run_mode != RunMode::PerformLayout {
+        return output;
+    }
+
+    let container_idx = usize::from(node_id);
+    let (dir, gap_lp, padding, border, flex_wrap) = {
+        let style = &tree.nodes[container_idx].style;
+        let is_row = matches!(
+            style.flex_direction,
+            FlexDirection::Row | FlexDirection::RowReverse
+        );
+        (
+            style.flex_direction,
+            if is_row {
+                style.gap.width
+            } else {
+                style.gap.height
+            },
+            style.padding,
+            style.border,
+            style.flex_wrap,
+        )
+    };
+    if flex_wrap != FlexWrap::NoWrap {
+        return output;
+    }
+
+    let is_row = matches!(dir, FlexDirection::Row | FlexDirection::RowReverse);
+    let is_reverse = matches!(
+        dir,
+        FlexDirection::RowReverse | FlexDirection::ColumnReverse
+    );
+    let parent_width = inputs.parent_size.width;
+    let resolve_calc = |val: *const (), basis: f32| tree.calcs.resolve(val, basis);
+    let main_pb = if is_row {
+        padding.left.resolve_or_zero(parent_width, resolve_calc)
+            + padding.right.resolve_or_zero(parent_width, resolve_calc)
+            + border.left.resolve_or_zero(parent_width, resolve_calc)
+            + border.right.resolve_or_zero(parent_width, resolve_calc)
+    } else {
+        padding.top.resolve_or_zero(parent_width, resolve_calc)
+            + padding.bottom.resolve_or_zero(parent_width, resolve_calc)
+            + border.top.resolve_or_zero(parent_width, resolve_calc)
+            + border.bottom.resolve_or_zero(parent_width, resolve_calc)
+    };
+    let outer_main = if is_row {
+        inputs.known_dimensions.width.unwrap_or(output.size.width)
+    } else {
+        inputs.known_dimensions.height.unwrap_or(output.size.height)
+    };
+    let inner_main = (outer_main - main_pb).max(0.0);
+    let gap_main = gap_lp.resolve_or_zero(Some(inner_main), resolve_calc);
+    if !gap_main.is_finite() || gap_main <= 0.0 {
+        return output;
+    }
+
+    let flow_children: Vec<NodeId> = tree.nodes[container_idx]
+        .children
+        .iter()
+        .copied()
+        .filter(|&cid| {
+            let style = &tree.nodes[usize::from(cid)].style;
+            style.display != Display::None && style.position != Position::Absolute
+        })
+        .collect();
+    if flow_children.len() < 2 {
+        return output;
+    }
+
+    // Detect whether Taffy took the buggy `free_space > 0 && num_auto_margins > 0`
+    // branch. In Taffy 0.9.0, `Rect::main_start`/`main_end` depend only on row vs
+    // column (`geometry.rs:251-267`), so `margin.left/right` and `margin.top/bottom`
+    // match the physical fields even for reversed directions.
+    let took_auto_margin_branch = flow_children.iter().any(|&cid| {
+        let node = &tree.nodes[usize::from(cid)];
+        let m_style = node.style.margin;
+        let m_layout = node.layout.margin;
+        if is_row {
+            (m_style.left.is_auto() && m_layout.left > 0.0)
+                || (m_style.right.is_auto() && m_layout.right > 0.0)
+        } else {
+            (m_style.top.is_auto() && m_layout.top > 0.0)
+                || (m_style.bottom.is_auto() && m_layout.bottom > 0.0)
+        }
+    });
+    if !took_auto_margin_branch {
+        return output;
+    }
+
+    let iter_order: Box<dyn Iterator<Item = &NodeId>> = if is_reverse {
+        Box::new(flow_children.iter().rev())
+    } else {
+        Box::new(flow_children.iter())
+    };
+    for (k, &cid) in iter_order.enumerate() {
+        if k == 0 {
+            continue;
+        }
+        let child = &mut tree.nodes[usize::from(cid)];
+        let delta = (k as f32) * gap_main;
+        if is_row {
+            child.layout.location.x += delta;
+        } else {
+            child.layout.location.y += delta;
+        }
+        let end_x = child.layout.location.x + child.layout.size.width;
+        let end_y = child.layout.location.y + child.layout.size.height;
+        if end_x > output.content_size.width {
+            output.content_size.width = end_x;
+        }
+        if end_y > output.content_size.height {
+            output.content_size.height = end_y;
+        }
+    }
+
+    output
 }
 
 impl<F> CacheTree for SolverTree<'_, F>
@@ -321,7 +459,14 @@ impl LayoutSolver {
 
         let mut rects = HashMap::with_capacity(tree.nodes.len());
         let mut ordered_children = HashMap::with_capacity(tree.nodes.len());
-        collect_rects(&tree.nodes, normalized.root, 0.0, 0.0, &mut rects, &mut ordered_children);
+        collect_rects(
+            &tree.nodes,
+            normalized.root,
+            0.0,
+            0.0,
+            &mut rects,
+            &mut ordered_children,
+        );
         SolvedLayout {
             root_id: root.id,
             rects,

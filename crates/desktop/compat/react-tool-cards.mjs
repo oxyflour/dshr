@@ -80,7 +80,7 @@ export function createToolCardClient(host, archive) {
   const packages = host.load({
     chat: chatClientDigest,
     'agent-team': '39a42b1f7fe2b9174b66b1f53875001787ccfdb8f79e7a30cf05a976ceefeb3f',
-    tool: '0b60f80f6b3f479fea4b20c777b68438c2fb6403346f4d7d4d071f6afdc264ea',
+    tool: 'fb0a9c3a3a8ed55aade5e86c3562d5082390ba4efa76e91a45a8369317ca3337',
     skill: skillClientDigest,
     attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
     goal: goalClientDigest,

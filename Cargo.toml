@@ -9,3 +9,9 @@ unsafe_op_in_unsafe_fn = "deny"
 [workspace.lints.clippy]
 correctness = "deny"
 suspicious = "deny"
+
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

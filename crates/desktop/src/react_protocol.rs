@@ -151,7 +151,11 @@ impl HostedClient {
             access,
             cx,
             on_ready,
-            move |this, batch, cx| batch.into_iter().all(|envelope| on_frame(this, envelope, cx)),
+            move |this, batch, cx| {
+                batch
+                    .into_iter()
+                    .all(|envelope| on_frame(this, envelope, cx))
+            },
             on_exit,
         );
     }

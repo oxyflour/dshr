@@ -15,7 +15,12 @@ fn leaf(id: u32, style: CssLayoutStyle) -> LayoutNodeInput {
     node(id, style, vec![])
 }
 
-fn tag_node(id: u32, tag: &str, style: CssLayoutStyle, children: Vec<LayoutNodeInput>) -> LayoutNodeInput {
+fn tag_node(
+    id: u32,
+    tag: &str,
+    style: CssLayoutStyle,
+    children: Vec<LayoutNodeInput>,
+) -> LayoutNodeInput {
     node(
         id,
         CssLayoutStyle {
@@ -117,7 +122,10 @@ fn table_defaults_lay_out_rows_and_hide_colgroup() {
 
     let out = LayoutSolver::solve(
         &table,
-        (AvailableLimit::Definite(501.0), AvailableLimit::Definite(300.0)),
+        (
+            AvailableLimit::Definite(501.0),
+            AvailableLimit::Definite(300.0),
+        ),
         &mut |_| (0.0, 0.0),
     );
     assert_approx(out.rect(2).unwrap().height, 0.0);
@@ -167,7 +175,10 @@ fn display_none_takes_zero_space() {
     );
     let out = LayoutSolver::solve(
         &root,
-        (AvailableLimit::Definite(200.0), AvailableLimit::Definite(200.0)),
+        (
+            AvailableLimit::Definite(200.0),
+            AvailableLimit::Definite(200.0),
+        ),
         &mut |_| (0.0, 0.0),
     );
     assert_approx(out.rect(3).unwrap().height, 0.0);
@@ -220,7 +231,10 @@ fn display_contents_flattens_children_into_parent_grid() {
     );
     let out = LayoutSolver::solve(
         &root,
-        (AvailableLimit::Definite(300.0), AvailableLimit::Definite(100.0)),
+        (
+            AvailableLimit::Definite(300.0),
+            AvailableLimit::Definite(100.0),
+        ),
         &mut |_| (0.0, 0.0),
     );
     assert_eq!(out.flattened_contents(), &[3]);
@@ -342,12 +356,18 @@ fn deep_nested_block_grid_flex_layout_is_deterministic() {
     );
     let a = LayoutSolver::solve(
         &tree,
-        (AvailableLimit::Definite(780.0), AvailableLimit::Definite(400.0)),
+        (
+            AvailableLimit::Definite(780.0),
+            AvailableLimit::Definite(400.0),
+        ),
         &mut |_| (0.0, 0.0),
     );
     let b = LayoutSolver::solve(
         &tree,
-        (AvailableLimit::Definite(780.0), AvailableLimit::Definite(400.0)),
+        (
+            AvailableLimit::Definite(780.0),
+            AvailableLimit::Definite(400.0),
+        ),
         &mut |_| (0.0, 0.0),
     );
     for id in 1..=7 {
@@ -424,7 +444,10 @@ fn list_tags_ul_ol_li_default_to_full_width_block_stack() {
     );
     let out = LayoutSolver::solve(
         &root,
-        (AvailableLimit::Definite(320.0), AvailableLimit::Definite(200.0)),
+        (
+            AvailableLimit::Definite(320.0),
+            AvailableLimit::Definite(200.0),
+        ),
         &mut |_| (0.0, 0.0),
     );
     assert_approx(out.rect(2).unwrap().width, 320.0);

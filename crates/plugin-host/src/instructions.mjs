@@ -12,8 +12,8 @@ function locked(packageName, version) {
   }
   return pathToFileURL(require.resolve(packageName));
 }
-if (release !== '0.3.0-rc.1') throw Error('incorrect DSH release');
-const cordis = '4.2.0';
+if (release !== '0.3.0-rc.5') throw Error('incorrect DSH release');
+const cordis = '4.2.1';
 const abi = await import(locked('@deepseek-ai/cordis', cordis));
 const context = callFrame().ctx;
 let active;

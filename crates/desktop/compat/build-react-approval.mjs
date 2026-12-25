@@ -18,7 +18,7 @@ const licenses = ['@gpuix/react', 'react', 'react-reconciler']
   .join('\n');
 
 function desktopArchive() {
-  const desktop = process.env.DSHR_DESKTOP_DSH || resolve(source, '../../../target/debug/dsh-0.3.0-rc.1/DeepSeek Harness.exe');
+  const desktop = process.env.DSHR_DESKTOP_DSH || resolve(source, '../../../target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe');
   return resolve(dirname(desktop), 'resources/app.asar');
 }
 

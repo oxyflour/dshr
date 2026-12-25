@@ -100,9 +100,10 @@ impl Conversation {
             && !self.closing
             && !self.choosing_workspace
             && (self.is_turn_scope(scope)
-                || self.sessions.iter().any(|entry| {
-                    same_workspace(&entry.workspace, &scope.0) && entry.id == scope.1
-                })
+                || self
+                    .sessions
+                    .iter()
+                    .any(|entry| same_workspace(&entry.workspace, &scope.0) && entry.id == scope.1)
                 || (scope.1.is_empty()
                     && self
                         .workspace_paths()

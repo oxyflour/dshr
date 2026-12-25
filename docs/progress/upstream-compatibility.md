@@ -151,3 +151,75 @@
 |`DSHR_DESKTOP_DSH=target\debug\dsh-0.3.0-rc.1\DeepSeek Harness.exe` 下运行 3 项 `--ignored` 桌面集成测试|通过（`installed_settings_window_without_host`、`installed_preset_declarations_ignore_legacy_grants`、`installed_renderer_verifies_every_entry_from_one_archive`，3/3）|
 |`DSHR_DESKTOP_DSH=target\debug\dsh-0.3.0-rc.1\DeepSeek Harness.exe` + `node --test crates/desktop/compat/react-workspace.test.mjs`|通过（33/33）|
 |`cargo build --offline --locked -p dshr-desktop --bin dshr`|已重新生成 `target/debug/dshr.exe` 并保留同目录 CEF 运行文件及 `dsh-0.3.0-rc.1`|
+
+## 2026-12-24 · 基线切换至 DSH 0.3.0-rc.5（新分支 `uc/dsh-0.3.0-rc.5`） · done
+
+基于 `M1-v0`（`b18ae16`）新建分支 `uc/dsh-0.3.0-rc.5`，按 [S-0003 v1.4](../spec/0003-upstream-compatibility.md) 将活动兼容基线从 `dsh-v0.3.0-rc.1` 切换至最新的 0.3 RC **`dsh-v0.3.0-rc.5`**：
+
+- **锁定版本与摘要**：
+  - Git tag / commit：`dsh-v0.3.0-rc.5` / `42235f1263a2e7bd2e07617d27f498dcbb77a261`（`dsh-v0.3.0-rc.1` 移入 `previous`）
+  - CLI npm：`@deepseek-ai/dsh@0.3.0-rc.5`（integrity `sha512-EhmlJGikusfAdsk1JNXL6xZB56KL534ABYAzPFAX+/iRoiJuWrFE1ODtIp3goasOMCK6bVOShf0CNhHvO3K85g==`），`node-win-x64@24.22.3`
+  - Windows Desktop stable 安装包：`deepseek-harness-0.3.0-rc.5-win-x64.exe`（SHA-512 `4yCg1u5eZXULCDoK/B628OdpjNvcCWxz1aKSPz2rjsPCGxCPwSFj8DII0vpZb49oniVvpO3u+Embvk47gbeiXA==`），构建提交 `2166715e06e8545311716ac63f070f8ee8edcb19`，`exeHash` `d7a480e68dd9577b48ffd57d6bf3989af00d7e9843f523caae09e7f375a5a0c1`，`asarHash` `dcba596dba0a2658307a1565ff0bce2b01303d826e6b8fe52d977cff6eda4e96`
+  - 运行时与包规模：Host 协议 `5`、Cordis `4.2.1`（原 `4.2.0`）、Node `24.22.3`、pnpm `11.28.5`、`schemastery` `3.20.1`、`cosmokit` `1.10.1`；Desktop 含 `380` 个 `dsh-*` 包（移除 `dsh-cua-bundle`）、CLI 锁文件含 `378` 个 `dsh-*` 包（新增 `dsh-cua-animations`）、`111` 个 Client 入口、`60` 个 primitives 分块
+- **主要适配**：
+  - 将 `0.3.0-rc.5` 新增的 `dsh-web-app/cua.patch.yml` 纳入 [desktop-index.mjs](../../tools/uc/desktop-index.mjs)，并在 [desktop_profile.rs](../../crates/plugin-host/src/desktop_profile.rs) 白名单加入 `process.platform !== 'darwin'` 与 `process.platform !== 'darwin' && process.platform !== 'win32'` 两条静态条件。
+  - 更新 `crates/plugin-host/src/`（`profile.rs`、`tools.rs`、`model.rs`、`desktop-settings.mjs` 及 13 个 `.mjs` 与 4 个工具 schema 版本号）、`crates/agent-core/src/`（`account.rs`、`skills_cli.rs`）、`crates/desktop/src/`（`compatibility_host.rs`、`titlebar.rs`、`react_archive.rs`、`menu.rs`、`react_workspace_window_tests.rs`）、`tools/uc/`、`tools/m0.3/`、`tools/m0.5/`、`tools/m1.2/parity/` 的版本/提交/依赖锁定。
+  - 更新 8 个变更 Client 入口的 SHA-256 摘要，并经 `node crates/desktop/compat/build-react-approval.mjs` 重新生成 `desktop-index-0.3.json`、`client-registry-0.3.json`、`react-approval.bundle.cjs`、`react-libnode.bundle.cjs`。
+  - 未新增用户可配置入口，继续满足 [S-0001 D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) 单一 `dshr.exe` 运行时边界。
+
+|验证命令|结果|
+|---|---|
+|`node tools/uc/stage-windows.mjs` + `git diff --no-index --ignore-cr-at-eol crates/desktop/compat/desktop-index-0.3.json target/uc/desktop-index.json`|通过（无差异）|
+|`& target/uc/rc5/node_modules/node-win-x64/bin/node.exe tools/uc/builtin-schemas.mjs`|通过（todo/skill/filesystem/document 与 PTC 调度校验）|
+|`node --test tools/uc/uc.test.mjs tools/uc/client-registry.test.mjs tools/m1.2/parity/compat-gap-audit.test.mjs` + `crates/desktop/compat/runtime-boundary.test.mjs`|通过（UC/registry/audit 全通过，`runtime-boundary` 34/34 通过，sandbox 外）|
+|`node crates/desktop/compat/check-embedded-react.mjs`（`dsh-0.3.0-rc.5`）|通过（86/86）|
+|`node tools/m0.5/profile-interop.mjs target/uc/rc5 target/debug/dshr.exe`|通过（Base 104、Headless 106、用户层 108）|
+|`cargo test --offline --locked --workspace --lib`|通过（`agent-core` 36/36、`embedded-node` 2/2、`plugin-host` 11/11、`session-log` 5/5）|
+|`cargo test --offline --locked -p dshr-desktop --bin dshr`|通过（106 passed，0 failed，191 ignored）|
+|`RUST_MIN_STACK=16777216 cargo test --offline --locked -p dshr-desktop --bin dshr -- --ignored installed_settings_window_without_host installed_settings_contributions_without_host installed_account_flow_without_host installed_renderer_verifies_every_entry_from_one_archive installed_turn_bindings_without_host installed_live_preset_catalog installed_preset_declarations_ignore_legacy_grants --test-threads=1`|通过（7/7）|
+|`cargo build --offline --locked -p dshr-desktop --bin dshr`|已更新 `target/debug/dshr.exe`，同目录 CEF 运行文件与 `dsh-0.3.0-rc.5` 均完整保留|
+
+说明：`tools/m0.3/plugin-host-interop.mjs` 在本机因缺少 PowerShell 7 `pwsh.exe` 报 `ENOENT`（仅 Windows PowerShell 5.1）；`cargo clippy` 检查 `dshr-plugin-host` 无告警，在未改动的 `crates/css-layout/src/normalize.rs:401` 报 1 处既有 `clippy::collapsible_if`。`cargo fmt --check` 亦仅报未改动文件的既有格式差异。
+
+### 2026-12-24 补充 · 0.3.0-rc.5 视觉与 Windows Sandbox 11 用例 BBox 复核
+
+- **CSS / 布局 / BBox 套件**：`cargo test --offline --locked -p dshr-css-layout` 通过 **45/45**；JS 回归套件（`react-css`、`react-css-layout`、`react-layout`、`react-tool-cards`、`react-workspace`、`react-input`、`runtime-boundary`、`bbox-parity`、`compat-gap-audit`）通过 **163/163**。
+- **Windows Sandbox 11 用例实机复核**（输出目录 [output](../../.tmp/desktop-parity/732685dcbbe9461a9ed69987598ac5ee/output)，临时 `.tmp/dshr-parity-probe.exe` 已清理，默认 [target/debug/dshr.exe](../../target/debug/dshr.exe) 已恢复为无探针构建）：
+  - `exit.txt`：`0`；`native-stderr.log`：`0 bytes`；`native activeAtDrain`：`0`（仅 `dshr.exe` ×8、`OpenConsole.exe` ×1、`cmd.exe` ×1，零 `DeepSeek Harness.exe`）。
+  - `summary.json` **`native` 行为断言：`11/11 PASS`**（`original 04` 因既知视口宽度差异为 `FAIL`；`summary.json` 汇总层 `runtime: FAIL` 仍为既有 `runtime_ok()` 对多自承载 `dshr.exe`/`OpenConsole.exe`/`cmd.exe` 的规则限制）。
+  - `bbox-summary.json`（15 帧）：**`totalNativeViolations = 0`**；`case 09` 的 `missingCritical: ["control:permission.trigger", "control:composer.send"]` 与 `M1.3-CL-03` 基线一致（设置弹窗遮挡底层输入框，未暴露被遮挡控件）。
+  - 关键坐标与 `M1.3-CL-03` 基线完全一致：`native-04` `button:会话面板` `28×28`（`x=1177.14`）、`header.more` `x=1213.14`、`header.corner` `x=1249.14`；`native-09` `dialog:settings` `824×620.57`（`x=232.57, y=60`）、`button:模型` `188×40`、`button:关闭` `28×28`；`native-12` `region:sidebar.files` `579.43px`、`button:README.md` `571.43px`。
+- **人工视觉检查（4 张截图）**：
+  - `verify-fullscreen.png`：右侧栏全屏“开始”页三张快捷卡片（工作区文件/新建终端/浏览器）居中清晰、无叠压裁切；外侧可见窄黑边（VM 截图边框/全屏窗口边缘现象，内部 UI 完整）。
+  - `verify-split.png`：左栏（`deepseek HARNESS`、导航、工作区、`设置`）、中栏（对话历史、Unicode emoji、复制、`已完成，用时 1秒`、输入框与发送栏）及右栏双分屏布局干净无叠压；双分屏窄列下副标题自然截断。
+  - `verify-file-preview.png`：`README.md` 标签、路径栏与 Markdown 预览排版清晰。
+  - `verify-terminal.png`：`>_ cmd.exe` 标签与实时终端光标正常渲染，无错位与遮挡。
+
+### 2026-12-24 补充 · 修复 Taffy 0.9.0 flex `gap + margin: auto` 折叠与 BBox 间距盲区
+
+- **根因**：上游 `taffy 0.9.0`（`src/compute/flexbox.rs:1649-1706`）在 `distribute_remaining_free_space` 中，当 `free_space > 0 && num_auto_margins > 0` 时仅将剩余空间分配给 `auto` margin 并跳过设置 `child.offset_main = gap` 的 `else` 分支，导致同一单行 flex 容器内所有主轴 `gap` 清零（左侧导航“插件”“自动化任务”因右侧尾部元素带 `margin-left: auto` 而丢失 6px 图标文字间距，“更多”“设置”不受影响）。同时 `bbox_probe` 此前未上报按钮内部非图标子节点，`bbox-parity.mjs` 亦无 flex 行间距断言。
+- **通用修复**：
+  - [crates/css-layout/src/solver.rs](../../crates/css-layout/src/solver.rs)：新增 `compute_flexbox_layout_with_auto_margin_gap_fix`，在 `RunMode::PerformLayout`、单行 `FlexWrap::NoWrap`、`gap > 0` 且命中上述 Taffy 分支时（依据 `taffy 0.9.0` `geometry.rs:251-267` 物理 margin 映射判定），按布局行顺序补回 `k * gap_main` 并更新 `content_size`。
+  - [crates/desktop/src/react_host.rs](../../crates/desktop/src/react_host.rs)：在 GPUI `Div` fast path 新增 `row_auto_margin_spacer_gap`，抽取共享 `is_hidden_by_hover_display`，在存在可见流内 `marginLeftAuto`/`marginRightAuto` 子节点的单行 flex row 上清除 `gap_x` 并在相邻流内可见子节点（含 `node.svg`/`node.text`）间插入固定 `div().w(px(gap_x)).flex_none()` 占位。
+  - [crates/desktop/src/bbox_probe.rs](../../crates/desktop/src/bbox_probe.rs) / [crates/desktop/src/react_host.rs](../../crates/desktop/src/react_host.rs) / [tools/m1.2/parity/bbox-parity.mjs](../../tools/m1.2/parity/bbox-parity.mjs)：为 `BoxSource` 增加可选 `flexParentId` / `flexRowGap`，上报单行 flex-row 直接流内子元素（轻量 `flex-item` 或附加到已有 probe），并在 `auditSingleSnapshot` 新增通用 `collapsed-flex-gap` 检查（跳过 `flex-item` 的 `out-of-viewport` 与线框叠层噪音）。
+- **验证结果**：
+  - Rust：`cargo test --offline --locked -p dshr-css-layout` **50/50**（含 5 条新增 row / 空尾部 / 负自由空间 / column / row-reverse 回归）；`cargo test --offline --locked -p dshr-desktop --bin dshr` **107/107**（192 ignored）；隐藏窗口 `RUST_MIN_STACK=16777216 ... -- --ignored flex_row_gap_preserved_with_auto_margin_and_bbox_tags --test-threads=1` **1/1**。
+  - JS：`bbox-parity.test.mjs` **11/11**（含新增 `collapsed-flex-gap` 正反例）、`compat-gap-audit.test.mjs` **2/2**（无新增哈希类名覆写）、`runtime-boundary.test.mjs` **34/34**。
+  - Windows Sandbox 11 用例实机复核（输出目录 [output](../../.tmp/desktop-parity/fb9fdf7d87d642fbbb4749af6fafd7ba/output)，临时 `.tmp/dshr-parity-probe.exe` 已删除，默认 [target/debug/dshr.exe](../../target/debug/dshr.exe) 已恢复为无探针构建）：`exit.txt = 0`、`native-stderr.log = 0 bytes`、`activeAtDrain = 0`（`dshr.exe` ×8、`OpenConsole.exe` ×1、`cmd.exe` ×1，零 `DeepSeek Harness.exe`）、`summary.json` **`native 11/11 PASS`**、`bbox-summary.json`（15 帧）**`totalNativeViolations = 0`**（含新增 `collapsed-flex-gap` 检查）。
+  - `native-01-bounds.json` 坐标：`button:插件` 图标 `x=20..36`、文本 `x=41.71`（gap `5.71` logical px）；`button:自动化任务` 图标 `x=20..36`、文本 `x=41.71`（gap `5.71` logical px）；`button:更多` 图标 `x=20..36`、文本 `x=42.29`（gap `6.29` logical px）。
+  - `verify-split.png` 视觉像素实测（1.75× DPI，`2280×1320`，对比修复前 [732685dcbbe9461a9ed69987598ac5ee](../../.tmp/desktop-parity/732685dcbbe9461a9ed69987598ac5ee/output/verify-split.png)）：`插件` `73→75 (2px)` 变为 `73→85 (12px)`，`自动化任务` `73→78 (5px)` 变为 `73→88 (15px)`，与 `更多`（`71→86, 15px`）和 `设置`（`73→86, 13px`）垂直对齐且视觉间距一致。
+
+### 2026-12-24 补充 · 托管页面滚动性能优化（视口裁剪 / 布局缓存 / 跳过隐藏主列）
+
+- **改动**：
+  - [crates/desktop/src/react_host.rs](../../crates/desktop/src/react_host.rs)：为 `Node` 增加 `OnceLock<NodeCullMeta>` 并在 `PatchTree::apply` 预计算子树规模与 `pinned`/`has_hover_display` 标记；抽取共享 `apply_box_margins`（保留负横向 margin 与 `clamp_h_margin`）；新增通用 `SCROLL_CULL_CACHE`（上限 64）+ `MeasureFlowItem` 实现纵向 `flex-col` 实测高度视口裁剪与屏幕外 overscan 跳过 `paint`（渲染探针/拖拽/portal/menu/zoom 路径自动绕过）。
+  - [crates/desktop/src/react_css_layout.rs](../../crates/desktop/src/react_css_layout.rs)：新增 bounded LRU `CSS_LAYOUT_CACHE`（上限 512，按 `node_ptr`、`scale_q`、`child_ids` 与 `(final_w_q, final_h_q)` 命中缓存），跳过稳态/滚动帧的重复 `layout_as_root` 与 `LayoutSolver::solve`，并在 `paint` 阶段按 `content_mask` 裁除屏幕外子项。
+  - [crates/desktop/src/conversation.rs](../../crates/desktop/src/conversation.rs)：提前计算 `show_main_column`，在插件页/全屏右栏等隐藏会话主栏时跳过 `transcript`、`composer` 与 `trajectory` 构造。
+  - [crates/desktop/src/react_svg.rs](../../crates/desktop/src/react_svg.rs)：`POLYCHROME_CACHE_LIMIT` 由 `256` 扩至 `512` 并改为 LRU 命中更新顺序。
+- **验证结果**：
+  - Rust：`cargo test --offline --locked -p dshr-desktop --bin dshr` **107/107**（194 ignored）；隐藏窗口 `RUST_MIN_STACK=16777216 ... -- --ignored`：
+    - `scroll_culling_preserves_geometry_and_skips_offscreen_subtrees` **PASS**（75 张插件卡片含 `-8px` 负横向 margin，`max_h = 5456.0 → 5456.0` 零漂移，10 帧共裁剪 `520` 个子树 + 跳过 `230` 个 overscan `paint`，debug 模式平均单帧 `13.91ms`，视口 `900→680` 缩放后宽度精确更新为 `632.0`）。
+    - `css_layout_element_caches_solves_across_frames_and_invalidates_on_resize` **PASS**（冷启动未命中 → 重复帧命中 `intrinsic` 与 `live` 缓存 → resize 正确失效重算）。
+    - `flex_row_gap_preserved_with_auto_margin_and_bbox_tags` **PASS**。
+  - JS：`bbox-parity.test.mjs` **11/11**、`compat-gap-audit.test.mjs` **2/2**、`runtime-boundary.test.mjs` **34/34**。
+  - Windows Sandbox 11 用例实机复核（输出目录 [output](../../.tmp/desktop-parity/03fcf1e88cad4a3a893a556197790b5d/output)，临时 `.tmp/dshr-parity-probe.exe` 已清理，默认 [target/debug/dshr.exe](../../target/debug/dshr.exe) 已恢复为无探针构建）：`exit.txt = 0`、`native-stderr.log = 0 bytes`、`activeAtDrain = 0`（`dshr.exe` ×8、`OpenConsole.exe` ×1、`cmd.exe` ×1，零 `DeepSeek Harness.exe`）、`summary.json` **`native 11/11 PASS`**、`bbox-summary.json`（15 帧）**`totalNativeViolations = 0`**。

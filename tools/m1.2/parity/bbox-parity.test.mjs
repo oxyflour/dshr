@@ -526,3 +526,93 @@ test('auditSingleSnapshot uses clippedRect for scrollableChild overlap checks', 
   const conflictAudit = auditSingleSnapshot(snap);
   assert.ok(conflictAudit.violations.some(v => v.kind === 'overlap' && v.otherKey === 'button:real-overlap'));
 });
+
+test('auditSingleSnapshot detects collapsed-flex-gap and allows valid or expanded auto-margin gaps', () => {
+  const collapsed = makeSnapshot('native', { case: '01' });
+  collapsed.boxes.push(
+    {
+      key: 'icon:react-workspace:17',
+      role: 'icon',
+      label: '',
+      rect: { x: 20, y: 156, width: 16, height: 16 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 17, flexParentId: 22, flexRowGap: 6 },
+    },
+    {
+      key: 'flex-item:react-workspace:22:18',
+      role: 'flex-item',
+      label: '插件',
+      rect: { x: 36, y: 156, width: 28, height: 16 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 18, flexParentId: 22, flexRowGap: 6 },
+    },
+  );
+  const badAudit = auditSingleSnapshot(collapsed);
+  assert.equal(badAudit.status, 'FAIL');
+  assert.ok(badAudit.violations.some(v =>
+    v.kind === 'collapsed-flex-gap' &&
+    v.key === 'icon:react-workspace:17' &&
+    v.otherKey === 'flex-item:react-workspace:22:18',
+  ));
+
+  const fixed = makeSnapshot('native', { case: '01' });
+  fixed.boxes.push(
+    {
+      key: 'icon:react-workspace:17',
+      role: 'icon',
+      label: '',
+      rect: { x: 20, y: 156, width: 16, height: 16 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 17, flexParentId: 22, flexRowGap: 6 },
+    },
+    {
+      key: 'flex-item:react-workspace:22:18',
+      role: 'flex-item',
+      label: '插件',
+      rect: { x: 42, y: 156, width: 28, height: 16 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 18, flexParentId: 22, flexRowGap: 6 },
+    },
+    {
+      key: 'icon:react-workspace:30',
+      role: 'icon',
+      label: '',
+      rect: { x: 248, y: 156, width: 14, height: 16 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 30, flexParentId: 22, flexRowGap: 6 },
+    },
+    {
+      key: 'flex-item:react-workspace:22:21',
+      role: 'flex-item',
+      label: '',
+      rect: { x: 268, y: 164, width: 0, height: 0 },
+      visible: false,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 21, flexParentId: 22, flexRowGap: 6 },
+    },
+    {
+      key: 'flex-item:react-workspace:99:100',
+      role: 'flex-item',
+      label: 'clipped',
+      rect: { x: 1275, y: 100, width: 30, height: 20 },
+      visible: true,
+      interactive: false,
+      zLayer: 'base',
+      source: { namespace: 'react-workspace', nodeId: 100 },
+    },
+  );
+  const goodAudit = auditSingleSnapshot(fixed);
+  assert.equal(goodAudit.status, 'PASS');
+  assert.equal(goodAudit.violations.length, 0);
+});

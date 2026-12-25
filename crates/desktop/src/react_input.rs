@@ -295,7 +295,9 @@ impl Conversation {
             move |this| {
                 let client = &this.react_input;
                 if client.client.serial == serial {
-                    client.client.send(json!({"kind":"outside", "serial":serial}));
+                    client
+                        .client
+                        .send(json!({"kind":"outside", "serial":serial}));
                 }
             },
         )
@@ -336,7 +338,12 @@ impl Conversation {
             Value::Array(presets),
             self.data_home.as_ref().ok(),
         );
-        if self.react_input.selection.as_ref().is_some_and(|s| s.models) {
+        if self
+            .react_input
+            .selection
+            .as_ref()
+            .is_some_and(|s| s.models)
+        {
             self.load_provider_models(false, cx);
         }
     }
@@ -397,7 +404,11 @@ impl Conversation {
             || (references.ui && text.contains('@'))
             || self.react_input.open
             || toggle_commands;
-        if !relevant && !models && !permissions && !agent_preset && self.react_input.client.error.is_some()
+        if !relevant
+            && !models
+            && !permissions
+            && !agent_preset
+            && self.react_input.client.error.is_some()
         {
             self.refresh_react_input();
         }
@@ -674,12 +685,7 @@ impl Conversation {
         }
     }
 
-    fn react_input_invoke(
-        &mut self,
-        serial: u64,
-        invoke: ServiceInvoke,
-        cx: &mut Context<Self>,
-    ) {
+    fn react_input_invoke(&mut self, serial: u64, invoke: ServiceInvoke, cx: &mut Context<Self>) {
         match invoke.method.as_str() {
             "providers" => self.load_provider_models(false, cx),
             "control" => {
@@ -759,8 +765,7 @@ impl Conversation {
                 let Some(request) = invoke.request else {
                     return;
                 };
-                let Ok(RunParams { revision, line }) = serde_json::from_value(invoke.params)
-                else {
+                let Ok(RunParams { revision, line }) = serde_json::from_value(invoke.params) else {
                     return;
                 };
                 self.after_react_edit(serial, revision, Some((request, line)), cx);
@@ -903,7 +908,9 @@ impl Conversation {
                 }
                 let accepted = client.accepted_edit.take() == Some(revision);
                 if let Some((request, line)) = command {
-                    client.client.reply(serial, request, json!({ "allowed": accepted }));
+                    client
+                        .client
+                        .reply(serial, request, json!({ "allowed": accepted }));
                     if accepted && line == "/export" {
                         match this.submit_attachments("") {
                             Ok(parts) => this.send_export_command("/export", "", parts, cx),

@@ -156,8 +156,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   }
 
   const clients = host.load({
-    sidebar: '465ef0bd1f355b5ace2942b038c580ee0148ea49a293f3dae509ea6dc1b4e549',
-    'plugin-manager': 'c2e985cae66829c2a83b3afd9db8eb50b02f9baab5ba9c2e402d79d66f4cd759',
+    sidebar: '8828308da47be80a827c81fae82aba3aa480ade55f9112d656293f3bed2497dd',
+    'plugin-manager': 'b4a3d1f97ec1fc0b7a13ed8ab77d896388617bd885acf3ce89d08c754713bc8e',
     'entry-customization': '380686c768c7e7150443eb19a495ed6e59d862c23aca213eb409678b8397ca5d',
   }, {
     globals: { document },

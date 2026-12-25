@@ -39,9 +39,7 @@ impl WorkspaceFolders {
     }
 
     pub(super) fn is_removed(&self, path: &Path) -> bool {
-        self.removed
-            .iter()
-            .any(|entry| same_workspace(entry, path))
+        self.removed.iter().any(|entry| same_workspace(entry, path))
     }
 
     pub(super) fn remember(&mut self, path: &Path) {
@@ -70,7 +68,9 @@ impl WorkspaceFolders {
         Self::update(home, |folders| {
             folders.removed.retain(|entry| !same_workspace(entry, path));
             folders.remember(path);
-            folders.titles.retain(|(entry, _)| !same_workspace(entry, path));
+            folders
+                .titles
+                .retain(|(entry, _)| !same_workspace(entry, path));
             folders.titles.push((path.to_owned(), next));
         })
     }
@@ -78,7 +78,9 @@ impl WorkspaceFolders {
     pub(super) fn remove(home: &Path, path: &Path) -> io::Result<Self> {
         Self::update(home, |folders| {
             folders.paths.retain(|entry| !same_workspace(entry, path));
-            folders.titles.retain(|(entry, _)| !same_workspace(entry, path));
+            folders
+                .titles
+                .retain(|(entry, _)| !same_workspace(entry, path));
             folders
                 .expansion
                 .retain(|(entry, _)| !same_workspace(entry, path));
@@ -614,12 +616,27 @@ mod tests {
         let mut loaded = WorkspaceFolders::load(path)?;
         loaded.remember(&alpha);
         loaded.remember(&beta);
-        assert!(!loaded.paths.iter().any(|entry| same_workspace(entry, &alpha)));
-        assert!(loaded.paths.iter().any(|entry| same_workspace(entry, &beta)));
+        assert!(
+            !loaded
+                .paths
+                .iter()
+                .any(|entry| same_workspace(entry, &alpha))
+        );
+        assert!(
+            loaded
+                .paths
+                .iter()
+                .any(|entry| same_workspace(entry, &beta))
+        );
 
         let restored = WorkspaceFolders::restore_workspace(path, &alpha)?;
         assert!(!restored.is_removed(&alpha));
-        assert!(restored.paths.iter().any(|entry| same_workspace(entry, &alpha)));
+        assert!(
+            restored
+                .paths
+                .iter()
+                .any(|entry| same_workspace(entry, &alpha))
+        );
         assert_eq!(restored.selected.as_deref(), Some(alpha.as_path()));
 
         WorkspaceState::change(path, "s1", WorkspaceAction::Pin)?;

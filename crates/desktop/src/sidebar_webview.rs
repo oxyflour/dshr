@@ -1,9 +1,8 @@
 use std::{path::PathBuf, time::Duration};
 
-use crate::sidebar_browser::{SidebarBrowser, physical_bounds};
+use crate::sidebar_browser::{BrowserBounds, SidebarBrowser, physical_bounds};
 use async_channel::Receiver;
 use gpui::{Bounds, Context, Pixels, Window, canvas, div, prelude::*};
-use kurogane::BrowserBounds;
 use raw_window_handle::HasWindowHandle;
 use url::Url;
 
@@ -59,7 +58,7 @@ impl SidebarWebView {
         self.error = None;
         self.visible = true;
         if let Some(browser) = &self.browser {
-            browser.browser().navigate(url.as_str());
+            browser.navigate(&url);
         }
         self.url = Some(url);
         self.update_browser_visibility();
@@ -69,9 +68,9 @@ impl SidebarWebView {
     pub(crate) fn history(&self, direction: i8) {
         if let Some(browser) = &self.browser {
             match direction {
-                -1 => browser.browser().go_back(),
-                1 => browser.browser().go_forward(),
-                _ => browser.browser().reload(),
+                -1 => browser.go_back(),
+                1 => browser.go_forward(),
+                _ => browser.reload(),
             }
         }
     }
@@ -132,51 +131,50 @@ impl SidebarWebView {
             return;
         }
         let window = Window::window_handle(window);
-        let foreground = cx.foreground_executor().clone();
-        let clock = cx.background_executor().clone();
         let view = cx.weak_entity();
         let mut app = cx.to_async();
         cx.foreground_executor()
             .spawn(async move {
-                let parent = window.update(&mut app, |_, window, _| {
-                    HasWindowHandle::window_handle(window).map(|handle| handle.as_raw())
-                });
-                let browser = parent
+                let parent = window
+                    .update(&mut app, |_, window, _| {
+                        HasWindowHandle::window_handle(window).map(|handle| handle.as_raw())
+                    })
                     .map_err(|error| error.to_string())
-                    .and_then(|parent| parent.map_err(|error| error.to_string()))
-                    .and_then(|parent| {
-                        SidebarBrowser::start(
-                            parent,
-                            bounds,
-                            &url,
-                            &profile,
-                            |app| app,
-                            &foreground,
-                            clock,
-                        )
-                        .map_err(|error| error.to_string())
-                    });
+                    .and_then(|parent| parent.map_err(|error| error.to_string()));
+                let browser = match parent {
+                    Ok(parent) => SidebarBrowser::start(parent, bounds, &url, &profile)
+                        .await
+                        .map_err(|error| error.to_string()),
+                    Err(error) => Err(error),
+                };
                 let _ = view.update(&mut app, |this, cx| {
                     this.mounting = false;
                     match browser {
                         Ok(mut browser) => {
-                            debug_assert_eq!(browser.browser_count(), 1);
                             if let Some(bounds) = this.bounds {
                                 browser.set_bounds(bounds);
                             }
                             if this.closing {
                                 browser.close();
+                                drop(browser);
+                                this.storage = None;
+                            } else {
+                                if let Some(next) = &this.url
+                                    && *next != url
+                                {
+                                    browser.navigate(next);
+                                }
+                                this.loaded = true;
+                                this.browser = Some(browser);
+                                this.update_browser_visibility();
                             }
-                            if let Some(next) = &this.url
-                                && *next != url
-                            {
-                                browser.browser().navigate(next.as_str());
-                            }
-                            this.loaded = true;
-                            this.browser = Some(browser);
-                            this.update_browser_visibility();
                         }
-                        Err(error) => this.error = Some(error),
+                        Err(error) => {
+                            this.error = Some(error);
+                            if this.closing {
+                                this.storage = None;
+                            }
+                        }
                     }
                     cx.notify();
                 });
@@ -190,8 +188,13 @@ impl SidebarWebView {
         }
         self.closing = true;
         self.hide(false);
-        if let Some(browser) = &self.browser {
+        if let Some(mut browser) = self.browser.take() {
             browser.close();
+            drop(browser);
+        }
+        if !self.mounting {
+            self.storage = None;
+            return None;
         }
         let (done, finished) = async_channel::bounded(1);
         let clock = cx.background_executor().clone();
@@ -203,6 +206,9 @@ impl SidebarWebView {
                     })
                     .unwrap_or(true);
                 if closed {
+                    let _ = view.update(cx, |this, _| {
+                        this.storage = None;
+                    });
                     break;
                 }
                 clock.timer(Duration::from_millis(20)).await;

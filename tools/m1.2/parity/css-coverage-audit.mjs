@@ -1068,7 +1068,7 @@ function formatSummary(report) {
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = process.argv.slice(2);
-  let asarPath = resolve(REPO_ROOT, 'target/debug/dsh-0.3.0-rc.1/resources/app.asar');
+  let asarPath = resolve(REPO_ROOT, 'target/debug/dsh-0.3.0-rc.5/resources/app.asar');
   let jsonOut;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--json') jsonOut = resolve(args[++i]);

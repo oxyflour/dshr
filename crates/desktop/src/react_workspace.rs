@@ -1417,9 +1417,7 @@ impl Conversation {
                 "viewportHeight": vp_key.1,
             }));
         }
-        workspace
-            .left_sidebar
-            .resize(vp.width.into());
+        workspace.left_sidebar.resize(vp.width.into());
         if workspace.left_sidebar.collapsed()
             && workspace.snapshot["sidebarNavigation"]["collapsed"] != true
         {
@@ -1501,10 +1499,16 @@ impl Conversation {
             self.react_workspace.view_preferences.hash(&mut hasher);
             std::mem::discriminant(&self.archive_filter).hash(&mut hasher);
             self.left_sidebar_width().to_bits().hash(&mut hasher);
-            self.react_workspace.left_sidebar.collapsed().hash(&mut hasher);
+            self.react_workspace
+                .left_sidebar
+                .collapsed()
+                .hash(&mut hasher);
             self.data_home.is_ok().hash(&mut hasher);
             self.session.as_ref().ok().hash(&mut hasher);
-            self.ui_preferences.disabled_clients.names().hash(&mut hasher);
+            self.ui_preferences
+                .disabled_clients
+                .names()
+                .hash(&mut hasher);
             if let Some(scope) = &selected {
                 self.trajectory_is_open(scope).hash(&mut hasher);
                 self.title_for(&scope.1).hash(&mut hasher);
@@ -1525,8 +1529,13 @@ impl Conversation {
                 let flags = self.workspace_state.flags(&entry.id);
                 flags.pinned.hash(&mut hasher);
                 flags.archived.hash(&mut hasher);
-                self.workspace_state.pin_position(&entry.id).hash(&mut hasher);
-                std::mem::discriminant(&self.navigation_turn_status(&(entry.workspace.clone(), entry.id.clone()))).hash(&mut hasher);
+                self.workspace_state
+                    .pin_position(&entry.id)
+                    .hash(&mut hasher);
+                std::mem::discriminant(
+                    &self.navigation_turn_status(&(entry.workspace.clone(), entry.id.clone())),
+                )
+                .hash(&mut hasher);
             }
             self.background_turns.len().hash(&mut hasher);
             for scope in self.background_turns.keys() {
@@ -1978,9 +1987,10 @@ impl Conversation {
                         }
                     }
                     "search" => {
-                        let Some(request) = invoke.request else { return };
-                        let Some(query) = invoke.params["query"].as_str().map(str::to_owned)
-                        else {
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
+                        let Some(query) = invoke.params["query"].as_str().map(str::to_owned) else {
                             return;
                         };
                         let receipt = client.receipt(request);
@@ -1995,10 +2005,7 @@ impl Conversation {
                             }
                             let _ = owner.update(cx, |this, _| {
                                 this.finish_workspace_request(receipt, |client| {
-                                    if !client
-                                        .search
-                                        .as_ref()
-                                        .is_some_and(|(id, _)| *id == request)
+                                    if !client.search.as_ref().is_some_and(|(id, _)| *id == request)
                                     {
                                         return None;
                                     }
@@ -2016,15 +2023,16 @@ impl Conversation {
                         .detach();
                     }
                     "canvasAsset" => {
-                        let Some(request) = invoke.request else { return };
+                        let Some(request) = invoke.request else {
+                            return;
+                        };
                         let Some(id) = invoke.params["id"]
                             .as_u64()
                             .and_then(|value| u32::try_from(value).ok())
                         else {
                             return;
                         };
-                        let Some(bytes) = invoke.params["bytes"].as_str().map(str::to_owned)
-                        else {
+                        let Some(bytes) = invoke.params["bytes"].as_str().map(str::to_owned) else {
                             return;
                         };
                         if !client.owns_canvas(id) {
@@ -2260,8 +2268,7 @@ impl Conversation {
                 let initialize = method == "initializeDefaultModel";
                 let credential_change = method == "models"
                     && matches!(input["operation"].as_str(), Some("set" | "unset"));
-                let account_sign_out =
-                    method == "account" && input["operation"] == "signOut";
+                let account_sign_out = method == "account" && input["operation"] == "signOut";
                 let preset_change = method == "mutate"
                     && matches!(
                         input["ns"].as_str(),
@@ -3006,12 +3013,7 @@ impl Conversation {
         }
     }
 
-    fn archive_all_workspace_sessions(
-        &mut self,
-        id: &str,
-        request: u64,
-        cx: &mut Context<Self>,
-    ) {
+    fn archive_all_workspace_sessions(&mut self, id: &str, request: u64, cx: &mut Context<Self>) {
         if !self.can_change_selection() {
             self.react_workspace
                 .reply(request, json!({"ok":false, "error":"当前无法修改工作区。"}));
@@ -3075,7 +3077,8 @@ impl Conversation {
                         self.workspace_state = state;
                     }
                     if self.selected_scope().is_some_and(|(workspace, sid)| {
-                        same_workspace(&workspace, &path) && archived.iter().any(|entry| entry == &sid)
+                        same_workspace(&workspace, &path)
+                            && archived.iter().any(|entry| entry == &sid)
                     }) {
                         self.new_session_in(Some(path), cx);
                     }

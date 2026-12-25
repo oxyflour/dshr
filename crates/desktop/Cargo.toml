@@ -28,7 +28,6 @@ futures-lite = "=2.6.1"
 getrandom = "=0.3.4"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 jiff = "=1.0.3"
-kurogane = "=0.0.6-beta.1"
 percent-encoding = "=2.3.2"
 pulldown-cmark = { version = "=0.13.6", default-features = false }
 raw-window-handle = "=0.6.2"
@@ -59,6 +58,13 @@ windows = { version = "=0.61.3", features = [
     "Win32_UI_Shell",
 ] }
 windows-core = "=0.61.2"
+windows_core_webview2 = { package = "windows-core", version = "=0.62.2" }
+windows_webview2 = { package = "windows", version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+] }
+webview2-com = "=0.39.1"
 winreg = "=0.56.0"
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_System_SystemInformation", "Win32_System_Console"] }
 

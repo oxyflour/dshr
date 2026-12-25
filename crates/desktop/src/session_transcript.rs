@@ -2420,9 +2420,8 @@ impl TranscriptRows {
                 );
             }
         }
-        let step_hosted = open
-            && process.is_some()
-            && self.rows[range.start].process_member_key().is_some();
+        let step_hosted =
+            open && process.is_some() && self.rows[range.start].process_member_key().is_some();
         let grouped = if open {
             process.and_then(|(turn, _)| {
                 let key = format!(

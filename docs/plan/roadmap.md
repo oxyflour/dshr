@@ -39,6 +39,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
+`M1.4-DIST-01` · `done` · [P-0015](../proposal/0015-webview2-and-dist-trimming.md) · [S-0001 `0.376-draft`](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) · [验证记录](../progress/m1.md#m14-dist-01--2026-12-25) · 新增 `[profile.dist]`（`lto = "thin"`、`codegen-units = 1`、`strip = "symbols"`），以系统 WebView2（`webview2-com = "=0.39.1"` 静态链接 `WebView2LoaderStatic.lib`）替换随包 CEF / `kurogane`（仅服务于无特权外部 `sidebar-browser`），并升级 MSI CAB 压缩为 `LZX:21`（`dshr.exe` `64.90 → 47.23 MB`，未压缩 `1083.7 → 658.53 MB`，`.zip` `395.2 → 214.41 MB`，`.7z` `137.27 MB`）。
+
 `M1.3-CL-01` · `done` · [P-0014](../proposal/0014-standalone-css-layout-engine.md) · [S-0004](../spec/0004-css-layout-engine.md) · [验证记录](../progress/m1.md#m13-cl-01--m13-cl-02--2026-12-23) · 路线 1 独立 CSS Layout 模块基座：补齐提案与规格文档，加固 `compat-gap-audit.mjs` 全小写哈希与前缀切片漏报，新建零 UI 依赖的 `crates/css-layout`（复用 `taffy 0.9.0` 的 `flexbox`/`grid`/`block_layout`/`calc`）与 44 用例测试套件，拆分 `crates/desktop/compat/react-css-layout.mjs` 并补齐单测。
 
 `M1.3-CL-02` · `done` · [P-0014](../proposal/0014-standalone-css-layout-engine.md) · [S-0004](../spec/0004-css-layout-engine.md) · [验证记录](../progress/m1.md#m13-cl-01--m13-cl-02--2026-12-23) · 依赖 `M1.3-CL-01`。在 `crates/desktop/src/react_css_layout.rs` 实现 GPUI 自定义 `CssLayoutElement` 接入 `Surface::render_on_inner`，补齐隐藏 GPUI 窗口真实排版集成测试；清退 `react-trajectory.mjs` 首批冗余布局覆写并收紧审计门禁；重建内嵌 bundle 并通过全量验证。

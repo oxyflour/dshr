@@ -453,8 +453,8 @@ impl Conversation {
         cx: &Context<Self>,
     ) -> AnyElement {
         let controls = &self.react_input.controls;
-        let popup_open =
-            self.react_input.controls_serial == self.react_input.client.serial && controls.popup_open();
+        let popup_open = self.react_input.controls_serial == self.react_input.client.serial
+            && controls.popup_open();
         let modal = controls
             .trees
             .team_dialog
@@ -605,10 +605,7 @@ impl Conversation {
     }
 
     #[cfg(test)]
-    pub(in crate::conversation) fn find_model_control_button(
-        &self,
-        label: &str,
-    ) -> Option<u32> {
+    pub(in crate::conversation) fn find_model_control_button(&self, label: &str) -> Option<u32> {
         if self.react_input.controls_serial != self.react_input.client.serial {
             return None;
         }

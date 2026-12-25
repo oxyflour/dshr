@@ -694,11 +694,11 @@ test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async 
   const vm = await import('node:vm');
   const { inspectDesktopArchive } = await import('../../../tools/dsh/desktop-asar.mjs');
 
-  const exe = process.env.DSHR_DESKTOP_DSH || new URL('../../../target/debug/dsh-0.3.0-rc.1/DeepSeek Harness.exe', import.meta.url);
+  const exe = process.env.DSHR_DESKTOP_DSH || new URL('../../../target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe', import.meta.url);
   const asarPath = typeof exe === 'string'
     ? join(dirname(exe), 'resources', 'app.asar')
     : new URL('./resources/app.asar', exe);
-  if (!existsSync(asarPath)) return t.skip('0.3.0-rc.1 app.asar not staged');
+  if (!existsSync(asarPath)) return t.skip('0.3.0-rc.5 app.asar not staged');
 
   const bundle = await readFile(new URL('./react-libnode.bundle.cjs', import.meta.url), 'utf8');
   const asarBytes = path => inspectDesktopArchive(asarPath, archive => archive.readBytes(path));
@@ -786,7 +786,7 @@ test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async 
 
   inspectDesktopArchive(asarPath, asar => {
     const version = asar.readJson('package.json').version;
-    if (version !== '0.3.0-rc.1') return t.skip(`expected 0.3.0-rc.1 archive, got ${version}`);
+    if (version !== '0.3.0-rc.5') return t.skip(`expected 0.3.0-rc.5 archive, got ${version}`);
     const missing = [];
     for (const [id, extra] of mounted) {
       const path = `dsh/node_modules/@deepseek-ai/dsh-client-${id}/lib/client.js`;
@@ -830,4 +830,22 @@ test('D-07 backend plugin host reuses embedded libnode worker and ASAR VFS', asy
   const metadata = await readFile(new URL('../../plugin-host/src/desktop-metadata.mjs', import.meta.url), 'utf8');
   assert.match(metadata, /globalThis\.__dshrEmbeddedNodeWorker/);
   assert.match(metadata, /'--internal-node-worker'/);
+});
+
+test('D-07 external sidebar browser uses system WebView2 with zero bundled CEF and no JS bridge', async () => {
+  const desktopToml = await readFile(new URL('../Cargo.toml', import.meta.url), 'utf8');
+  assert.doesNotMatch(desktopToml, /\bkurogane\b|\btanso\b/, 'desktop Cargo.toml must not depend on kurogane/tanso');
+  assert.match(desktopToml, /\bwebview2-com\b/, 'desktop Cargo.toml must use webview2-com');
+  const main = await readFile(new URL('../src/main.rs', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /dispatch_helper|--libnode-cef-probe|libnode_cef_probe/);
+  const browser = await readFile(new URL('../src/sidebar_browser.rs', import.meta.url), 'utf8');
+  for (const required of [
+    'external(&parsed)',
+    'SetCancel(true)',
+    'SetHandled(true)',
+    'COREWEBVIEW2_PERMISSION_STATE_DENY',
+  ]) {
+    assert.ok(browser.includes(required), `sidebar_browser.rs missing ${required}`);
+  }
+  assert.doesNotMatch(browser, /AddHostObjectToScript|add_WebMessageReceived|ExecuteScript/);
 });

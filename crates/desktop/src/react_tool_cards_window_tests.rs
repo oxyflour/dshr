@@ -203,7 +203,10 @@ fn installed_main_window_applies_cordis_theme_and_keeps_the_running_card() -> io
                     let (before_dark, serial) = window
                         .update(cx, |this, _, cx| {
                             assert_eq!(this.ui_preferences.conversation_font_size, 14);
-                            (cx.theme().mode.is_dark(), this.react_tool_cards.client.serial)
+                            (
+                                cx.theme().mode.is_dark(),
+                                this.react_tool_cards.client.serial,
+                            )
                         })
                         .unwrap();
                     let inventory = async |cx: &mut gpui::AsyncApp| {

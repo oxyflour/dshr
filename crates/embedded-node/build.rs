@@ -38,7 +38,10 @@ fn main() {
     let needle = b"\0libnode.dll\0";
     let mut symbols = std::collections::BTreeSet::new();
     let mut pos = 0;
-    while let Some(rel) = lib_bytes[pos..].windows(needle.len()).position(|w| w == needle) {
+    while let Some(rel) = lib_bytes[pos..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+    {
         let end = pos + rel;
         let mut start = end;
         while start > 0 && lib_bytes[start - 1] != 0 {
@@ -46,9 +49,7 @@ fn main() {
         }
         if let Ok(sym) = std::str::from_utf8(&lib_bytes[start..end])
             && (sym.starts_with("napi_") || sym.starts_with("node_api_") || sym.starts_with("uv_"))
-            && sym
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            && sym.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
         {
             symbols.insert(sym.to_owned());
         }

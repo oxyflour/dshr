@@ -749,7 +749,8 @@ mod tests {
         std::fs::create_dir_all(&workspace)?;
         std::fs::create_dir_all(&sibling)?;
         std::fs::create_dir_all(&data_root)?;
-        let store = PersistenceBackend::Rust(SessionPersistence::new(&data_root, Encoding::Zstandard)?);
+        let store =
+            PersistenceBackend::Rust(SessionPersistence::new(&data_root, Encoding::Zstandard)?);
         let mut session = Session::open(SessionLocation::new(
             store,
             &workspace,

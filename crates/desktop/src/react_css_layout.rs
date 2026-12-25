@@ -1,4 +1,8 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, VecDeque},
+    rc::Rc,
+};
 
 use dshr_css_layout::{
     AvailableLimit, ComputedRect, CssLayoutStyle, DisplayMode, LayoutNodeInput, LayoutSolver,
@@ -87,9 +91,89 @@ struct CssLayoutState {
 /// External chrome (background, borders, radii, shadows, focus/hover, events)
 /// stays on the outer `element_box` div; `CssLayoutElement` owns full CSS
 /// Block/Flex/Grid/Calc geometry and child placement inside it.
+const CSS_LAYOUT_CACHE_LIMIT: usize = 512;
+
+struct CachedCssContainer {
+    scale_q: u32,
+    child_ids: Vec<u32>,
+    intrinsics: Vec<IntrinsicMeasure>,
+    last_live: Option<(u32, u32, Vec<(usize, ComputedRect)>)>,
+}
+
+struct CssLayoutCache {
+    entries: HashMap<usize, CachedCssContainer>,
+    order: VecDeque<usize>,
+}
+
+impl CssLayoutCache {
+    fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+        }
+    }
+
+    fn get(&mut self, key: usize) -> Option<&CachedCssContainer> {
+        if self.entries.contains_key(&key) {
+            if self.order.back().copied() != Some(key) {
+                self.order.retain(|k| *k != key);
+                self.order.push_back(key);
+            }
+            return self.entries.get(&key);
+        }
+        None
+    }
+
+    fn insert(&mut self, key: usize, value: CachedCssContainer) {
+        if !self.entries.contains_key(&key) {
+            if self.entries.len() >= CSS_LAYOUT_CACHE_LIMIT
+                && let Some(evicted) = self.order.pop_front()
+            {
+                self.entries.remove(&evicted);
+            }
+            self.order.push_back(key);
+        } else if self.order.back().copied() != Some(key) {
+            self.order.retain(|k| *k != key);
+            self.order.push_back(key);
+        }
+        self.entries.insert(key, value);
+    }
+
+    fn get_mut(&mut self, key: usize) -> Option<&mut CachedCssContainer> {
+        if self.entries.contains_key(&key) {
+            if self.order.back().copied() != Some(key) {
+                self.order.retain(|k| *k != key);
+                self.order.push_back(key);
+            }
+            return self.entries.get_mut(&key);
+        }
+        None
+    }
+}
+
+thread_local! {
+    static CSS_LAYOUT_CACHE: RefCell<CssLayoutCache> = RefCell::new(CssLayoutCache::new());
+    #[cfg(test)]
+    static CSS_LAYOUT_INTRINSIC_HITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    #[cfg(test)]
+    static CSS_LAYOUT_LIVE_HITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn clear_css_layout_cache() {
+    CSS_LAYOUT_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        cache.entries.clear();
+        cache.order.clear();
+    });
+    CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.set(0));
+    CSS_LAYOUT_LIVE_HITS.with(|c| c.set(0));
+}
+
 pub(super) struct CssLayoutElement {
     root_id: u32,
     clip: bool,
+    cache_key: Option<usize>,
     state: Rc<RefCell<CssLayoutState>>,
 }
 
@@ -98,11 +182,13 @@ impl CssLayoutElement {
         root_id: u32,
         container_style: CssLayoutStyle,
         clip: bool,
+        cache_key: Option<usize>,
         children: Vec<CssLayoutChild>,
     ) -> Self {
         Self {
             root_id,
             clip,
+            cache_key,
             state: Rc::new(RefCell::new(CssLayoutState {
                 container_style,
                 children,
@@ -112,7 +198,11 @@ impl CssLayoutElement {
         }
     }
 
-    fn build_input(root_id: u32, container_style: CssLayoutStyle, children: &[CssLayoutChild]) -> LayoutNodeInput {
+    fn build_input(
+        root_id: u32,
+        container_style: CssLayoutStyle,
+        children: &[CssLayoutChild],
+    ) -> LayoutNodeInput {
         let children = children
             .iter()
             .map(|child| {
@@ -192,10 +282,12 @@ impl CssLayoutElement {
                 return (0.0, 0.0);
             };
             let intr = state.intrinsics.get(idx).copied().unwrap_or_default();
-            let w = req.known_width.unwrap_or_else(|| match req.available_width {
-                AvailableLimit::MinContent => intr.min_w,
-                _ => intr.max_w,
-            });
+            let w = req
+                .known_width
+                .unwrap_or_else(|| match req.available_width {
+                    AvailableLimit::MinContent => intr.min_w,
+                    _ => intr.max_w,
+                });
             let h = req.known_height.unwrap_or(intr.max_h);
             (w, h)
         });
@@ -232,17 +324,22 @@ impl CssLayoutElement {
             .collect();
         let solved = LayoutSolver::solve(
             &input,
-            (AvailableLimit::Definite(final_w), AvailableLimit::Definite(final_h)),
+            (
+                AvailableLimit::Definite(final_w),
+                AvailableLimit::Definite(final_h),
+            ),
             &mut |req| {
                 let Some(&idx) = id_to_idx.get(&req.node_id) else {
                     return (0.0, 0.0);
                 };
-                let w_space = req
-                    .known_width
-                    .map_or_else(|| Self::to_gpui_available(req.available_width), |w| AvailableSpace::Definite(px(w)));
-                let h_space = req
-                    .known_height
-                    .map_or_else(|| Self::to_gpui_available(req.available_height), |h| AvailableSpace::Definite(px(h)));
+                let w_space = req.known_width.map_or_else(
+                    || Self::to_gpui_available(req.available_width),
+                    |w| AvailableSpace::Definite(px(w)),
+                );
+                let h_space = req.known_height.map_or_else(
+                    || Self::to_gpui_available(req.available_height),
+                    |h| AvailableSpace::Definite(px(h)),
+                );
                 let measured = {
                     let child = &mut state.children[idx];
                     let target = child.measure_element.as_mut().unwrap_or(&mut child.element);
@@ -250,7 +347,8 @@ impl CssLayoutElement {
                 };
                 (
                     req.known_width.unwrap_or_else(|| f32::from(measured.width)),
-                    req.known_height.unwrap_or_else(|| f32::from(measured.height)),
+                    req.known_height
+                        .unwrap_or_else(|| f32::from(measured.height)),
                 )
             },
         );
@@ -305,57 +403,92 @@ impl Element for CssLayoutElement {
             }
             // Pre-measure children while `window.layout_engine` is available so
             // `request_measured_layout` never re-enters `layout_as_root`.
-            let intrinsics = state_ref
-                .children
-                .iter_mut()
-                .map(|child| {
-                    let target = child.measure_element.as_mut().unwrap_or(&mut child.element);
-                    if let Some(LengthSpec::Px { value: w }) = child.style.width {
-                        let measured = target.layout_as_root(
-                            size(AvailableSpace::Definite(px(w)), AvailableSpace::MaxContent),
-                            window,
-                            cx,
-                        );
-                        IntrinsicMeasure {
-                            min_w: w,
-                            max_w: f32::from(measured.width),
-                            max_h: f32::from(measured.height),
-                        }
-                    } else {
-                        let max_s = target.layout_as_root(
-                            size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
-                            window,
-                            cx,
-                        );
-                        let min_s = target.layout_as_root(
-                            size(AvailableSpace::MinContent, AvailableSpace::MaxContent),
-                            window,
-                            cx,
-                        );
-                        IntrinsicMeasure {
-                            min_w: f32::from(min_s.width),
-                            max_w: f32::from(max_s.width),
-                            max_h: f32::from(max_s.height),
-                        }
-                    }
+            let scale_q = (window.scale_factor() * 100.0).round().max(0.0) as u32;
+            let child_ids: Vec<u32> = state_ref.children.iter().map(|c| c.id).collect();
+            let cached_intrinsics = self.cache_key.and_then(|key| {
+                CSS_LAYOUT_CACHE.with(|cache| {
+                    let mut cache = cache.borrow_mut();
+                    let entry = cache.get(key)?;
+                    (entry.scale_q == scale_q && entry.child_ids == child_ids)
+                        .then(|| entry.intrinsics.clone())
                 })
-                .collect();
+            });
+            let intrinsics = if let Some(hit) = cached_intrinsics {
+                #[cfg(test)]
+                CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.set(c.get() + 1));
+                hit
+            } else {
+                let measured: Vec<IntrinsicMeasure> = state_ref
+                    .children
+                    .iter_mut()
+                    .map(|child| {
+                        let target = child.measure_element.as_mut().unwrap_or(&mut child.element);
+                        if let Some(LengthSpec::Px { value: w }) = child.style.width {
+                            let measured = target.layout_as_root(
+                                size(AvailableSpace::Definite(px(w)), AvailableSpace::MaxContent),
+                                window,
+                                cx,
+                            );
+                            IntrinsicMeasure {
+                                min_w: w,
+                                max_w: f32::from(measured.width),
+                                max_h: f32::from(measured.height),
+                            }
+                        } else {
+                            let max_s = target.layout_as_root(
+                                size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                                window,
+                                cx,
+                            );
+                            let min_s = target.layout_as_root(
+                                size(AvailableSpace::MinContent, AvailableSpace::MaxContent),
+                                window,
+                                cx,
+                            );
+                            IntrinsicMeasure {
+                                min_w: f32::from(min_s.width),
+                                max_w: f32::from(max_s.width),
+                                max_h: f32::from(max_s.height),
+                            }
+                        }
+                    })
+                    .collect();
+                if let Some(key) = self.cache_key {
+                    CSS_LAYOUT_CACHE.with(|cache| {
+                        let mut cache = cache.borrow_mut();
+                        let last_live = cache
+                            .get(key)
+                            .filter(|e| e.scale_q == scale_q && e.child_ids == child_ids)
+                            .and_then(|e| e.last_live.clone());
+                        cache.insert(
+                            key,
+                            CachedCssContainer {
+                                scale_q,
+                                child_ids,
+                                intrinsics: measured.clone(),
+                                last_live,
+                            },
+                        );
+                    });
+                }
+                measured
+            };
             state_ref.intrinsics = intrinsics;
         }
-        let layout_id = window.request_measured_layout(
-            gpui_style,
-            move |known, available, _window, _cx| {
-                let avail_w = known
-                    .width
-                    .map_or_else(|| Self::to_available_limit(available.width), |w| AvailableLimit::Definite(f32::from(w)));
-                let avail_h = known
-                    .height
-                    .map_or_else(|| Self::to_available_limit(available.height), |h| AvailableLimit::Definite(f32::from(h)));
+        let layout_id =
+            window.request_measured_layout(gpui_style, move |known, available, _window, _cx| {
+                let avail_w = known.width.map_or_else(
+                    || Self::to_available_limit(available.width),
+                    |w| AvailableLimit::Definite(f32::from(w)),
+                );
+                let avail_h = known.height.map_or_else(
+                    || Self::to_available_limit(available.height),
+                    |h| AvailableLimit::Definite(f32::from(h)),
+                );
                 let state = state.borrow();
                 let (rw, rh) = Self::solve_intrinsic(root_id, &state, avail_w, avail_h);
                 size(px(rw), px(rh))
-            },
-        );
+            });
         (layout_id, ())
     }
 
@@ -371,7 +504,39 @@ impl Element for CssLayoutElement {
         let mut state = self.state.borrow_mut();
         let final_w = f32::from(bounds.size.width);
         let final_h = f32::from(bounds.size.height);
-        Self::solve_live(self.root_id, &mut state, final_w, final_h, window, cx);
+        let scale_q = (window.scale_factor() * 100.0).round().max(0.0) as u32;
+        let final_w_q = (final_w * 2.0).round().max(0.0) as u32;
+        let final_h_q = (final_h * 2.0).round().max(0.0) as u32;
+        let child_ids: Vec<u32> = state.children.iter().map(|c| c.id).collect();
+        let cached_rects = self.cache_key.and_then(|key| {
+            CSS_LAYOUT_CACHE.with(|cache| {
+                let mut cache = cache.borrow_mut();
+                let entry = cache.get(key)?;
+                if entry.scale_q != scale_q || entry.child_ids != child_ids {
+                    return None;
+                }
+                let (w_q, h_q, rects) = entry.last_live.as_ref()?;
+                (*w_q == final_w_q && *h_q == final_h_q).then(|| rects.clone())
+            })
+        });
+        if let Some(hit) = cached_rects {
+            #[cfg(test)]
+            CSS_LAYOUT_LIVE_HITS.with(|c| c.set(c.get() + 1));
+            state.rects = hit;
+        } else {
+            Self::solve_live(self.root_id, &mut state, final_w, final_h, window, cx);
+            if let Some(key) = self.cache_key {
+                CSS_LAYOUT_CACHE.with(|cache| {
+                    let mut cache = cache.borrow_mut();
+                    if let Some(entry) = cache.get_mut(key)
+                        && entry.scale_q == scale_q
+                        && entry.child_ids == child_ids
+                    {
+                        entry.last_live = Some((final_w_q, final_h_q, state.rects.clone()));
+                    }
+                });
+            }
+        }
         let rects = state.rects.clone();
         let run = |window: &mut Window| {
             for (idx, rect) in rects {
@@ -400,16 +565,32 @@ impl Element for CssLayoutElement {
         cx: &mut App,
     ) {
         let mut state = self.state.borrow_mut();
-        let mut paint_order: Vec<(i32, usize, usize)> = state
+        let mut paint_order: Vec<(i32, usize, usize, ComputedRect)> = state
             .rects
             .iter()
             .enumerate()
-            .map(|(layout_pos, (idx, _))| (state.children[*idx].z_index, layout_pos, *idx))
+            .map(|(layout_pos, (idx, rect))| {
+                (state.children[*idx].z_index, layout_pos, *idx, *rect)
+            })
             .collect();
-        paint_order.sort_by_key(|(z, layout_pos, _)| (*z, *layout_pos));
-        let indices: Vec<usize> = paint_order.into_iter().map(|(_, _, idx)| idx).collect();
+        paint_order.sort_by_key(|(z, layout_pos, _, _)| (*z, *layout_pos));
+        let mask = window.content_mask().bounds;
+        let cull_paint = self.cache_key.is_some();
+        let items: Vec<(usize, ComputedRect)> = paint_order
+            .into_iter()
+            .map(|(_, _, idx, rect)| (idx, rect))
+            .collect();
         let run = |window: &mut Window| {
-            for idx in indices {
+            for (idx, rect) in items {
+                if cull_paint {
+                    let child_bounds = Bounds::new(
+                        bounds.origin + point(px(rect.x), px(rect.y)),
+                        size(px(rect.width), px(rect.height)),
+                    );
+                    if !child_bounds.intersects(&mask) {
+                        continue;
+                    }
+                }
                 state.children[idx].element.paint(window, cx);
             }
         };
@@ -465,23 +646,18 @@ mod tests {
                     ..Default::default()
                 };
                 let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
-                div()
-                    .w(px(width))
-                    .h(px(height))
-                    .flex()
-                    .flex_col()
-                    .child(
-                        Surface {
-                            namespace: "css-layout-test",
-                            show_portals: false,
-                            inline_text: false,
-                            omit_native_slot: None,
-                            markdown: None,
-                            present: &present,
-                            on_event,
-                        }
-                        .render_on(tree, &owner, host_cx),
-                    )
+                div().w(px(width)).h(px(height)).flex().flex_col().child(
+                    Surface {
+                        namespace: "css-layout-test",
+                        show_portals: false,
+                        inline_text: false,
+                        omit_native_slot: None,
+                        markdown: None,
+                        present: &present,
+                        on_event,
+                    }
+                    .render_on(tree, &owner, host_cx),
+                )
             })
         }
     }
@@ -498,8 +674,10 @@ mod tests {
         let workspace = root.path().join("workspace");
         std::fs::create_dir_all(&home).unwrap();
         std::fs::create_dir_all(&workspace).unwrap();
-        let probes: HashMap<u32, ScrollHandle> =
-            probe_ids.iter().map(|&id| (id, ScrollHandle::new())).collect();
+        let probes: HashMap<u32, ScrollHandle> = probe_ids
+            .iter()
+            .map(|&id| (id, ScrollHandle::new()))
+            .collect();
         let ids: Vec<u32> = probe_ids.to_vec();
         let (tx, rx) = std::sync::mpsc::channel();
         gpui::Application::new()
@@ -508,8 +686,9 @@ mod tests {
                 rok_ui::init(app);
                 crate::conversation::code_highlights::CodeHighlights::install(app);
                 let bounds = Bounds::new(point(px(0.), px(0.)), size(px(width), px(height)));
-                let host =
-                    app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+                let host = app.new(|cx| {
+                    Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx)
+                });
                 let window = app
                     .open_window(
                         WindowOptions {
@@ -916,5 +1095,152 @@ mod tests {
             assert_close(m[&51].size.width, 28.0, "grid.w");
             assert_close(m[&52].size.width, 28.0, "child.w");
         });
+    }
+
+    #[test]
+    #[ignore = "requires a hidden GPUI window"]
+    fn css_layout_element_caches_solves_across_frames_and_invalidates_on_resize() {
+        clear_css_layout_cache();
+        let tree: Node = serde_json::from_value(json!({
+            "id": 200,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "fullWidth": true,
+                "height": 60.0,
+                "cssLayout": {
+                    "display": "grid",
+                    "gridTemplateColumns": "minmax(0, 1fr) 80px 56px",
+                    "gapColumn": { "kind": "px", "value": 12.0 }
+                }
+            },
+            "children": [
+                {
+                    "id": 201, "tag": "div", "events": [],
+                    "style": { "height": 28.0 },
+                    "children": []
+                },
+                {
+                    "id": 202, "tag": "div", "events": [],
+                    "style": { "height": 28.0 },
+                    "children": []
+                },
+                {
+                    "id": 203, "tag": "div", "events": [],
+                    "style": { "height": 28.0 },
+                    "children": []
+                }
+            ]
+        }))
+        .unwrap();
+
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let workspace = root.path().join("workspace");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&workspace).unwrap();
+        let probes: HashMap<u32, ScrollHandle> = [201, 202, 203]
+            .into_iter()
+            .map(|id| (id, ScrollHandle::new()))
+            .collect();
+        let (tx, rx) = std::sync::mpsc::channel();
+        gpui::Application::new()
+            .with_assets(rok_ui::prelude::Assets)
+            .run(move |app| {
+                rok_ui::init(app);
+                crate::conversation::code_highlights::CodeHighlights::install(app);
+                let bounds = Bounds::new(point(px(0.), px(0.)), size(px(500.), px(120.)));
+                let host = app.new(|cx| {
+                    Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx)
+                });
+                let window = app
+                    .open_window(
+                        WindowOptions {
+                            window_bounds: Some(WindowBounds::Windowed(bounds)),
+                            show: false,
+                            focus: false,
+                            ..Default::default()
+                        },
+                        |_, cx| {
+                            cx.new(|_| LayoutProbeView {
+                                host: host.clone(),
+                                tree,
+                                probes: probes.clone(),
+                                width: 400.0,
+                                height: 100.0,
+                            })
+                        },
+                    )
+                    .expect("open hidden window");
+                let handle: AnyWindowHandle = window.into();
+                // `open_window` performs an initial draw; clear cache so Frame 1 tests a cold miss.
+                clear_css_layout_cache();
+                // Frame 1: cold miss populates cache.
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                let hits_after_1 = (
+                    CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.get()),
+                    CSS_LAYOUT_LIVE_HITS.with(|c| c.get()),
+                );
+                let w1 = f32::from(probes[&201].bounds().size.width);
+
+                // Frame 2 & 3: identical size hits both intrinsic and live caches.
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                let hits_after_3 = (
+                    CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.get()),
+                    CSS_LAYOUT_LIVE_HITS.with(|c| c.get()),
+                );
+                let w3 = f32::from(probes[&201].bounds().size.width);
+
+                // Frame 4: resize container width -> live cache must miss and recompute.
+                window
+                    .update(app, |view, _, _| {
+                        view.width = 500.0;
+                    })
+                    .unwrap();
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                let hits_after_4 = (
+                    CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.get()),
+                    CSS_LAYOUT_LIVE_HITS.with(|c| c.get()),
+                );
+                let w4 = f32::from(probes[&201].bounds().size.width);
+
+                let _ = tx.send((hits_after_1, hits_after_3, hits_after_4, w1, w3, w4));
+                app.quit();
+            });
+        let (h1, h3, h4, w1, w3, w4) = rx.recv().unwrap();
+        assert_eq!(h1, (0, 0), "first frame should be cold miss");
+        assert!(
+            h3.0 >= 2 && h3.1 >= 2,
+            "repeated frames should hit both caches: {h3:?}"
+        );
+        assert_eq!(
+            h4.1, h3.1,
+            "resize must invalidate live cache: h3={h3:?}, h4={h4:?}"
+        );
+        assert!(
+            (w1 - w3).abs() <= 0.5,
+            "cached width mismatch: {w1} vs {w3}"
+        );
+        assert!(
+            (w4 - w1 - 100.0).abs() <= 1.0,
+            "expected +100px width after resize: {w1} -> {w4}"
+        );
     }
 }

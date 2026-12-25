@@ -18,8 +18,8 @@ use crate::parse::{
 };
 use crate::types::{
     AlignContentMode, AlignMode, BoxSizingMode, CssLayoutStyle, DisplayMode, EdgesSpec,
-    FlexDirectionMode, FlexWrapMode, GridLineSpec, GridPlacementSpec, JustifyMode,
-    LayoutNodeInput, LengthSpec, LinearCalc, OverflowMode, PositionMode, TrackSize,
+    FlexDirectionMode, FlexWrapMode, GridLineSpec, GridPlacementSpec, JustifyMode, LayoutNodeInput,
+    LengthSpec, LinearCalc, OverflowMode, PositionMode, TrackSize,
 };
 
 /// Registry storing linear `calc()` expressions for a single layout solve.
@@ -126,8 +126,13 @@ fn build_node(
         .map(parse_grid_template_areas)
         .filter(|m| !m.is_empty());
 
-    let (style, effective_display, is_vertical_scroll, is_table_row) =
-        normalize_style(&input.style, tag.as_deref(), &parent, grid_areas.as_ref(), calcs);
+    let (style, effective_display, is_vertical_scroll, is_table_row) = normalize_style(
+        &input.style,
+        tag.as_deref(),
+        &parent,
+        grid_areas.as_ref(),
+        calcs,
+    );
 
     let child_ctx = ParentContext {
         display: effective_display,
@@ -231,9 +236,7 @@ fn normalize_style(
     if is_table_row && input.flex_direction.is_none() {
         style.flex_direction = FlexDirection::Row;
     }
-    if matches!(tag, Some("table" | "thead" | "tbody" | "tfoot" | "tr"))
-        && input.width.is_none()
-    {
+    if matches!(tag, Some("table" | "thead" | "tbody" | "tfoot" | "tr")) && input.width.is_none() {
         style.size.width = Dimension::percent(1.0);
     }
     if is_table_row && input.flex_shrink.is_none() {
@@ -354,7 +357,11 @@ fn normalize_style(
     }
 
     if let Some(margin) = &input.margin {
-        style.margin = to_margin_rect(margin, style.flex_shrink == 0.0 && input.width.is_none(), calcs);
+        style.margin = to_margin_rect(
+            margin,
+            style.flex_shrink == 0.0 && input.width.is_none(),
+            calcs,
+        );
     }
     if let Some(padding) = &input.padding {
         style.padding = to_lp_rect(padding, calcs);
@@ -508,7 +515,9 @@ fn to_dimension(spec: &LengthSpec, calcs: &mut CalcRegistry) -> Dimension {
         LengthSpec::Auto => Dimension::auto(),
         LengthSpec::Px { value } => Dimension::length(value),
         LengthSpec::Percent { value } => Dimension::percent(value),
-        LengthSpec::Calc { percent, px } => Dimension::calc(calcs.register(LinearCalc::new(percent, px))),
+        LengthSpec::Calc { percent, px } => {
+            Dimension::calc(calcs.register(LinearCalc::new(percent, px)))
+        }
     }
 }
 

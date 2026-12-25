@@ -1,6 +1,6 @@
 use std::{
-    cell::Cell,
-    collections::{HashMap, HashSet},
+    cell::{Cell, RefCell},
+    collections::{HashMap, HashSet, VecDeque},
     rc::Rc,
     sync::Arc,
     time::Duration,
@@ -98,11 +98,24 @@ where
     Ok(raw.into_iter().map(Arc::new).collect())
 }
 
+#[derive(Clone, Copy, Debug)]
+struct NodeCullMeta {
+    subtree_nodes: u16,
+    /// True when `self` or any descendant cannot be replaced by a static box
+    /// (native slot, text input, portal, anchored menu, geometry probe, popup anchor,
+    /// zoom container, or opacity animation).
+    pinned: bool,
+    /// True when `self` or any descendant uses `hover_display`.
+    has_hover_display: bool,
+}
+
 #[derive(Deserialize)]
 pub(super) struct Node {
     pub(super) id: u32,
     #[serde(default)]
     pub(super) style: Style,
+    #[serde(skip)]
+    cull_meta: std::sync::OnceLock<NodeCullMeta>,
     pub(super) text: Option<String>,
     pub(super) markdown: Option<String>,
     #[serde(default, rename = "markdownStreaming")]
@@ -200,6 +213,7 @@ impl PatchTree {
                     .collect();
             }
             let id = node.id;
+            let _ = node.cull_meta();
             self.built.insert(id, Arc::new(node));
         }
         root.and_then(|id| self.built.get(&id).map(Arc::clone))
@@ -497,6 +511,24 @@ struct HoverDisplay {
 pub(super) struct HostedHoverSources(HashSet<(gpui::EntityId, &'static str, u32)>);
 impl gpui::Global for HostedHoverSources {}
 
+fn is_active_hover_source(
+    id: u32,
+    owner: &Entity<Conversation>,
+    namespace: &'static str,
+    cx: &App,
+) -> bool {
+    cx.try_global::<HostedHoverSources>()
+        .is_some_and(|s| s.0.contains(&(owner.entity_id(), namespace, id)))
+}
+
+fn has_any_hover_source(owner: &Entity<Conversation>, namespace: &'static str, cx: &App) -> bool {
+    let entity = owner.entity_id();
+    cx.try_global::<HostedHoverSources>().is_some_and(|s| {
+        s.0.iter()
+            .any(|(e, ns, _)| *e == entity && *ns == namespace)
+    })
+}
+
 pub(super) fn prune_hover_sources(
     cx: &mut Context<Conversation>,
     namespace: &'static str,
@@ -646,7 +678,37 @@ impl Node {
             && self.title.is_none()
     }
 
-    fn collect_text(&self) -> String {
+    fn cull_meta(&self) -> NodeCullMeta {
+        *self.cull_meta.get_or_init(|| {
+            let mut subtree_nodes: u16 = 1;
+            let mut pinned = self.native_slot.is_some()
+                || self.input.is_some()
+                || self.portal
+                || self.anchored_menu
+                || self.measure
+                || self.style.anchor_name.is_some()
+                || self.style.position_anchor.is_some()
+                || self.zoom_frame
+                || self.zoom_scroll
+                || self.style.opacity_pulse.is_some()
+                || self.svg.as_ref().is_some_and(|s| s.motion.is_some());
+            let mut has_hover_display =
+                self.style.hover_display.is_some() || self.style.hover_display_source;
+            for child in &self.children {
+                let cm = child.cull_meta();
+                subtree_nodes = subtree_nodes.saturating_add(cm.subtree_nodes);
+                pinned |= cm.pinned;
+                has_hover_display |= cm.has_hover_display;
+            }
+            NodeCullMeta {
+                subtree_nodes,
+                pinned,
+                has_hover_display,
+            }
+        })
+    }
+
+    pub(super) fn collect_text(&self) -> String {
         let mut text = String::new();
         self.visit(&mut |node| {
             if let Some(source) = &node.text {
@@ -816,7 +878,14 @@ impl Node {
             || self.handles("click")
             || matches!(
                 role,
-                "menuitem" | "menuitemradio" | "option" | "treeitem" | "checkbox" | "tab" | "switch" | "combobox"
+                "menuitem"
+                    | "menuitemradio"
+                    | "option"
+                    | "treeitem"
+                    | "checkbox"
+                    | "tab"
+                    | "switch"
+                    | "combobox"
             ))
             && !self.disabled;
         let scrollable_child = role == "treeitem"
@@ -987,52 +1056,7 @@ impl Node {
                 element = element.left(relative(left));
             }
         }
-        // Taffy 0.9.0 divides negative intrinsic flex_fraction by max(1, flex_shrink * basis)
-        // and multiplies by max(1, flex_shrink) * basis (`flexbox.rs:1091 vs 1127`), collapsing
-        // auto-sized `flex_none` items that carry a negative horizontal margin.
-        let clamp_h_margin = |value: f32| {
-            if style.flex_none && style.width.is_none() {
-                value.max(0.)
-            } else {
-                value
-            }
-        };
-        if let Some(margin) = &style.margin {
-            match margin.as_slice() {
-                [all] => element = element.my(px(*all)).mx(px(clamp_h_margin(*all))),
-                [vertical, horizontal] => {
-                    element = element
-                        .my(px(*vertical))
-                        .mx(px(clamp_h_margin(*horizontal)))
-                }
-                [top, horizontal, bottom] => {
-                    element = element
-                        .mt(px(*top))
-                        .mx(px(clamp_h_margin(*horizontal)))
-                        .mb(px(*bottom))
-                }
-                [top, right, bottom, left] => {
-                    element = element
-                        .mt(px(*top))
-                        .mr(px(clamp_h_margin(*right)))
-                        .mb(px(*bottom))
-                        .ml(px(clamp_h_margin(*left)))
-                }
-                _ => {}
-            }
-        }
-        if let Some(top) = style.margin_top {
-            element = element.mt(px(top));
-        }
-        if let Some(right) = style.margin_right {
-            element = element.mr(px(clamp_h_margin(right)));
-        }
-        if let Some(bottom) = style.margin_bottom {
-            element = element.mb(px(bottom));
-        }
-        if let Some(left) = style.margin_left {
-            element = element.ml(px(clamp_h_margin(left)));
-        }
+        element = apply_box_margins(element, style);
         if !uses_css_layout {
             if let Some(gap) = style.gap {
                 element = element.gap(px(gap));
@@ -1065,12 +1089,6 @@ impl Node {
         }
         if let Some(width) = style.min_width {
             element = element.min_w(px(width));
-        }
-        if style.margin_left_auto {
-            element = element.ml_auto();
-        }
-        if style.margin_right_auto {
-            element = element.mr_auto();
         }
         if style.text_right {
             element = element.flex().justify_end().text_right().overflow_hidden();
@@ -1126,6 +1144,62 @@ impl Node {
             rotate: style.rotate_icon,
         }))
     }
+}
+
+fn apply_box_margins<E: Styled>(mut element: E, style: &Style) -> E {
+    // Taffy 0.9.0 divides negative intrinsic flex_fraction by max(1, flex_shrink * basis)
+    // and multiplies by max(1, flex_shrink) * basis (`flexbox.rs:1091 vs 1127`), collapsing
+    // auto-sized `flex_none` items that carry a negative horizontal margin.
+    let clamp_h_margin = |value: f32| {
+        if style.flex_none && style.width.is_none() {
+            value.max(0.)
+        } else {
+            value
+        }
+    };
+    if let Some(margin) = &style.margin {
+        match margin.as_slice() {
+            [all] => element = element.my(px(*all)).mx(px(clamp_h_margin(*all))),
+            [vertical, horizontal] => {
+                element = element
+                    .my(px(*vertical))
+                    .mx(px(clamp_h_margin(*horizontal)))
+            }
+            [top, horizontal, bottom] => {
+                element = element
+                    .mt(px(*top))
+                    .mx(px(clamp_h_margin(*horizontal)))
+                    .mb(px(*bottom))
+            }
+            [top, right, bottom, left] => {
+                element = element
+                    .mt(px(*top))
+                    .mr(px(clamp_h_margin(*right)))
+                    .mb(px(*bottom))
+                    .ml(px(clamp_h_margin(*left)))
+            }
+            _ => {}
+        }
+    }
+    if let Some(top) = style.margin_top {
+        element = element.mt(px(top));
+    }
+    if let Some(right) = style.margin_right {
+        element = element.mr(px(clamp_h_margin(right)));
+    }
+    if let Some(bottom) = style.margin_bottom {
+        element = element.mb(px(bottom));
+    }
+    if let Some(left) = style.margin_left {
+        element = element.ml(px(clamp_h_margin(left)));
+    }
+    if style.margin_left_auto {
+        element = element.ml_auto();
+    }
+    if style.margin_right_auto {
+        element = element.mr_auto();
+    }
+    element
 }
 
 /// Apply box chrome (padding, radius, height, typography, background, borders, shadows)
@@ -2356,23 +2430,18 @@ fn docked_markdown_preview_fills_width() {
                     ..Default::default()
                 };
                 let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
-                div()
-                    .w(px(580.))
-                    .h(px(672.))
-                    .flex()
-                    .flex_col()
-                    .child(
-                        Surface {
-                            namespace: "react-tool-card",
-                            show_portals: false,
-                            inline_text: true,
-                            omit_native_slot: None,
-                            markdown: None,
-                            present: &present,
-                            on_event,
-                        }
-                        .render_on(tree, &owner, host_cx),
-                    )
+                div().w(px(580.)).h(px(672.)).flex().flex_col().child(
+                    Surface {
+                        namespace: "react-tool-card",
+                        show_portals: false,
+                        inline_text: true,
+                        omit_native_slot: None,
+                        markdown: None,
+                        present: &present,
+                        on_event,
+                    }
+                    .render_on(tree, &owner, host_cx),
+                )
             })
         }
     }
@@ -2531,7 +2600,9 @@ impl RenderOnce for InlineFlow {
                 }
             }
             let inner = match self.selection.as_ref() {
-                Some((_, selection)) => selection.styled(combined, Vec::new(), 0, cx).into_any_element(),
+                Some((_, selection)) => selection
+                    .styled(combined, Vec::new(), 0, cx)
+                    .into_any_element(),
                 None => combined.into_any_element(),
             };
             let flow = div().min_w_0().child(inner);
@@ -2758,6 +2829,339 @@ pub(super) fn pointer_capture_canvas(cx: &Context<Conversation>) -> impl IntoEle
     .size_0()
 }
 
+fn is_hidden_by_hover_display(
+    node: &Node,
+    owner: &Entity<Conversation>,
+    namespace: &'static str,
+    cx: &App,
+) -> bool {
+    let Some(rule) = node.style.hover_display else {
+        return false;
+    };
+    let hovered = cx
+        .try_global::<HostedHoverSources>()
+        .is_some_and(|s| s.0.contains(&(owner.entity_id(), namespace, rule.source)));
+    hovered != rule.show_when_hovered
+}
+
+/// Work around an upstream `taffy 0.9.0` flexbox bug (`flexbox.rs:1666-1684`) on
+/// GPUI's `Div` flex fast path: a single-line flex row with `gap > 0` and any
+/// in-flow visible child carrying `margin-left/right: auto` drops all main-axis
+/// gaps to `0`. Suppress `gap_x` on the container and insert non-shrinking fixed
+/// spacers between consecutive in-flow visible children instead.
+fn row_auto_margin_spacer_gap(
+    node: &Node,
+    children: &[&Arc<Node>],
+    owner: &Entity<Conversation>,
+    namespace: &'static str,
+    cx: &App,
+) -> Option<f32> {
+    if react_css_layout::uses_css_layout(node)
+        || node.style.grid_columns.is_some()
+        || node.style.flex_direction.as_deref() != Some("row")
+        || node.style.flex_wrap.as_deref() == Some("wrap")
+    {
+        return None;
+    }
+    let gap_x = node.style.column_gap.or(node.style.gap)?;
+    if !gap_x.is_finite() || gap_x <= 0.0 {
+        return None;
+    }
+    let has_auto_margin = children.iter().any(|child| {
+        !matches!(child.style.position.as_deref(), Some("absolute" | "fixed"))
+            && !is_hidden_by_hover_display(child, owner, namespace, cx)
+            && (child.style.margin_left_auto || child.style.margin_right_auto)
+    });
+    has_auto_margin.then_some(gap_x)
+}
+
+#[cfg(any(test, feature = "render-probe"))]
+fn declared_single_line_flex_row_gap(node: &Node) -> Option<f32> {
+    use dshr_css_layout::{DisplayMode, FlexDirectionMode, FlexWrapMode, LengthSpec};
+
+    if react_css_layout::uses_css_layout(node) {
+        let css = node.style.css_layout.as_ref()?;
+        if css.display != Some(DisplayMode::Flex) {
+            return None;
+        }
+        if !matches!(
+            css.flex_direction,
+            None | Some(FlexDirectionMode::Row | FlexDirectionMode::RowReverse)
+        ) {
+            return None;
+        }
+        if !matches!(css.flex_wrap, None | Some(FlexWrapMode::NoWrap)) {
+            return None;
+        }
+        return match css.gap_column.as_ref()? {
+            LengthSpec::Px { value } if value.is_finite() && *value >= 2.0 => Some(*value),
+            _ => None,
+        };
+    }
+    if node.style.grid_columns.is_some()
+        || node.style.flex_direction.as_deref() != Some("row")
+        || node.style.flex_wrap.as_deref() == Some("wrap")
+    {
+        return None;
+    }
+    node.style
+        .column_gap
+        .or(node.style.gap)
+        .filter(|g| g.is_finite() && *g >= 2.0)
+}
+
+#[cfg(any(test, feature = "render-probe"))]
+fn has_negative_h_margin_or_h_inset(style: &Style) -> bool {
+    use dshr_css_layout::LengthSpec;
+
+    if style.margin_left.is_some_and(|v| v < 0.0)
+        || style.margin_right.is_some_and(|v| v < 0.0)
+        || style.left.is_some()
+        || style.left_fraction.is_some()
+        || style.right.is_some()
+    {
+        return true;
+    }
+    if let Some(margin) = style.margin.as_deref() {
+        let neg = match margin {
+            [all] => *all < 0.0,
+            [_, h] => *h < 0.0,
+            [_, h, _] => *h < 0.0,
+            [_, r, _, l] => *r < 0.0 || *l < 0.0,
+            _ => false,
+        };
+        if neg {
+            return true;
+        }
+    }
+    if let Some(css) = &style.css_layout {
+        if let Some(margin) = &css.margin
+            && (matches!(margin.left, LengthSpec::Px { value } if value < 0.0)
+                || matches!(margin.right, LengthSpec::Px { value } if value < 0.0))
+        {
+            return true;
+        }
+        if let Some(inset) = &css.inset
+            && (!matches!(inset.left, LengthSpec::Auto) || !matches!(inset.right, LengthSpec::Auto))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+const SCROLL_CULL_CACHE_LIMIT: usize = 64;
+
+type ScrollCullKey = (gpui::EntityId, &'static str, u32);
+
+#[derive(Clone, Copy, Debug)]
+struct MeasuredFlowBox {
+    node_ptr: usize,
+    content_y: f32,
+    width: f32,
+    height: f32,
+}
+
+struct ScrollContainerCache {
+    scroll_root_ptr: usize,
+    viewport_width_q: u32,
+    items: HashMap<u32, MeasuredFlowBox>,
+}
+
+struct ScrollCullCacheMap {
+    entries: HashMap<ScrollCullKey, ScrollContainerCache>,
+    order: VecDeque<ScrollCullKey>,
+}
+
+impl ScrollCullCacheMap {
+    fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+        }
+    }
+
+    fn sync(&mut self, key: ScrollCullKey, scroll_root_ptr: usize, viewport_width_q: u32) {
+        if let Some(entry) = self.entries.get_mut(&key) {
+            if entry.scroll_root_ptr != scroll_root_ptr
+                || entry.viewport_width_q != viewport_width_q
+            {
+                entry.scroll_root_ptr = scroll_root_ptr;
+                entry.viewport_width_q = viewport_width_q;
+                entry.items.clear();
+            }
+            if self.order.back().copied() != Some(key) {
+                self.order.retain(|k| *k != key);
+                self.order.push_back(key);
+            }
+            return;
+        }
+        if self.entries.len() >= SCROLL_CULL_CACHE_LIMIT
+            && let Some(evicted) = self.order.pop_front()
+        {
+            self.entries.remove(&evicted);
+        }
+        self.order.push_back(key);
+        self.entries.insert(
+            key,
+            ScrollContainerCache {
+                scroll_root_ptr,
+                viewport_width_q,
+                items: HashMap::new(),
+            },
+        );
+    }
+}
+
+#[derive(Clone)]
+struct ActiveScrollCull {
+    key: ScrollCullKey,
+    scroll_root_ptr: usize,
+    viewport_width_q: u32,
+    handle: ScrollHandle,
+    keep_top: f32,
+    keep_bottom: f32,
+}
+
+struct ScrollCullGuard;
+
+impl Drop for ScrollCullGuard {
+    fn drop(&mut self) {
+        ACTIVE_SCROLL_CULL.with(|stack| {
+            stack.borrow_mut().pop();
+        });
+    }
+}
+
+fn push_scroll_cull(ctx: Option<ActiveScrollCull>) -> ScrollCullGuard {
+    ACTIVE_SCROLL_CULL.with(|stack| {
+        stack.borrow_mut().push(ctx);
+    });
+    ScrollCullGuard
+}
+
+fn current_scroll_cull() -> Option<ActiveScrollCull> {
+    ACTIVE_SCROLL_CULL.with(|stack| stack.borrow().last().cloned().flatten())
+}
+
+thread_local! {
+    static SCROLL_CULL_CACHE: RefCell<ScrollCullCacheMap> = RefCell::new(ScrollCullCacheMap::new());
+    static ACTIVE_SCROLL_CULL: RefCell<Vec<Option<ActiveScrollCull>>> = const { RefCell::new(Vec::new()) };
+    #[cfg(test)]
+    static SCROLL_CULLED_ITEMS: Cell<usize> = const { Cell::new(0) };
+    #[cfg(test)]
+    static SCROLL_PAINT_SKIPPED_ITEMS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+fn clear_scroll_cull_cache() {
+    SCROLL_CULL_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        cache.entries.clear();
+        cache.order.clear();
+    });
+    ACTIVE_SCROLL_CULL.with(|stack| stack.borrow_mut().clear());
+    SCROLL_CULLED_ITEMS.with(|c| c.set(0));
+    SCROLL_PAINT_SKIPPED_ITEMS.with(|c| c.set(0));
+}
+
+struct MeasureFlowItem {
+    child: AnyElement,
+    key: ScrollCullKey,
+    scroll_root_ptr: usize,
+    viewport_width_q: u32,
+    child_id: u32,
+    node_ptr: usize,
+    handle: ScrollHandle,
+}
+
+impl gpui::Element for MeasureFlowItem {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<gpui::ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (gpui::LayoutId, Self::RequestLayoutState) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let scroll_bounds = self.handle.bounds();
+        if scroll_bounds.size.width > px(1.) && scroll_bounds.size.height > px(1.) {
+            let content_y =
+                f32::from(bounds.origin.y - scroll_bounds.origin.y - self.handle.offset().y);
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            if width.is_finite() && height.is_finite() && height > 0.0 {
+                SCROLL_CULL_CACHE.with(|cache| {
+                    let mut cache = cache.borrow_mut();
+                    if let Some(entry) = cache.entries.get_mut(&self.key)
+                        && entry.scroll_root_ptr == self.scroll_root_ptr
+                        && entry.viewport_width_q == self.viewport_width_q
+                    {
+                        entry.items.insert(
+                            self.child_id,
+                            MeasuredFlowBox {
+                                node_ptr: self.node_ptr,
+                                content_y,
+                                width,
+                                height,
+                            },
+                        );
+                    }
+                });
+            }
+        }
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if !bounds.intersects(&window.content_mask().bounds) {
+            #[cfg(test)]
+            SCROLL_PAINT_SKIPPED_ITEMS.with(|c| c.set(c.get() + 1));
+            return;
+        }
+        self.child.paint(window, cx);
+    }
+}
+
+impl IntoElement for MeasureFlowItem {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
 pub(super) struct Surface<'a> {
     pub(super) namespace: &'static str,
     pub(super) show_portals: bool,
@@ -2779,13 +3183,10 @@ impl Surface<'_> {
         owner: &Entity<Conversation>,
         cx: &App,
     ) -> AnyElement {
-        if let Some(rule) = node.style.hover_display {
-            let hovered = cx.try_global::<HostedHoverSources>().is_some_and(|s| {
-                s.0.contains(&(owner.entity_id(), self.namespace, rule.source))
-            });
-            if hovered != rule.show_when_hovered {
-                return gpui::Empty.into_any_element();
-            }
+        #[cfg(any(test, feature = "render-probe"))]
+        let flex_row_item = super::bbox_probe::take_pending_flex_row_item();
+        if is_hidden_by_hover_display(node, owner, self.namespace, cx) {
+            return gpui::Empty.into_any_element();
         }
         #[cfg(any(test, feature = "render-probe"))]
         {
@@ -2805,7 +3206,7 @@ impl Surface<'_> {
                 None
             };
             let element = self.render_on_inner(node, owner, cx, false);
-            super::bbox_probe::wrap_hosted(self.namespace, node, element)
+            super::bbox_probe::wrap_hosted(self.namespace, node, element, flex_row_item)
         }
         #[cfg(not(any(test, feature = "render-probe")))]
         {
@@ -2896,7 +3297,7 @@ impl Surface<'_> {
                 },
             );
         }
-        if let Some(scroll) = presentation.scroll {
+        if let Some(scroll) = &presentation.scroll {
             let horizontal_preview = node.preview_body
                 && !node.preview_wrap
                 && node.find(|child| child.markdown.is_some()).is_none();
@@ -3331,6 +3732,23 @@ impl Surface<'_> {
             container_spec.margin = None;
             container_spec.position = None;
             container_spec.inset = None;
+            #[cfg(any(test, feature = "render-probe"))]
+            let declared_row_gap = if super::bbox_probe::is_active() {
+                let in_flow_count = children
+                    .iter()
+                    .filter(|child| {
+                        !matches!(child.style.position.as_deref(), Some("absolute" | "fixed"))
+                            && !is_hidden_by_hover_display(child, owner, self.namespace, cx)
+                    })
+                    .count();
+                if in_flow_count >= 2 {
+                    declared_single_line_flex_row_gap(node)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
             let layout_children = children
                 .iter()
                 .map(|child| {
@@ -3359,14 +3777,37 @@ impl Surface<'_> {
                         }
                         fallback
                     });
-                    let needs_cell_fill = child.style.height.is_none()
-                        && child.style.height_fraction.is_none();
+                    #[cfg(any(test, feature = "render-probe"))]
+                    let flex_tag = declared_row_gap
+                        .filter(|_| {
+                            !matches!(child.style.position.as_deref(), Some("absolute" | "fixed"))
+                                && !is_hidden_by_hover_display(child, owner, self.namespace, cx)
+                                && !has_negative_h_margin_or_h_inset(&child.style)
+                        })
+                        .map(|gap| (node.id, gap));
+                    let needs_cell_fill =
+                        child.style.height.is_none() && child.style.height_fraction.is_none();
                     let (measure_element, element) = if needs_cell_fill {
-                        (
-                            Some(self.render_on_inner(child, owner, cx, false)),
-                            self.render_on_inner(child, owner, cx, true),
-                        )
+                        #[cfg(any(test, feature = "render-probe"))]
+                        let element = {
+                            let inner = self.render_on_inner(child, owner, cx, true);
+                            if flex_tag.is_some() {
+                                super::bbox_probe::wrap_hosted(
+                                    self.namespace,
+                                    child,
+                                    inner,
+                                    flex_tag,
+                                )
+                            } else {
+                                inner
+                            }
+                        };
+                        #[cfg(not(any(test, feature = "render-probe")))]
+                        let element = self.render_on_inner(child, owner, cx, true);
+                        (Some(self.render_on_inner(child, owner, cx, false)), element)
                     } else {
+                        #[cfg(any(test, feature = "render-probe"))]
+                        super::bbox_probe::set_pending_flex_row_item(flex_tag);
                         (None, self.render_on(child, owner, cx))
                     };
                     react_css_layout::CssLayoutChild {
@@ -3378,12 +3819,24 @@ impl Surface<'_> {
                     }
                 })
                 .collect();
+            #[cfg(any(test, feature = "render-probe"))]
+            let probe_active = super::bbox_probe::is_active();
+            #[cfg(not(any(test, feature = "render-probe")))]
+            let probe_active = false;
+            let _css_cull_pause = push_scroll_cull(None);
+            let css_cache_key = (!probe_active
+                && !node.cull_meta().pinned
+                && !(node.cull_meta().has_hover_display
+                    && has_any_hover_source(owner, self.namespace, cx)))
+            .then_some(node as *const Node as usize);
             let layout_element = react_css_layout::CssLayoutElement::new(
                 node.id,
                 container_spec,
                 node.style.clip,
+                css_cache_key,
                 layout_children,
             );
+            drop(_css_cull_pause);
             let element = element.child(layout_element);
             if let Some(pulse) = node.style.opacity_pulse.filter(|pulse| pulse.seconds > 0.) {
                 return element
@@ -3400,31 +3853,195 @@ impl Surface<'_> {
             return element.into_any_element();
         }
         #[cfg(any(test, feature = "render-probe"))]
+        let probe_active = super::bbox_probe::is_active();
+        #[cfg(not(any(test, feature = "render-probe")))]
+        let probe_active = false;
+        let _scroll_cull_guard = if probe_active
+            || cx.has_active_drag()
+            || self.show_portals
+            || node.portal
+            || node.anchored_menu
+            || node.zoom_scroll
+            || node.style.grid_columns.is_some()
+            || node.style.flex_wrap.as_deref() == Some("wrap")
+        {
+            Some(push_scroll_cull(None))
+        } else if let Some(handle) = presentation.scroll.as_ref().and_then(|s| s.handle) {
+            let scroll_bounds = handle.bounds();
+            let scroll_offset = handle.offset();
+            let scroll_root_ptr = node as *const Node as usize;
+            let viewport_width_q =
+                (f32::from(scroll_bounds.size.width) * 2.0).round().max(0.0) as u32;
+            let key = (owner.entity_id(), self.namespace, node.id);
+            SCROLL_CULL_CACHE.with(|cache| {
+                cache
+                    .borrow_mut()
+                    .sync(key, scroll_root_ptr, viewport_width_q);
+            });
+            let (keep_top, keep_bottom) =
+                if scroll_bounds.size.width > px(1.) && scroll_bounds.size.height > px(1.) {
+                    let vh = f32::from(scroll_bounds.size.height);
+                    let visible_top = -f32::from(scroll_offset.y);
+                    let visible_bottom = visible_top + vh;
+                    let overscan = vh.clamp(240.0, 600.0);
+                    (visible_top - overscan, visible_bottom + overscan)
+                } else {
+                    (f32::NEG_INFINITY, f32::INFINITY)
+                };
+            Some(push_scroll_cull(Some(ActiveScrollCull {
+                key,
+                scroll_root_ptr,
+                viewport_width_q,
+                handle: handle.clone(),
+                keep_top,
+                keep_bottom,
+            })))
+        } else {
+            None
+        };
+        let is_cullable_col = !probe_active
+            && node.svg.is_none()
+            && node.text.is_none()
+            && node.style.grid_columns.is_none()
+            && node.style.flex_wrap.as_deref() != Some("wrap")
+            && (node.style.flex_direction.as_deref() == Some("column")
+                || (node.style.flex_direction.is_none()
+                    && node.style.flex_none
+                    && node.style.full_width))
+            && children.len() >= 4;
+        let cull_ctx = if is_cullable_col {
+            current_scroll_cull()
+        } else {
+            None
+        };
+        let render_child = |child: &Arc<Node>| -> AnyElement {
+            if let Some(ctx) = &cull_ctx
+                && !matches!(child.style.position.as_deref(), Some("absolute" | "fixed"))
+                && child.style.flex_grow.is_none()
+                && !child.style.scroll
+                && !is_active_hover_source(child.id, owner, self.namespace, cx)
+            {
+                let meta = child.cull_meta();
+                if meta.subtree_nodes >= 3 && !meta.pinned {
+                    let child_ptr = Arc::as_ptr(child) as usize;
+                    let cached = SCROLL_CULL_CACHE.with(|cache| {
+                        let cache = cache.borrow();
+                        let entry = cache.entries.get(&ctx.key)?;
+                        if entry.scroll_root_ptr != ctx.scroll_root_ptr
+                            || entry.viewport_width_q != ctx.viewport_width_q
+                        {
+                            return None;
+                        }
+                        let m = entry.items.get(&child.id).copied()?;
+                        (m.node_ptr == child_ptr && m.height > 0.0).then_some(m)
+                    });
+                    if let Some(m) = cached
+                        && (m.content_y + m.height < ctx.keep_top || m.content_y > ctx.keep_bottom)
+                    {
+                        #[cfg(test)]
+                        SCROLL_CULLED_ITEMS.with(|c| c.set(c.get() + 1));
+                        return apply_box_margins(
+                            div().flex_none().w(px(m.width)).h(px(m.height)),
+                            &child.style,
+                        )
+                        .into_any_element();
+                    }
+                    let inner = self.render_on(child, owner, cx);
+                    return MeasureFlowItem {
+                        child: inner,
+                        key: ctx.key,
+                        scroll_root_ptr: ctx.scroll_root_ptr,
+                        viewport_width_q: ctx.viewport_width_q,
+                        child_id: child.id,
+                        node_ptr: child_ptr,
+                        handle: ctx.handle.clone(),
+                    }
+                    .into_any_element();
+                }
+            }
+            self.render_on(child, owner, cx)
+        };
+        let row_spacer_gap = row_auto_margin_spacer_gap(node, &children, owner, self.namespace, cx);
+        if row_spacer_gap.is_some() {
+            element = element.gap_x(px(0.));
+        }
+        #[cfg(any(test, feature = "render-probe"))]
         let rendered_children: Vec<AnyElement> = {
-            let _scroll_guard = if super::bbox_probe::is_active() && is_scrollable {
+            let _scroll_guard = if probe_active && is_scrollable {
                 Some(super::bbox_probe::enter_scrollable())
             } else {
                 None
             };
-            let _tab_guard = if super::bbox_probe::is_active()
-                && node.dom_role.as_deref() == Some("tab")
-            {
+            let _tab_guard = if probe_active && node.dom_role.as_deref() == Some("tab") {
                 Some(super::bbox_probe::enter_tab())
             } else {
                 None
             };
-            let out = children
-                .into_iter()
-                .map(|child| self.render_on(child, owner, cx))
-                .collect();
+            let declared_row_gap = if probe_active {
+                let in_flow_count = children
+                    .iter()
+                    .filter(|child| {
+                        !matches!(child.style.position.as_deref(), Some("absolute" | "fixed"))
+                            && !is_hidden_by_hover_display(child, owner, self.namespace, cx)
+                    })
+                    .count();
+                if in_flow_count >= 2 {
+                    declared_single_line_flex_row_gap(node)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            let mut seen_in_flow = node.svg.is_some() || node.text.is_some();
+            let mut out = Vec::with_capacity(children.len());
+            for child in children {
+                let hidden = is_hidden_by_hover_display(child, owner, self.namespace, cx);
+                if row_spacer_gap.is_some() && hidden {
+                    continue;
+                }
+                let is_in_flow =
+                    !matches!(child.style.position.as_deref(), Some("absolute" | "fixed"));
+                if let Some(gap_x) = row_spacer_gap
+                    && is_in_flow
+                {
+                    if seen_in_flow {
+                        out.push(div().w(px(gap_x)).flex_none().into_any_element());
+                    }
+                    seen_in_flow = true;
+                }
+                let flex_tag = declared_row_gap
+                    .filter(|_| {
+                        is_in_flow && !hidden && !has_negative_h_margin_or_h_inset(&child.style)
+                    })
+                    .map(|gap| (node.id, gap));
+                super::bbox_probe::set_pending_flex_row_item(flex_tag);
+                out.push(render_child(child));
+            }
             drop((_tab_guard, _scroll_guard));
             out
         };
         #[cfg(not(any(test, feature = "render-probe")))]
-        let rendered_children: Vec<AnyElement> = children
-            .into_iter()
-            .map(|child| self.render_on(child, owner, cx))
-            .collect();
+        let rendered_children: Vec<AnyElement> = if let Some(gap_x) = row_spacer_gap {
+            let mut seen_in_flow = node.svg.is_some() || node.text.is_some();
+            let mut out = Vec::with_capacity(children.len() * 2);
+            for child in children {
+                if is_hidden_by_hover_display(child, owner, self.namespace, cx) {
+                    continue;
+                }
+                if !matches!(child.style.position.as_deref(), Some("absolute" | "fixed")) {
+                    if seen_in_flow {
+                        out.push(div().w(px(gap_x)).flex_none().into_any_element());
+                    }
+                    seen_in_flow = true;
+                }
+                out.push(render_child(child));
+            }
+            out
+        } else {
+            children.into_iter().map(render_child).collect()
+        };
+        drop(_scroll_cull_guard);
         let element = element
             .children(node.text.iter().cloned())
             .children(rendered_children);
@@ -3788,17 +4405,34 @@ fn element_box_separates_native_input_chrome_from_outer_wrapper() {
     assert!(outer_style.margin.top.is_some());
 
     let inner_style = apply_box_chrome(div(), &node.style, true).style().clone();
-    assert_eq!(inner_style.size.height, Some(gpui::Length::Definite(px(32.).into())));
-    assert_eq!(inner_style.padding.right, Some(gpui::DefiniteLength::Absolute(gpui::AbsoluteLength::Pixels(px(40.)))));
-    assert_eq!(inner_style.corner_radii.top_left, Some(gpui::AbsoluteLength::Pixels(px(12.))));
-    assert_eq!(inner_style.border_widths.top, Some(gpui::AbsoluteLength::Pixels(px(0.5))));
+    assert_eq!(
+        inner_style.size.height,
+        Some(gpui::Length::Definite(px(32.).into()))
+    );
+    assert_eq!(
+        inner_style.padding.right,
+        Some(gpui::DefiniteLength::Absolute(
+            gpui::AbsoluteLength::Pixels(px(40.))
+        ))
+    );
+    assert_eq!(
+        inner_style.corner_radii.top_left,
+        Some(gpui::AbsoluteLength::Pixels(px(12.)))
+    );
+    assert_eq!(
+        inner_style.border_widths.top,
+        Some(gpui::AbsoluteLength::Pixels(px(0.5)))
+    );
     assert!(inner_style.background.is_some());
 
     // Borderless inline inputs clear rok_ui's default border.
     node.style.border_width = Some(0.);
     node.style.border_color = None;
     let borderless_style = apply_box_chrome(div(), &node.style, true).style().clone();
-    assert_eq!(borderless_style.border_widths.top, Some(gpui::AbsoluteLength::Pixels(px(0.))));
+    assert_eq!(
+        borderless_style.border_widths.top,
+        Some(gpui::AbsoluteLength::Pixels(px(0.)))
+    );
 }
 
 #[cfg(test)]
@@ -3825,4 +4459,483 @@ fn virtual_list_node_deserializes_and_syncs_state() {
     assert_eq!(updated.item_count(), 5);
     lists.retain_only(&HashSet::new());
     assert_eq!(lists.states.len(), 0);
+}
+
+#[cfg(test)]
+#[test]
+fn flex_row_gap_helpers_match_single_line_rows_and_negative_offsets() {
+    let row: Node = serde_json::from_value(serde_json::json!({
+        "id": 22,
+        "role": "button",
+        "style": { "flexDirection": "row", "gap": 6.0 },
+        "children": [],
+        "events": ["click"]
+    }))
+    .unwrap();
+    assert_eq!(declared_single_line_flex_row_gap(&row), Some(6.0));
+
+    let col: Node = serde_json::from_value(serde_json::json!({
+        "id": 23,
+        "style": { "flexDirection": "column", "gap": 6.0 },
+        "children": [],
+        "events": []
+    }))
+    .unwrap();
+    assert_eq!(declared_single_line_flex_row_gap(&col), None);
+
+    let wrapped: Node = serde_json::from_value(serde_json::json!({
+        "id": 24,
+        "style": { "flexDirection": "row", "flexWrap": "wrap", "gap": 6.0 },
+        "children": [],
+        "events": []
+    }))
+    .unwrap();
+    assert_eq!(declared_single_line_flex_row_gap(&wrapped), None);
+
+    let css_row: Node = serde_json::from_value(serde_json::json!({
+        "id": 25,
+        "style": {
+            "cssLayout": {
+                "display": "flex",
+                "flexDirection": "row",
+                "width": { "kind": "calc", "percent": 1.0, "px": -16.0 },
+                "gapColumn": { "kind": "px", "value": 8.0 }
+            }
+        },
+        "children": [
+            { "id": 26, "tag": "div", "style": {}, "children": [], "events": [] },
+            { "id": 27, "tag": "div", "style": {}, "children": [], "events": [] }
+        ],
+        "events": []
+    }))
+    .unwrap();
+    assert_eq!(declared_single_line_flex_row_gap(&css_row), Some(8.0));
+
+    let neg_margin: Style = serde_json::from_value(serde_json::json!({
+        "marginLeft": -4.0
+    }))
+    .unwrap();
+    assert!(has_negative_h_margin_or_h_inset(&neg_margin));
+
+    let inset_left: Style = serde_json::from_value(serde_json::json!({
+        "left": 2.0
+    }))
+    .unwrap();
+    assert!(has_negative_h_margin_or_h_inset(&inset_left));
+
+    let plain: Style = serde_json::from_value(serde_json::json!({
+        "marginLeftAuto": true
+    }))
+    .unwrap();
+    assert!(!has_negative_h_margin_or_h_inset(&plain));
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a hidden GPUI window"]
+fn flex_row_gap_preserved_with_auto_margin_and_bbox_tags() {
+    use gpui::{AnyWindowHandle, WindowBounds, WindowOptions};
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&workspace).unwrap();
+
+    struct ProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+    }
+    impl Render for ProbeView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let owner = self.host.clone();
+            let tree = &self.tree;
+            let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+            let present = |_: &Node| Presentation::default();
+            div().size_full().child({
+                let host_cx: &App = cx;
+                Surface {
+                    namespace: "react-workspace",
+                    show_portals: false,
+                    inline_text: false,
+                    omit_native_slot: None,
+                    markdown: None,
+                    present: &present,
+                    on_event,
+                }
+                .render_on(tree, &owner, host_cx)
+            })
+        }
+    }
+
+    let (send, received) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::new(point(px(24.), px(24.)), size(px(400.), px(200.)));
+            let tree: Node = serde_json::from_value(json!({
+                "id": 1, "tag": "div", "events": [],
+                "style": { "flexDirection": "column", "width": 260.0 },
+                "children": [
+                    {
+                        "id": 22, "role": "button", "label": "插件", "events": ["click"],
+                        "style": {
+                            "flexDirection": "row", "alignItems": "center",
+                            "gap": 6.0, "width": 258.0, "height": 32.0,
+                            "paddingLeft": 8.0, "paddingRight": 8.0
+                        },
+                        "children": [
+                            { "id": 17, "tag": "svg", "svg": "<svg viewBox=\"0 0 16 16\"></svg>",
+                              "style": { "width": 16.0, "height": 16.0, "flexNone": true },
+                              "children": [], "events": [] },
+                            { "id": 18, "tag": "span", "text": "插件",
+                              "style": { "flexNone": true },
+                              "children": [], "events": [] },
+                            { "id": 21, "tag": "span",
+                              "style": { "marginLeftAuto": true, "width": 12.0, "height": 12.0, "flexNone": true },
+                              "children": [], "events": [] }
+                        ]
+                    },
+                    {
+                        "id": 30, "role": "button", "label": "绝对定位忽略", "events": ["click"],
+                        "style": {
+                            "flexDirection": "row", "alignItems": "center",
+                            "gap": 6.0, "width": 258.0, "height": 32.0,
+                            "position": "relative"
+                        },
+                        "children": [
+                            { "id": 31, "tag": "svg", "svg": "<svg viewBox=\"0 0 16 16\"></svg>",
+                              "style": { "width": 16.0, "height": 16.0, "flexNone": true },
+                              "children": [], "events": [] },
+                            { "id": 32, "tag": "span", "text": "普通",
+                              "style": { "flexNone": true },
+                              "children": [], "events": [] },
+                            { "id": 33, "tag": "span",
+                              "style": { "position": "absolute", "right": 0.0, "marginLeftAuto": true, "width": 10.0, "height": 10.0 },
+                              "children": [], "events": [] }
+                        ]
+                    },
+                    {
+                        "id": 40, "role": "button", "label": "窄宽不双算", "events": ["click"],
+                        "style": {
+                            "flexDirection": "row", "alignItems": "center",
+                            "gap": 6.0, "width": 60.0, "height": 32.0
+                        },
+                        "children": [
+                            { "id": 41, "tag": "div",
+                              "style": { "width": 30.0, "height": 16.0 },
+                              "children": [], "events": [] },
+                            { "id": 42, "tag": "div",
+                              "style": { "width": 30.0, "height": 16.0, "marginLeftAuto": true },
+                              "children": [], "events": [] }
+                        ]
+                    }
+                ]
+            }))
+            .unwrap();
+            let host = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |_, cx| cx.new(|_| ProbeView { host: host.clone(), tree }),
+                )
+                .expect("open hidden window");
+            let handle: AnyWindowHandle = window.into();
+            super::bbox_probe::begin_capture();
+            handle.update(app, |_, window, cx| { window.draw(cx).clear(); }).unwrap();
+            let snap = super::bbox_probe::finish_capture("flex-gap-test", size(px(400.), px(200.)), 1.0);
+            let _ = send.send(snap);
+            app.quit();
+        });
+    let snap = received.recv().unwrap();
+    let by_id = |id: u32| {
+        snap.boxes
+            .iter()
+            .find(|b| b.source.node_id == Some(id))
+            .unwrap_or_else(|| panic!("missing box for node_id={id}: {:?}", snap.boxes))
+    };
+    let icon = by_id(17);
+    let label = by_id(18);
+    let trailing = by_id(21);
+    assert_eq!(icon.source.flex_parent_id, Some(22));
+    assert_eq!(icon.source.flex_row_gap, Some(6.0));
+    assert_eq!(label.source.flex_parent_id, Some(22));
+    assert_eq!(label.source.flex_row_gap, Some(6.0));
+    let actual_gap = label.rect.x - (icon.rect.x + icon.rect.width);
+    assert!(
+        (actual_gap - 6.0).abs() <= 0.5,
+        "expected ~6px gap between icon and label, got {actual_gap} (icon={:?}, label={:?})",
+        icon.rect,
+        label.rect
+    );
+    assert!(
+        trailing.rect.x > label.rect.x + label.rect.width + 100.0,
+        "expected auto-margin trailing pushed right, got trailing={:?}, label={:?}",
+        trailing.rect,
+        label.rect
+    );
+
+    // Narrow row (free_space <= 0): spacer stays 6px and does not double-apply.
+    let n1 = by_id(41);
+    let n2 = by_id(42);
+    let narrow_gap = n2.rect.x - (n1.rect.x + n1.rect.width);
+    assert!(
+        (narrow_gap - 6.0).abs() <= 0.5,
+        "expected ~6px gap in narrow row, got {narrow_gap} (n1={:?}, n2={:?})",
+        n1.rect,
+        n2.rect
+    );
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a hidden GPUI window"]
+fn scroll_culling_preserves_geometry_and_skips_offscreen_subtrees() {
+    use gpui::{AnyWindowHandle, WindowBounds, WindowOptions};
+    clear_scroll_cull_cache();
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&workspace).unwrap();
+
+    let mut next_id: u32 = 10;
+    let mut alloc = || {
+        let id = next_id;
+        next_id += 1;
+        id
+    };
+    let make_card = |idx: usize, alloc: &mut dyn FnMut() -> u32| {
+        let card_id = alloc();
+        let icon_id = alloc();
+        let body_id = alloc();
+        let title_id = alloc();
+        let desc_id = alloc();
+        let btn_id = alloc();
+        json!({
+            "id": card_id, "tag": "li", "events": [],
+            "style": {
+                "flexDirection": "row", "alignItems": "center", "gap": 14.0,
+                "padding": [12.0, 16.0], "margin": [0.0, -8.0], "radius": 12.0,
+                "fullWidth": true, "minHeight": 72.0
+            },
+            "children": [
+                { "id": icon_id, "tag": "div", "events": [],
+                  "style": { "width": 48.0, "height": 48.0, "flexNone": true, "radius": 10.0 },
+                  "children": [] },
+                { "id": body_id, "tag": "div", "events": [],
+                  "style": { "flexDirection": "column", "flexGrow": 1.0, "minWidth": 0.0, "gap": 4.0 },
+                  "children": [
+                      { "id": title_id, "tag": "div", "text": format!("插件卡片 #{idx}"),
+                        "style": { "fontSize": 14.0 }, "children": [], "events": [] },
+                      { "id": desc_id, "tag": "div", "text": "用于验证长列表滚动视口裁剪与高度保持的示例描述文字。",
+                        "style": { "fontSize": 12.0 }, "children": [], "events": [] }
+                  ] },
+                { "id": btn_id, "role": "button", "label": "配置", "text": "配置",
+                  "style": { "width": 56.0, "height": 28.0, "flexNone": true },
+                  "children": [], "events": ["click"] }
+            ]
+        })
+    };
+    let mut sections = Vec::new();
+    let mut first_card_id = 0u32;
+    for s in 0..3 {
+        let mut cards = Vec::new();
+        for c in 0..25 {
+            let card = make_card(s * 25 + c, &mut alloc);
+            if s == 0 && c == 0 {
+                first_card_id = card["id"].as_u64().unwrap() as u32;
+            }
+            cards.push(card);
+        }
+        sections.push(json!({
+            "id": alloc(), "tag": "section", "events": [],
+            "style": { "flexDirection": "column", "fullWidth": true, "gap": 8.0 },
+            "children": cards
+        }));
+    }
+    let tree: Node = serde_json::from_value(json!({
+        "id": 1, "tag": "div", "events": [],
+        "style": {
+            "flexDirection": "column", "fullWidth": true, "heightFraction": 1.0,
+            "minHeight": 0.0, "scroll": true, "gap": 24.0, "padding": [16.0, 24.0]
+        },
+        "children": sections
+    }))
+    .unwrap();
+
+    struct ScrollProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+        scroll: ScrollHandle,
+        width: f32,
+        first_card_id: u32,
+        first_card_probe: ScrollHandle,
+    }
+    impl Render for ScrollProbeView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let owner = self.host.clone();
+            let tree = &self.tree;
+            let scroll = &self.scroll;
+            let first_card_id = self.first_card_id;
+            let first_card_probe = &self.first_card_probe;
+            let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+            let present = |node: &Node| Presentation {
+                scroll: (node.id == 1).then_some(Scroll {
+                    handle: Some(scroll),
+                    max_height: None,
+                    shrink: true,
+                }),
+                bounds_probe: (node.id == first_card_id).then_some(first_card_probe),
+                ..Default::default()
+            };
+            div()
+                .w(px(self.width))
+                .h(px(600.))
+                .flex()
+                .flex_col()
+                .child({
+                    let host_cx: &App = cx;
+                    Surface {
+                        namespace: "react-workspace",
+                        show_portals: false,
+                        inline_text: false,
+                        omit_native_slot: None,
+                        markdown: None,
+                        present: &present,
+                        on_event,
+                    }
+                    .render_on(tree, &owner, host_cx)
+                })
+        }
+    }
+
+    let (send, received) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::new(point(px(0.), px(0.)), size(px(900.), px(600.)));
+            let host = app
+                .new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+            let scroll = ScrollHandle::new();
+            let first_card_probe = ScrollHandle::new();
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |_, cx| {
+                        cx.new(|_| ScrollProbeView {
+                            host: host.clone(),
+                            tree,
+                            scroll: scroll.clone(),
+                            width: 900.0,
+                            first_card_id,
+                            first_card_probe: first_card_probe.clone(),
+                        })
+                    },
+                )
+                .expect("open hidden window");
+            let handle: AnyWindowHandle = window.into();
+
+            // Frame 0: establishes scroll viewport bounds. Frame 1: records real card heights.
+            handle
+                .update(app, |_, w, cx| {
+                    w.draw(cx).clear();
+                })
+                .unwrap();
+            handle
+                .update(app, |_, w, cx| {
+                    w.draw(cx).clear();
+                })
+                .unwrap();
+            let max_h_initial = f32::from(scroll.max_offset().height);
+            let card0_initial = first_card_probe.bounds();
+
+            // Scroll to middle and draw 10 frames while measuring average time.
+            SCROLL_CULLED_ITEMS.with(|c| c.set(0));
+            SCROLL_PAINT_SKIPPED_ITEMS.with(|c| c.set(0));
+            scroll.set_offset(point(px(0.), px(-2400.)));
+            let t0 = std::time::Instant::now();
+            for _ in 0..10 {
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+            }
+            let avg_ms = t0.elapsed().as_secs_f64() * 1000.0 / 10.0;
+            let culled = SCROLL_CULLED_ITEMS.with(|c| c.get());
+            let paint_skipped = SCROLL_PAINT_SKIPPED_ITEMS.with(|c| c.get());
+            let max_h_scrolled = f32::from(scroll.max_offset().height);
+
+            // Scroll back to top and verify first card returns to its original bounds.
+            scroll.set_offset(point(px(0.), px(0.)));
+            handle
+                .update(app, |_, w, cx| {
+                    w.draw(cx).clear();
+                })
+                .unwrap();
+            let card0_returned = first_card_probe.bounds();
+
+            // Resize width -> cache invalidates and recomputes cleanly.
+            window
+                .update(app, |view, _, _| {
+                    view.width = 680.0;
+                })
+                .unwrap();
+            handle
+                .update(app, |_, w, cx| {
+                    w.draw(cx).clear();
+                })
+                .unwrap();
+            let resized_card_w = f32::from(first_card_probe.bounds().size.width);
+
+            let _ = send.send((
+                max_h_initial,
+                max_h_scrolled,
+                culled,
+                paint_skipped,
+                avg_ms,
+                card0_initial,
+                card0_returned,
+                resized_card_w,
+            ));
+            app.quit();
+        });
+    let (h1, h2, culled, paint_skipped, avg_ms, c0_init, c0_ret, resized_w) =
+        received.recv().unwrap();
+    eprintln!(
+        "scroll_culling benchmark: max_h={h1:.1}->{h2:.1}, culled={culled}, paint_skipped={paint_skipped}, avg_frame_ms={avg_ms:.2}, resized_card_w={resized_w:.1}"
+    );
+    assert!(h1 > 3000.0, "expected tall scrollable list, got max_h={h1}");
+    assert!(
+        (h1 - h2).abs() <= 0.5,
+        "scroll max_offset height drifted during culling: {h1} vs {h2}"
+    );
+    assert!(
+        culled > 40,
+        "expected > 40 culled off-screen items across 10 frames, got {culled}"
+    );
+    assert!(
+        (f32::from(c0_init.origin.y) - f32::from(c0_ret.origin.y)).abs() <= 0.5
+            && (f32::from(c0_init.size.height) - f32::from(c0_ret.size.height)).abs() <= 0.5,
+        "first card bounds changed after scroll round-trip: {c0_init:?} vs {c0_ret:?}"
+    );
+    assert!(
+        (resized_w - f32::from(c0_init.size.width) + 220.0).abs() <= 2.0,
+        "expected card width to shrink by ~220px on resize: {:?} -> {resized_w}",
+        c0_init.size.width
+    );
 }

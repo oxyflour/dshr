@@ -130,7 +130,8 @@ impl Conversation {
                 if (invoke.service.as_str(), invoke.method.as_str())
                     == ("approval", "decision") =>
             {
-                let Ok(decision) = serde_json::from_value::<Decision>(invoke.params["decision"].clone())
+                let Ok(decision) =
+                    serde_json::from_value::<Decision>(invoke.params["decision"].clone())
                 else {
                     return;
                 };
@@ -199,12 +200,11 @@ impl Conversation {
                         ..Presentation::default()
                     },
                     on_event: Rc::new(move |this, id, event, window, cx| match event {
-                        Event::Click => this.react_approval.client.event(
-                            serial,
-                            id,
-                            "click",
-                            Value::Null,
-                        ),
+                        Event::Click => {
+                            this.react_approval
+                                .client
+                                .event(serial, id, "click", Value::Null)
+                        }
                         Event::Key(key) => this.approval_key(serial, id, key, window, cx),
                         _ => {}
                     }),

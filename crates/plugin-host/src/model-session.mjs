@@ -12,7 +12,7 @@ function createModelSession(credential) {
     let environment = launch.createLaunchEnvironmentSnapshot([{ source: 'process', values }]);
     if (desktop) {
       const manifest = require(resolve(process.argv[1], '../package.json'));
-      if (manifest.version !== dsh || manifest.dshBuildCommit !== '644b8bfaad077cfdef8e12e9a99185faddc444bc') {
+      if (manifest.version !== dsh || manifest.dshBuildCommit !== '2166715e06e8545311716ac63f070f8ee8edcb19') {
         throw Error('The model worker requires the locked Desktop release');
       }
       const { loadLayeredEnv } = await import(locked('dsh-app-boot'));

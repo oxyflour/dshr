@@ -19,7 +19,7 @@ async function bootOriginal({ evaluate, eventually }, pilot) {
   const files = inspectDesktopArchive(join(dirname(executable), 'resources', 'app.asar'), archive => {
     if (pilot) {
       const release = readDesktopRelease(archive);
-      assert.equal(release.desktop.version, '0.3.0-rc.1', 'app.asar does not match the locked 0.3.0-rc.1 desktop release');
+      assert.equal(release.desktop.version, '0.3.0-rc.5', 'app.asar does not match the locked 0.3.0-rc.5 desktop release');
       pilot.baseline = release;
     }
     const read = path => archive.readText('dsh/node_modules/@deepseek-ai/dsh-' + path);

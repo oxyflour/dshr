@@ -2479,12 +2479,9 @@ mod permission_tests {
         let perms = session.permissions()?;
         assert!(perms.sandbox_mode() == SandboxMode::FullAccess);
         assert!(perms.policy == Some(ApprovalPolicy::Never));
-        assert!(
-            session
-                .events()
-                .iter()
-                .any(|e| e["type"] == "command/done" && e["data"]["text"] == "preset danger-full-access")
-        );
+        assert!(session.events().iter().any(
+            |e| e["type"] == "command/done" && e["data"]["text"] == "preset danger-full-access"
+        ));
         Ok(())
     }
 }

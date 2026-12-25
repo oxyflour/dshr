@@ -260,7 +260,12 @@ impl CodeHighlights {
         digest: [u8; 32],
         display: bool,
     ) -> Option<Arc<CodeContent>> {
-        self.get_or_request(tex, digest, ContentKind::Math { display }, MAX_FORMULA_BYTES)
+        self.get_or_request(
+            tex,
+            digest,
+            ContentKind::Math { display },
+            MAX_FORMULA_BYTES,
+        )
     }
 
     fn get_or_request(
