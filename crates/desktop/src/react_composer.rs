@@ -446,6 +446,29 @@ impl Conversation {
         self.react_composer.apply_tree(None, cx);
         self.react_composer.drops.clear();
         self.set_hosted_placeholder(None, cx);
+        if !self.closing
+            && let Some(delay) = self.react_composer.client.next_recovery_delay()
+        {
+            cx.spawn(async move |view, cx| {
+                cx.background_executor().timer(delay).await;
+                let _ = view.update(cx, |this, cx| {
+                    if !this.closing && this.react_composer.client.error.is_some() {
+                        this.react_composer.client.error = None;
+                        this.react_composer.client.worker = None;
+                        this.react_composer.selection = None;
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+    }
+
+    pub(super) fn retry_composer_client(&mut self, cx: &mut Context<Self>) {
+        self.react_composer.client.reset_for_retry();
+        self.react_composer.selection = None;
+        self.react_composer.tree = None;
+        cx.notify();
     }
 
     fn set_hosted_placeholder(&mut self, placeholder: Option<&str>, cx: &mut Context<Self>) {
@@ -471,6 +494,7 @@ impl Conversation {
         }
         match envelope.frame {
             ProtocolFrame::Frame { tree, .. } => {
+                self.react_composer.client.note_healthy();
                 let tree = tree.map(|node| *node);
                 self.set_hosted_placeholder(
                     tree.as_ref()

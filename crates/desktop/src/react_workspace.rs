@@ -450,6 +450,8 @@ pub(super) struct ReactWorkspace {
     #[cfg(test)]
     layout_probes: HashMap<u32, PopupAnchor>,
     #[cfg(test)]
+    input_field_probes: HashMap<u32, PopupAnchor>,
+    #[cfg(test)]
     hover_probes: HashMap<u32, Rc<std::cell::Cell<bool>>>,
     reveal: Option<u32>,
     search: Option<(u64, Cancellation)>,
@@ -556,6 +558,8 @@ impl ReactWorkspace {
             menu_scrolls: MenuScrolls::default(),
             #[cfg(test)]
             layout_probes: HashMap::new(),
+            #[cfg(test)]
+            input_field_probes: HashMap::new(),
             #[cfg(test)]
             hover_probes: HashMap::new(),
             reveal: None,
@@ -1738,6 +1742,28 @@ impl Conversation {
         if self.archive_confirm.take().is_some() || rename {
             self.status = Some("工作区弹窗无法显示。".into());
         }
+        if !self.closing
+            && let Some(delay) = self.react_workspace.client.next_recovery_delay()
+        {
+            cx.spawn(async move |view, cx| {
+                cx.background_executor().timer(delay).await;
+                let _ = view.update(cx, |this, cx| {
+                    if !this.closing && this.react_workspace.client.error.is_some() {
+                        this.react_workspace.client.error = None;
+                        this.react_workspace.client.worker = None;
+                        this.react_workspace.dark = None;
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        cx.notify();
+    }
+
+    pub(super) fn retry_workspace_client(&mut self, cx: &mut Context<Self>) {
+        self.react_workspace.client.reset_for_retry();
+        self.react_workspace.dark = None;
         cx.notify();
     }
 
@@ -1934,6 +1960,7 @@ impl Conversation {
         let client = &mut self.react_workspace;
         match envelope.frame {
             ProtocolFrame::Frame { tree, .. } => {
+                client.client.note_healthy();
                 client.tree_patch.clear();
                 self.apply_workspace_tree(tree.map(|node| std::sync::Arc::new(*node)), cx);
             }
@@ -1943,6 +1970,7 @@ impl Conversation {
                 upsert,
                 remove,
             } => {
+                client.client.note_healthy();
                 let tree = client.tree_patch.apply(root, reset, upsert, remove);
                 self.apply_workspace_tree(tree, cx);
             }
@@ -2775,8 +2803,7 @@ impl Conversation {
                 }
                 "history" => {
                     self.embedded_sidebar
-                        .read(cx)
-                        .history(direction.unwrap_or(0));
+                        .update(cx, |v, _| v.history(direction.unwrap_or(0)));
                 }
                 _ => {}
             },
@@ -3850,7 +3877,40 @@ impl Conversation {
     }
 
     pub(super) fn react_sidebar_navigation(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.left_sidebar_seat(LEFT_SIDEBAR_NAVIGATION)?;
+        let Some(node) = self.left_sidebar_seat(LEFT_SIDEBAR_NAVIGATION) else {
+            let error = self.react_workspace.client.error.as_deref()?;
+            let summary = error.lines().next().unwrap_or(error);
+            let colors = &cx.theme().colors;
+            return Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .p_3()
+                    .gap_2()
+                    .text_sm()
+                    .text_color(colors.muted_foreground)
+                    .child(format!("工作区界面加载失败 · {summary}"))
+                    .child(
+                        div()
+                            .id("retry-workspace-client")
+                            .px_2()
+                            .py_1()
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(colors.border)
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.retry_workspace_client(cx);
+                            }))
+                            .child("重新加载界面"),
+                    )
+                    .into_any_element(),
+            );
+        };
         Some(
             div()
                 .flex()
@@ -4308,6 +4368,151 @@ impl Conversation {
         })
     }
 
+    #[cfg(test)]
+    pub(super) fn workspace_tree_ready(&self) -> bool {
+        self.react_workspace.tree.is_some()
+    }
+
+    #[cfg(test)]
+    pub(super) fn find_hosted_browser_input(&self) -> Option<(u32, String)> {
+        self.react_workspace.tree.as_ref().and_then(|root| {
+            root.find(|node| {
+                node.input.as_ref().is_some_and(|i| {
+                    i.placeholder == "输入 HTTP(S) 地址"
+                        || node.label.as_deref() == Some("输入 HTTP(S) 地址")
+                })
+            })
+            .map(|node| {
+                (
+                    node.id,
+                    node.input
+                        .as_ref()
+                        .map(|i| i.value.clone())
+                        .unwrap_or_default(),
+                )
+            })
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn send_workspace_event_for_test(&self, id: u32, event: &str, fields: Value) {
+        self.react_workspace.event(id, event, fields);
+    }
+
+    #[cfg(test)]
+    pub(super) fn browser_loading_placeholder_visible(&self) -> bool {
+        self.react_workspace.tree.as_ref().is_some_and(|root| {
+            root.find(|node| node.seat.as_deref() == Some("sidebar.right"))
+                .is_some_and(|right| {
+                    right
+                        .find(|node| node.text.as_deref() == Some("正在打开…"))
+                        .is_some()
+                })
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn browser_input_ancestor_ids(&self, target_id: u32) -> Vec<(u32, String)> {
+        fn describe(node: &Node, prefix: &str) -> String {
+            format!(
+                "{prefix}seat={:?} slot={:?} role={:?} label={:?} children={} {}",
+                node.seat,
+                node.native_slot,
+                node.dom_role,
+                node.label,
+                node.children.len(),
+                node.style.debug_layout_summary()
+            )
+        }
+        fn walk<'a>(node: &'a Node, target_id: u32, path: &mut Vec<&'a Node>) -> bool {
+            path.push(node);
+            if node.id == target_id {
+                return true;
+            }
+            for child in &node.children {
+                if walk(child, target_id, path) {
+                    return true;
+                }
+            }
+            path.pop();
+            false
+        }
+        let mut raw_path = Vec::new();
+        let mut out = Vec::new();
+        if let Some(root) = self.react_workspace.tree.as_ref() {
+            let start = root
+                .find(|node| node.seat.as_deref() == Some("sidebar.right"))
+                .unwrap_or(root);
+            walk(start, target_id, &mut raw_path);
+            for node in &raw_path {
+                out.push((node.id, describe(node, "")));
+            }
+            // Also include all direct children of `<form>` (grandparent of input) and `.bZwPEG_root` (great-grandparent).
+            if raw_path.len() >= 3 {
+                let form = raw_path[raw_path.len() - 3];
+                for child in &form.children {
+                    if !out.iter().any(|(id, _)| *id == child.id) {
+                        out.push((child.id, describe(child, "form-child ")));
+                    }
+                }
+            }
+            if raw_path.len() >= 4 {
+                let browser_root = raw_path[raw_path.len() - 4];
+                for child in &browser_root.children {
+                    if !out.iter().any(|(id, _)| *id == child.id) {
+                        out.push((child.id, describe(child, "root-child ")));
+                    }
+                    for grand in &child.children {
+                        if grand.native_slot.as_deref() == Some("sidebar-browser")
+                            && !out.iter().any(|(id, _)| *id == grand.id)
+                        {
+                            out.push((grand.id, describe(grand, "viewport ")));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[cfg(test)]
+    pub(super) fn probe_input_field_bounds(
+        &mut self,
+        id: u32,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Bounds<Pixels>> {
+        let is_new = !self.react_workspace.input_field_probes.contains_key(&id);
+        let probe = self
+            .react_workspace
+            .input_field_probes
+            .entry(id)
+            .or_default()
+            .clone();
+        if is_new {
+            cx.notify();
+        }
+        probe.get()
+    }
+
+    #[cfg(test)]
+    pub(super) fn probe_node_bounds(
+        &mut self,
+        id: u32,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Bounds<Pixels>> {
+        let is_new = !self.react_workspace.layout_probes.contains_key(&id);
+        let probe = self
+            .react_workspace
+            .layout_probes
+            .entry(id)
+            .or_default()
+            .clone();
+        if is_new {
+            cx.notify();
+        }
+        probe.get()
+    }
+
     fn render_workspace_surface(
         &self,
         node: &Node,
@@ -4345,9 +4550,13 @@ impl Conversation {
                     Some("sidebar-terminal") => self.render_terminal_leaf(node.id, cx),
                     Some("sidebar-browser") => Some(
                         div()
+                            .flex()
+                            .flex_col()
+                            .w_full()
+                            .h_full()
                             .flex_1()
                             .min_h_0()
-                            .w_full()
+                            .min_w_0()
                             .child(self.embedded_sidebar.clone())
                             .into_any_element(),
                     ),
@@ -4404,6 +4613,8 @@ impl Conversation {
                     anchor,
                     #[cfg(test)]
                     hover_probe: client.hover_probes.get(&node.id).cloned(),
+                    #[cfg(test)]
+                    input_field_probe: client.input_field_probes.get(&node.id).cloned(),
                     scroll: node.style.scroll.then_some(Scroll {
                         handle: if portal {
                             client

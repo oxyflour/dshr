@@ -214,6 +214,38 @@ pub(super) fn search_files_in_root(
     Ok((matches, truncated))
 }
 
+pub(super) fn normalize_browser_url(raw: &str) -> Result<url::Url, &'static str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("请输入 HTTP 或 HTTPS 地址");
+    }
+    if trimmed.len() > 16384 {
+        return Err("网址过长");
+    }
+    let has_scheme = trimmed.split_once(':').is_some_and(|(scheme, rest)| {
+        !scheme.is_empty()
+            && scheme.as_bytes()[0].is_ascii_alphabetic()
+            && scheme
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+            && !rest.chars().next().is_some_and(|c| c.is_ascii_digit())
+    });
+    let candidate = if has_scheme {
+        trimmed.to_owned()
+    } else {
+        format!("https://{trimmed}")
+    };
+    let parsed =
+        url::Url::parse(&candidate).map_err(|_| "网址格式无效，请输入有效的 HTTP 或 HTTPS 地址")?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("不支持包含用户名或密码的网址");
+    }
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err("仅支持 HTTP 或 HTTPS 网页地址");
+    }
+    Ok(parsed)
+}
+
 pub(super) fn search_files(
     home: &Path,
     root: &Path,
@@ -579,7 +611,9 @@ impl Conversation {
                 cx.notify();
                 return;
             }
-            let panel = self.workspace_panel.as_mut().unwrap();
+            let Some(panel) = self.workspace_panel.as_mut() else {
+                return;
+            };
             self.embedded_sidebar.update(cx, |v, _| v.hide(false));
             panel.observer = None;
             panel.catalog = None;
@@ -614,7 +648,9 @@ impl Conversation {
         if let Some(service) = &self.terminal_service {
             let _ = service.requests.try_send(Request(owner, Action::Hide));
         }
-        let p = self.workspace_panel.as_mut().unwrap();
+        let Some(p) = self.workspace_panel.as_mut() else {
+            return;
+        };
         p.observer = None;
         p.terminal = None;
         p.catalog = None;
@@ -668,7 +704,9 @@ impl Conversation {
         let Some(owner) = self.terminal_selection() else {
             return Err("当前会话不可用".into());
         };
-        let panel = self.workspace_panel.as_mut().unwrap();
+        let Some(panel) = self.workspace_panel.as_mut() else {
+            return Err("无法打开工作区侧栏".into());
+        };
         if panel.terminal.is_none() {
             panel.terminal = Some(Terminal {
                 focus: cx.focus_handle(),
@@ -765,6 +803,7 @@ impl Conversation {
             serde_json::json!({
                 "url": p.search.read(cx).text().to_string(),
                 "browsing": p.browsing,
+                "error": p.error.clone().or_else(|| self.embedded_sidebar.read(cx).error_text()),
             })
         });
         Some(serde_json::json!({
@@ -1022,22 +1061,33 @@ impl Conversation {
     }
 
     pub(super) fn navigate_browser_url(&mut self, raw: &str, cx: &mut Context<Self>) {
-        if let Some(p) = self.workspace_panel.as_mut().filter(|p| p.web) {
-            p.search
-                .update(cx, |state, cx| state.set_text(raw.to_owned(), cx));
-            if let Some(url) = url::Url::parse(raw.trim())
-                .ok()
-                .filter(crate::web_compat::external)
-            {
+        if self.workspace_panel.is_none() && !self.open_embedded_sidebar(cx) {
+            return;
+        }
+        if let Some(p) = self.workspace_panel.as_ref()
+            && !p.web
+        {
+            self.open_browser_mode(cx);
+        }
+        let Some(p) = self.workspace_panel.as_mut().filter(|p| p.web) else {
+            return;
+        };
+        p.search
+            .update(cx, |state, cx| state.set_text(raw.to_owned(), cx));
+        match normalize_browser_url(raw) {
+            Ok(url) => {
                 p.browsing = true;
                 p.error = None;
                 self.embedded_sidebar
                     .update(cx, |v, cx| v.navigate(url, cx));
-            } else {
-                p.error = Some("请输入完整的 HTTP 或 HTTPS 地址".into());
             }
-            cx.notify();
+            Err(message) => {
+                p.error = Some(message.into());
+                self.embedded_sidebar
+                    .update(cx, |v, cx| v.set_error(message.into(), cx));
+            }
         }
+        cx.notify();
     }
 
     pub(super) fn terminal_action_current(&mut self, action: Action, cx: &mut Context<Self>) {
@@ -1144,6 +1194,35 @@ mod tests {
         let err = resolve_relative_folder(root_dir.path(), outside.path()).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
         Ok(())
+    }
+
+    #[test]
+    fn normalize_browser_url_handles_bare_hosts_and_rejects_unsafe_inputs() {
+        assert_eq!(
+            normalize_browser_url("baidu.com").unwrap().as_str(),
+            "https://baidu.com/"
+        );
+        assert_eq!(
+            normalize_browser_url("http://127.0.0.1:8080/test")
+                .unwrap()
+                .as_str(),
+            "http://127.0.0.1:8080/test"
+        );
+        assert_eq!(
+            normalize_browser_url("127.0.0.1:8080").unwrap().as_str(),
+            "https://127.0.0.1:8080/"
+        );
+        for bad in [
+            "",
+            "   ",
+            "not a url",
+            "javascript:alert(1)",
+            "file:///C:/Windows/win.ini",
+            "data:text/html,hi",
+            "https://user:pass@example.com/",
+        ] {
+            assert!(normalize_browser_url(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
@@ -1382,4 +1461,435 @@ pub(super) async fn exercise(
         .unwrap();
     let _ = finished.recv().await;
     Ok(())
+}
+
+#[test]
+#[ignore = "requires live Win32 GPUI window, libnode.dll, and system WebView2 Runtime"]
+fn conversation_browser_navigate_invalid_and_local_url_e2e() {
+    use std::sync::{Arc, atomic::Ordering};
+    use std::time::{Duration, Instant};
+
+    let dsh_exe = crate::compatibility_host::desktop_installation()
+        .expect("DSHR_DESKTOP_DSH or installed DSH 0.3.0-rc.5 required for live browser E2E");
+    assert!(
+        dsh_exe.is_file(),
+        "DSH executable does not exist: {}",
+        dsh_exe.display()
+    );
+
+    let (url, hit, stop) = crate::web_compat::sidebar::tests::start_test_http_server_for_e2e();
+    let hit_check = Arc::clone(&hit);
+    let failed = Arc::new(std::sync::Mutex::new(None::<String>));
+    let failed_out = Arc::clone(&failed);
+    let temp = tempfile::tempdir().expect("temp data home");
+    let home = temp.path().to_path_buf();
+    let workspace = home.join("ws");
+    std::fs::create_dir_all(&workspace).expect("create workspace");
+    let script = home.join("script.json");
+    std::fs::write(&script, r#"[{"text":["browser e2e"]}]"#).expect("write script");
+    let outcome = dshr_agent_core::run_interactive_turn(
+        dshr_agent_core::InteractiveTurn {
+            data_dir: home.join("sessions"),
+            workspace: workspace.clone(),
+            dsh_home: home.clone(),
+            session_id: "browser-e2e".into(),
+            prompt: "hi".into(),
+            submitted_prompt: None,
+            model: None,
+            default_model: None,
+            default_permission: None,
+            input: None,
+            managed_provider_home: None,
+            desktop_image_runtime: None,
+            scripted_model: Some(script),
+            allowed_tools: Default::default(),
+        },
+        &dshr_agent_core::Cancellation::default(),
+        &mut |_| Ok(()),
+        None,
+    )
+    .expect("seed browser e2e session");
+    assert_eq!(outcome, dshr_agent_core::TurnOutcome::Completed);
+    let sessions = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))
+        .expect("open sessions")
+        .list()
+        .expect("list sessions");
+
+    crate::desktop_application()
+        .with_assets(crate::DesktopAssets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::centered(None, gpui::size(px(1280.), px(820.)), app);
+            let window = app
+                .open_window(
+                    gpui::WindowOptions {
+                        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                        ..Default::default()
+                    },
+                    move |window, cx| {
+                        cx.new(|cx| {
+                            let mut view = Conversation::with_location(
+                                Ok(home.clone()),
+                                Ok(workspace.clone()),
+                                cx,
+                            );
+                            view.main_window = Some(window.window_handle());
+                            view.session = Ok("browser-e2e".into());
+                            view.sessions = sessions;
+                            view.agent_preset_locked = true;
+                            view
+                        })
+                    },
+                )
+                .expect("open Conversation browser E2E window");
+
+            let conv = window.entity(app).expect("conversation entity");
+            let clock = app.background_executor().clone();
+            let url_for_nav = url.clone();
+            app.spawn(async move |cx| {
+                let _ = conv.update(cx, |this, cx| {
+                    if !this.open_embedded_sidebar(cx) {
+                        *failed_out.lock().unwrap() =
+                            Some("expected embedded sidebar to open".into());
+                        return;
+                    }
+                    this.open_browser_mode(cx);
+                });
+
+                // Wait for real React workspace to mount `sidebar-browser` and its address input.
+                let mount_deadline = Instant::now() + Duration::from_secs(20);
+                let mut mounted_seen = false;
+                let mut tree_ready = false;
+                let mut panel_web = false;
+                let mut input_id = None;
+                let mut client_error = None;
+                while Instant::now() < mount_deadline {
+                    let (tree, web, mounted, input, err) = conv
+                        .read_with(cx, |this, _| {
+                            (
+                                this.workspace_tree_ready(),
+                                this.workspace_panel.as_ref().is_some_and(|p| p.web),
+                                this.hosted_browser_slot_mounted(),
+                                this.find_hosted_browser_input().map(|(id, _)| id),
+                                this.react_workspace.client.error.clone(),
+                            )
+                        })
+                        .unwrap_or((false, false, false, None, None));
+                    tree_ready = tree;
+                    panel_web = web;
+                    if let Some(err) = err {
+                        client_error = Some(err);
+                        break;
+                    }
+                    if mounted {
+                        mounted_seen = true;
+                    }
+                    if mounted && input.is_some() {
+                        input_id = input;
+                        break;
+                    }
+                    clock.timer(Duration::from_millis(50)).await;
+                }
+
+                if let Some(err) = client_error {
+                    *failed_out.lock().unwrap() =
+                        Some(format!("react_workspace failed to start: {err}"));
+                } else if !mounted_seen || input_id.is_none() {
+                    *failed_out.lock().unwrap() = Some(format!(
+                        "Timed out waiting for sidebar-browser mount (tree_ready={tree_ready}, panel_web={panel_web}, mounted_seen={mounted_seen}, input_found={})",
+                        input_id.is_some()
+                    ));
+                } else {
+                    let input_id = input_id.unwrap();
+                    // Assert BOTH the outer wrapper and the rendered `rok_ui::Input` fill the toolbar.
+                    let probe_deadline = Instant::now() + Duration::from_secs(5);
+                    let mut outer_width = 0.0_f32;
+                    let mut field_width = 0.0_f32;
+                    while Instant::now() < probe_deadline {
+                        let (outer, field) = conv
+                            .update(cx, |this, cx| {
+                                let outer = this.probe_node_bounds(input_id, cx);
+                                let field = this.probe_input_field_bounds(input_id, cx);
+                                (outer, field)
+                            })
+                            .unwrap_or((None, None));
+                        if let Some(bounds) = outer {
+                            outer_width = f32::from(bounds.size.width);
+                        }
+                        if let Some(bounds) = field {
+                            field_width = f32::from(bounds.size.width);
+                        }
+                        if outer.is_some() && field.is_some() {
+                            break;
+                        }
+                        clock.timer(Duration::from_millis(25)).await;
+                    }
+                    eprintln!("browser address bar outer={outer_width}px field={field_width}px");
+                    if outer_width < 200.0
+                        || field_width < 200.0
+                        || (outer_width - field_width).abs() > 2.0
+                    {
+                        let ancestors = conv
+                            .read_with(cx, |this, _| this.browser_input_ancestor_ids(input_id))
+                            .unwrap_or_default();
+                        let ancestor_ids: Vec<u32> = ancestors.iter().map(|(id, _)| *id).collect();
+                        let mut lines = Vec::new();
+                        for _ in 0..15 {
+                            let all_ready = conv
+                                .update(cx, |this, cx| {
+                                    let mut ready = true;
+                                    for id in &ancestor_ids {
+                                        if this.probe_node_bounds(*id, cx).is_none() {
+                                            ready = false;
+                                        }
+                                    }
+                                    ready
+                                })
+                                .unwrap_or(false);
+                            if all_ready {
+                                break;
+                            }
+                            clock.timer(Duration::from_millis(25)).await;
+                        }
+                        for (id, desc) in &ancestors {
+                            let b = conv
+                                .update(cx, |this, cx| this.probe_node_bounds(*id, cx))
+                                .ok()
+                                .flatten();
+                            lines.push(format!("  [{id}] bounds={b:?} {desc}"));
+                        }
+                        let wv_bounds = conv
+                            .read_with(cx, |this, cx| this.embedded_sidebar.read(cx).last_bounds())
+                            .ok()
+                            .flatten();
+                        eprintln!(
+                            "=== browser address bar outer={outer_width}px field={field_width}px ===\n{}\nSidebarWebView last_bounds={wv_bounds:?}",
+                            lines.join("\n")
+                        );
+                        *failed_out.lock().unwrap() = Some(format!(
+                            "Expected browser address bar outer & field width >= 200px and aligned, got outer={outer_width}px field={field_width}px"
+                        ));
+                    }
+
+                    // 1) Back-to-back change + Enter without artificial sleep verifies flushSync.
+                    if failed_out.lock().unwrap().is_none() {
+                        let _ = conv.update(cx, |this, _| {
+                            this.send_workspace_event_for_test(
+                                input_id,
+                                "change",
+                                serde_json::json!({ "value": url_for_nav.as_str() }),
+                            );
+                            this.send_workspace_event_for_test(
+                                input_id,
+                                "key",
+                                serde_json::json!({ "key": "Enter" }),
+                            );
+                        });
+
+                        let deadline = Instant::now() + Duration::from_secs(20);
+                        while Instant::now() < deadline {
+                            if hit_check.load(Ordering::SeqCst) {
+                                break;
+                            }
+                            let (err, panel_err, ws_err) = conv
+                                .read_with(cx, |this, cx| {
+                                    (
+                                        this.embedded_sidebar.read(cx).error_text(),
+                                        this.workspace_panel.as_ref().and_then(|p| p.error.clone()),
+                                        this.react_workspace.client.error.clone(),
+                                    )
+                                })
+                                .unwrap_or((None, None, None));
+                            if let Some(err) = ws_err {
+                                *failed_out.lock().unwrap() =
+                                    Some(format!("react_workspace crashed on navigate: {err}"));
+                                break;
+                            }
+                            if let Some(err) = err {
+                                *failed_out.lock().unwrap() =
+                                    Some(format!("SidebarWebView error: {err}"));
+                                break;
+                            }
+                            if let Some(err) = panel_err {
+                                *failed_out.lock().unwrap() = Some(format!("Panel error: {err}"));
+                                break;
+                            }
+                            clock.timer(Duration::from_millis(50)).await;
+                        }
+                        if failed_out.lock().unwrap().is_none() && !hit_check.load(Ordering::SeqCst)
+                        {
+                            *failed_out.lock().unwrap() = Some(
+                                "Timed out waiting for WebView2 HTTP request via React address bar"
+                                    .into(),
+                            );
+                        }
+                    }
+
+                    // Wait for WebView2 to finish mounting and verify non-collapsed bounds + overlay cleared.
+                    if failed_out.lock().unwrap().is_none() {
+                        let layout_deadline = Instant::now() + Duration::from_secs(5);
+                        let mut last_bounds = None;
+                        let mut loaded = false;
+                        let mut overlay_visible = true;
+                        while Instant::now() < layout_deadline {
+                            let (b, l, o) = conv
+                                .read_with(cx, |this, cx| {
+                                    let view = this.embedded_sidebar.read(cx);
+                                    (
+                                        view.last_bounds(),
+                                        view.is_loaded(),
+                                        this.browser_loading_placeholder_visible(),
+                                    )
+                                })
+                                .unwrap_or((None, false, true));
+                            last_bounds = b;
+                            loaded = l;
+                            overlay_visible = o;
+                            if loaded
+                                && !overlay_visible
+                                && last_bounds.is_some_and(|b| b.width >= 200 && b.height >= 200)
+                            {
+                                break;
+                            }
+                            clock.timer(Duration::from_millis(50)).await;
+                        }
+                        if !loaded
+                            || !last_bounds.is_some_and(|b| b.width >= 200 && b.height >= 200)
+                        {
+                            *failed_out.lock().unwrap() = Some(format!(
+                                "WebView2 bounds collapsed or not loaded: loaded={loaded}, bounds={last_bounds:?}"
+                            ));
+                        } else if overlay_visible {
+                            *failed_out.lock().unwrap() = Some(
+                                "Loading overlay 正在打开… remained stuck after navigation".into(),
+                            );
+                        }
+                    }
+                }
+
+                // 2) Submit invalid URL via real React input and verify localized error without crashing.
+                if failed_out.lock().unwrap().is_none() {
+                    let current_input = conv
+                        .read_with(cx, |this, _| {
+                            this.find_hosted_browser_input().map(|(id, _)| id)
+                        })
+                        .unwrap_or(None);
+                    let Some(current_input) = current_input else {
+                        *failed_out.lock().unwrap() =
+                            Some("browser address input no longer mounted".into());
+                        let _ = window.update(cx, |this, window, app| {
+                            let _ = this.embedded_sidebar.update(app, |v, cx| v.shutdown(cx));
+                            window.remove_window();
+                            app.quit();
+                        });
+                        return;
+                    };
+                    let _ = conv.update(cx, |this, _| {
+                        this.send_workspace_event_for_test(
+                            current_input,
+                            "change",
+                            serde_json::json!({ "value": "javascript:alert(1)" }),
+                        );
+                    });
+                    let echo_deadline = Instant::now() + Duration::from_secs(5);
+                    let mut synced_id = None;
+                    while Instant::now() < echo_deadline {
+                        let current = conv
+                            .read_with(cx, |this, _| this.find_hosted_browser_input())
+                            .unwrap_or(None);
+                        if let Some((id, val)) = current
+                            && val == "javascript:alert(1)"
+                        {
+                            synced_id = Some(id);
+                            break;
+                        }
+                        clock.timer(Duration::from_millis(25)).await;
+                    }
+                    let Some(submit_id) = synced_id else {
+                        *failed_out.lock().unwrap() =
+                            Some("browser address input did not echo invalid URL".into());
+                        let _ = window.update(cx, |this, window, app| {
+                            let _ = this.embedded_sidebar.update(app, |v, cx| v.shutdown(cx));
+                            window.remove_window();
+                            app.quit();
+                        });
+                        return;
+                    };
+                    let _ = conv.update(cx, |this, _| {
+                        this.send_workspace_event_for_test(
+                            submit_id,
+                            "key",
+                            serde_json::json!({ "key": "Enter" }),
+                        );
+                    });
+                    let err_deadline = Instant::now() + Duration::from_secs(5);
+                    let mut saw_error = false;
+                    let mut last_err = None;
+                    let mut last_panel_err = None;
+                    let mut last_mounted = false;
+                    while Instant::now() < err_deadline {
+                        let (err, panel_err, mounted, ws_err) = conv
+                            .read_with(cx, |this, cx| {
+                                (
+                                    this.embedded_sidebar.read(cx).error_text(),
+                                    this.workspace_panel.as_ref().and_then(|p| p.error.clone()),
+                                    this.hosted_browser_slot_mounted(),
+                                    this.react_workspace.client.error.clone(),
+                                )
+                            })
+                            .unwrap_or((None, None, false, None));
+                        last_err = err.clone();
+                        last_panel_err = panel_err;
+                        last_mounted = mounted;
+                        if let Some(ws_err) = ws_err {
+                            *failed_out.lock().unwrap() = Some(format!(
+                                "react_workspace crashed on invalid URL: {ws_err}"
+                            ));
+                            break;
+                        }
+                        if err
+                            .as_deref()
+                            .is_some_and(|msg| msg.contains("仅支持 HTTP 或 HTTPS"))
+                            && mounted
+                        {
+                            saw_error = true;
+                            break;
+                        }
+                        clock.timer(Duration::from_millis(50)).await;
+                    }
+                    if failed_out.lock().unwrap().is_none() && !saw_error {
+                        *failed_out.lock().unwrap() = Some(format!(
+                            "Expected localized error fallback after submitting javascript:alert(1) via React input (last_err={last_err:?}, last_panel_err={last_panel_err:?}, last_mounted={last_mounted})"
+                        ));
+                    }
+                }
+
+                // 3) Submit empty URL via direct Rust helper and verify error fallback.
+                if failed_out.lock().unwrap().is_none() {
+                    let _ = conv.update(cx, |this, cx| {
+                        this.navigate_browser_url("   ", cx);
+                        if this.embedded_sidebar.read(cx).error_text().is_none() {
+                            *failed_out.lock().unwrap() =
+                                Some("expected localized error for empty URL".into());
+                        }
+                    });
+                }
+
+                let _ = window.update(cx, |this, window, app| {
+                    let _ = this.embedded_sidebar.update(app, |v, cx| v.shutdown(cx));
+                    window.remove_window();
+                    app.quit();
+                });
+            })
+            .detach();
+        });
+
+    stop.store(true, Ordering::SeqCst);
+    let err = failed.lock().unwrap().take();
+    assert!(err.is_none(), "{err:?}");
+    assert!(
+        hit.load(Ordering::SeqCst),
+        "WebView2 did not request test HTTP server via Conversation"
+    );
 }

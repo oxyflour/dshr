@@ -2563,10 +2563,31 @@ impl Render for Conversation {
                             .flatten()
                             .map(|error| {
                                 let summary = error.lines().next().unwrap_or(error);
+                                let entity = entity.clone();
                                 div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap_2()
                                     .text_sm()
                                     .text_color(cx.theme().colors.muted_foreground)
                                     .child(format!("消息加载失败 · {summary}"))
+                                    .child(
+                                        div()
+                                            .id(("retry-tool-cards", index))
+                                            .px_2()
+                                            .py_0p5()
+                                            .rounded(px(6.))
+                                            .border_1()
+                                            .border_color(cx.theme().colors.border)
+                                            .cursor_pointer()
+                                            .on_click(move |_, _, cx| {
+                                                entity.update(cx, |this, cx| {
+                                                    this.retry_tool_cards_client(cx);
+                                                });
+                                            })
+                                            .child("重试"),
+                                    )
                             });
                         div()
                             .w_full()
@@ -2845,9 +2866,27 @@ impl Render for Conversation {
                         .children(self.react_composer.client.error.as_ref().map(|error| {
                             let summary = error.lines().next().unwrap_or(error);
                             div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_2()
                                 .text_sm()
                                 .text_color(colors.muted_foreground)
                                 .child(format!("输入栏加载失败 · {summary}"))
+                                .child(
+                                    div()
+                                        .id("retry-composer-client")
+                                        .px_2()
+                                        .py_0p5()
+                                        .rounded(px(6.))
+                                        .border_1()
+                                        .border_color(colors.border)
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.retry_composer_client(cx);
+                                        }))
+                                        .child("重试"),
+                                )
                         }))
                         .child(composer_input)
                         .into_any_element(),

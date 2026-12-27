@@ -252,6 +252,7 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
       style = { ...style, flexDirection: 'column', flexGrow: true, flexNone: false, fullWidth: true, heightFraction: 1, minHeight: 0, minWidth: 0, width: null };
     } else if (has('bZwPEG_viewport')) {
       nextProps = { ...nextProps, 'data-dshr-native-slot': 'sidebar-browser' };
+      style = { ...style, fullWidth: true, heightFraction: 1, minHeight: 0, minWidth: 0 };
     }
 
     if (tag === 'form' && typeof props.onSubmit === 'function') {
@@ -266,6 +267,18 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
               childKeyDown?.(event);
               if (!event?.defaultPrevented && event?.key === 'Enter' && !event?.nativeEvent?.isComposing) {
                 event.preventDefault?.();
+                origSubmit({ preventDefault() {} });
+              }
+            },
+          });
+        }
+        if (child.type === 'button' && child.props.type === 'submit') {
+          const childClick = child.props.onClick;
+          return React.cloneElement(child, {
+            onClick: event => {
+              childClick?.(event);
+              if (!event?.defaultPrevented) {
+                event?.preventDefault?.();
                 origSubmit({ preventDefault() {} });
               }
             },
@@ -719,7 +732,13 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
       const origReload = injectedProps.reload;
       if (typeof origMount === 'function') {
         injectedProps.mount = req => {
-          const hide = origMount(req);
+          let hide = noop;
+          try {
+            const result = origMount(req);
+            if (typeof result === 'function') hide = result;
+          } catch (_err) {
+            // Native WebView2 owns the browser viewport; keep the host panel alive.
+          }
           if (lastHostKind !== 'browser') {
             lastHostKind = 'browser';
             notify('rightSidebarLayout', { open: true, activeKind: 'browser' });
@@ -729,7 +748,12 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
         };
       }
       injectedProps.loadUrl = (tabId, url) => {
-        const res = origLoadUrl(tabId, url);
+        let res;
+        try {
+          res = origLoadUrl(tabId, url);
+        } catch (_err) {
+          // Never crash the workspace client if the browser stub throws.
+        }
         notify('rightSidebarBrowser', { action: 'navigate', url });
         return res;
       };
@@ -763,14 +787,21 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
       ...injectedProps,
       ...ownerProps,
     });
+    const guarded = host.ErrorBoundary
+      ? jsx(host.ErrorBoundary, {
+        name: `rightbar:${slotName}:${descriptor.id ?? descriptor.key ?? 'default'}`,
+        resetKey: `${sessionId ?? ''}\0${descriptor.id ?? descriptor.key ?? ''}`,
+        children: rendered,
+      })
+      : rendered;
     if (descriptor.children && typeof descriptor.children === 'object') {
       const nextSpecs = new Map(parentChildSpecs);
       for (const [childName, spec] of Object.entries(descriptor.children)) {
         nextSpecs.set(childName, spec);
       }
-      return jsx(ChildSpecsContext.Provider, { value: nextSpecs, children: rendered });
+      return jsx(ChildSpecsContext.Provider, { value: nextSpecs, children: guarded });
     }
-    return rendered;
+    return guarded;
   }
 
   function renderSlot(name, ownerProps = {}, options = {}) {
@@ -871,7 +902,13 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
         heightFraction: 1,
         minHeight: 0,
       },
-      children: renderSlot('rightbar', { width, viewportWidth, canShow: true }),
+      children: host.ErrorBoundary
+        ? jsx(host.ErrorBoundary, {
+          name: 'sidebar.right',
+          resetKey: `${session ?? ''}\0${activeKind}`,
+          children: renderSlot('rightbar', { width, viewportWidth, canShow: true }),
+        })
+        : renderSlot('rightbar', { width, viewportWidth, canShow: true }),
     });
   }
 

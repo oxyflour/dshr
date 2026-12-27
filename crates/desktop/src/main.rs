@@ -164,8 +164,58 @@ fn desktop_application() -> Application {
     application
 }
 
+#[cfg(all(windows, not(test)))]
+fn install_panic_hook() {
+    use std::{fs::OpenOptions, io::Write};
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        prev(info);
+        let thread = std::thread::current();
+        let thread_name = thread.name().unwrap_or("unnamed");
+        let location = info
+            .location()
+            .map(|loc| format!("{}:{}:{}", loc.file(), loc.line(), loc.column()))
+            .unwrap_or_else(|| "unknown".into());
+        let payload = info
+            .payload()
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("non-string panic payload");
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let bt = std::backtrace::Backtrace::force_capture();
+        let entry = format!(
+            "=== DSHR PANIC ts={ts} thread={thread_name} location={location} ===\n{payload}\n{bt}\n"
+        );
+        let primary = conversation::data_home().map(|dir| dir.join("crash.log"));
+        let written = primary
+            .ok()
+            .and_then(|path| {
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                OpenOptions::new().create(true).append(true).open(path).ok()
+            })
+            .or_else(|| {
+                OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(std::env::temp_dir().join("dshr-crash.log"))
+                    .ok()
+            });
+        if let Some(mut file) = written {
+            let _ = file.write_all(entry.as_bytes());
+        }
+    }));
+}
+
 #[cfg(windows)]
 fn run_desktop(primary: desktop_instance::WindowKey) {
+    #[cfg(not(test))]
+    install_panic_hook();
     desktop_application()
         .with_assets(DesktopAssets)
         .run(move |app: &mut App| {

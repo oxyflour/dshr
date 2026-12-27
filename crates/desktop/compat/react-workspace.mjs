@@ -475,24 +475,29 @@ export function createWorkspaceClient(host, archive) {
       corner: () => renderSidebarCorner(view, snapshot.sidebarCorner),
       moreMenu: () => view.headerMenu.render(snapshot.sessionHeaderMenu),
     } : undefined;
+    const guard = (name, resetKey, children, seat) => (
+      host.ErrorBoundary && children
+        ? jsx(host.ErrorBoundary, { name, resetKey, seat, children }, `boundary:${name}`)
+        : children
+    );
     return jsx('div', { children: [navigation,
-      !hasSidebar && sidebar,
+      !hasSidebar && guard('sidebar.workspaces', snapshot.selected, sidebar, sidebarSeat),
       openInApp.render(snapshot), composerPicker.render(view, snapshot),
       composerPicker.renderSessionTitle(view, snapshot, headerSlots),
-      !hasSidebar && cordisPanel,
+      !hasSidebar && guard('sidebar.cordis', snapshot.selected, cordisPanel),
       !hasSidebar && settingsParts.launcher,
-      settingsParts.modal,
+      guard('workspace.settings', snapshot.settingsGeneration, settingsParts.modal, 'workspace.settings'),
       !hasHeader && renderSidebarCorner(view, snapshot.sidebarCorner),
       !hasHeader && view.headerMenu.render(snapshot.sessionHeaderMenu),
       !hasHeader && subagents.render(view, snapshot.subagentCatalog),
       !hasHeader && jobs.render(view, snapshot.jobSession),
       hasHeader && !snapshot.sessionHeader.hideChrome && sessionPanel.renderAside(snapshot.selected, snapshot.home),
-      sidebarRight.renderRightbar(view, snapshot),
-      snapshot.schedule?.main && schedules.main(snapshot.schedule),
+      guard('sidebar.right', `${snapshot.selected ?? ''}\0${snapshot.rightSidebar?.activeKind ?? ''}`, sidebarRight.renderRightbar(view, snapshot)),
+      snapshot.schedule?.main && guard('workspace.main', snapshot.schedule?.revision, schedules.main(snapshot.schedule), 'workspace.main'),
       !hasHeader && schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
       activeNotice && jsx(WorkspaceNotice, { view, notice: activeNotice, native: Boolean(notice) }, noticeKey), jsx(quota.QuotaNotice, {}, 'quota-notice'),
-      !snapshot.hideShortcuts && shortcutReference.render(),
-      dialog && jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`)] });
+      !snapshot.hideShortcuts && guard('shortcut.reference', snapshot.selected, shortcutReference.render()),
+      dialog && guard('workspace.dialog', dialog.ticket, jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`))] });
   }
 
   function sameStringArray(a, b) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { nodes, startHostedWorker, workspaceSnapshot } from './react-test-worker.mjs';
@@ -356,4 +357,116 @@ test('right sidebar tabCell keeps flexGrow across guide-to-files transition and 
   assert.equal(tabCell.style?.gridColumnIndex, undefined, 'qBtc6G_tabCell must not leak raw gridColumnIndex');
 
   await close();
+});
+
+test('right sidebar browser address bar submits URLs without throwing host.append is not a function', { timeout: 15000 }, async t => {
+  const controls = await readFile(new URL('./react-controls.mjs', import.meta.url), 'utf8');
+  assert.match(controls, /\bappend\s*\(/, 'react-controls.mjs Element must define append()');
+  assert.match(controls, /\bremove\s*\(\)/, 'react-controls.mjs Element must define remove()');
+
+  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const sessionData = {
+    phase: 'ready',
+    ids: ['owner'],
+    byId: { owner: { id: 'owner', title: 'Owner', cwd: 'C:/workspace', retainedBy: { mainView: 1 }, updatedAt: 1, blank: false } },
+    projectionsBySession: {},
+  };
+  send({
+    kind: 'show',
+    snapshot: workspaceSnapshot({
+      selected: 'owner',
+      sessions: sessionData,
+      rightSidebar: { open: true, session: 'owner', activeKind: 'browser', folder: '', browser: { url: '', browsing: false } },
+    }),
+  });
+
+  const browserInput = f => {
+    const right = find(f, n => n.seat === 'sidebar.right');
+    return right && nodes(right).find(n => n.tag === 'input' && (n.label === '输入 HTTP(S) 地址' || n.input?.placeholder === '输入 HTTP(S) 地址'));
+  };
+  let frame = await next(f => f.kind === 'frame' && browserInput(f));
+  const right0 = find(frame, n => n.seat === 'sidebar.right');
+  const toolbarForm = nodes(right0).find(n => n.tag === 'form');
+  assert.equal(toolbarForm?.style?.fullWidth, true, 'browser toolbar <form> must stretch fullWidth');
+  const viewportSlot = nodes(right0).find(n => n.nativeSlot === 'sidebar-browser');
+  assert.equal(viewportSlot?.style?.fullWidth, true, 'sidebar-browser viewport must be fullWidth');
+  assert.equal(viewportSlot?.style?.heightFraction, 1, 'sidebar-browser viewport must have heightFraction: 1');
+
+  for (const submitted of ['https://www.baidu.com', 'baidu.com', 'javascript:alert(1)']) {
+    const input = browserInput(frame);
+    assert(input, `browser address input should remain mounted before submitting ${submitted}`);
+    // Back-to-back change + Enter without waiting for an intermediate frame verifies flushSync.
+    event(input, 'change', { value: submitted });
+    event(input, 'key', { key: 'Enter' });
+    const nav = await next(msg => msg.kind === 'invoke' && msg.params?.operation === 'rightSidebarBrowser' && msg.params?.action === 'navigate');
+    assert.equal(nav.params.url, submitted);
+    frame = await next(f => f.kind === 'frame' && browserInput(f));
+    if (submitted === 'https://www.baidu.com' && nodes(find(frame, n => n.seat === 'sidebar.right')).some(n => n.text === '正在打开…')) {
+      frame = await next(f => f.kind === 'frame' && !nodes(find(f, n => n.seat === 'sidebar.right')).some(n => n.text === '正在打开…'));
+    }
+    if (submitted === 'https://www.baidu.com') {
+      assert.equal(nodes(find(frame, n => n.seat === 'sidebar.right')).some(n => n.text === '正在打开…'), false, 'stub iframe load must clear the 正在打开… loading overlay');
+    }
+  }
+
+  await close();
+});
+
+test('host ErrorBoundary catches render failures and recovers on retry, and dispatch isolates event throws', async t => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { createRequire } = await import('node:module');
+  const { tmpdir } = await import('node:os');
+  const { join, dirname } = await import('node:path');
+  const { bundleHostedClient } = await import('./build-react-approval.mjs');
+  const dir = await mkdtemp(join(tmpdir(), 'dshr-boundary-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const bundle = join(dir, 'host.cjs');
+  await bundleHostedClient('react-host.mjs', bundle);
+  const { createReactHost } = createRequire(import.meta.url)(bundle);
+  const executable = process.env.DSHR_DESKTOP_DSH || join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe');
+  const asarPath = join(dirname(executable), 'resources', 'app.asar');
+  const emitted = [];
+  const host = createReactHost(asarPath, msg => emitted.push(msg), raw => emitted.push(JSON.parse(raw)));
+  t.after(() => host.close());
+
+  let shouldThrow = true;
+  function FlakyPanel() {
+    if (shouldThrow) throw new Error('panel exploded');
+    return host.jsx('button', {
+      type: 'button',
+      onClick: () => { throw new Error('event exploded'); },
+      children: '恢复正常',
+    });
+  }
+
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    const view = host.open({ kind: 'show', serial: 1 });
+    host.mount(view, host.jsx(host.ErrorBoundary, { name: 'flaky', seat: 'test.flaky', children: host.jsx(FlakyPanel, {}) }));
+
+    let frame = emitted.findLast(msg => msg.kind === 'frame');
+    assert(frame, 'expected fallback frame');
+    assert.equal(emitted.some(msg => msg.kind === 'error'), false, 'ErrorBoundary must not emit fatal client error');
+    const all = nodes(frame.tree);
+    assert(all.some(n => n.text?.includes('该面板加载失败：panel exploded')), 'expected localized fallback message');
+    const retryBtn = all.find(n => n.tag === 'button' && (n.text === '重试' || nodes(n).some(c => c.text === '重试')));
+    assert(retryBtn, 'expected retry button');
+
+    shouldThrow = false;
+    host.dispatch(view, { kind: 'event', serial: 1, id: retryBtn.id, event: 'click' });
+    let recoveredBtn;
+    for (let i = 0; i < 30; i++) {
+      frame = emitted.findLast(msg => msg.kind === 'frame');
+      recoveredBtn = nodes(frame?.tree).find(n => n.tag === 'button' && (n.text === '恢复正常' || nodes(n).some(c => c.text === '恢复正常')));
+      if (recoveredBtn) break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert(recoveredBtn, 'expected panel to recover after clicking retry');
+
+    host.dispatch(view, { kind: 'event', serial: 1, id: recoveredBtn.id, event: 'click' });
+    assert.equal(emitted.some(msg => msg.kind === 'error'), false, 'throwing event handler must not emit fatal client error');
+  } finally {
+    console.error = origErr;
+  }
 });

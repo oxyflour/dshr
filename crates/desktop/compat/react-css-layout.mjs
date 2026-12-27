@@ -194,6 +194,11 @@ export function normalizeNodeLayout(tag, merged) {
     merged.flexNone ??= true;
   } else if (tag === 'th' || tag === 'td') {
     merged.minWidth ??= 0;
+  } else if (tag === 'form') {
+    if (merged.width === undefined && merged.widthFraction === undefined && merged.fullWidth === undefined && !merged.flexGrow) {
+      merged.fullWidth = true;
+    }
+    merged.minWidth ??= 0;
   }
   return merged;
 }

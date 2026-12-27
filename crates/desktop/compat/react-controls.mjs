@@ -162,6 +162,28 @@ export function createControlDocument(document, current, dispatch, focus, scroll
       return found;
     }
     querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+    append(...items) {
+      for (const item of items) {
+        if (item?.tagName === 'IFRAME' && typeof item._fireLoad === 'function') {
+          queueMicrotask(() => item._fireLoad());
+        }
+      }
+    }
+    appendChild(child) { return child; }
+    removeChild(child) { return child; }
+    insertBefore(child) { return child; }
+    prepend() {}
+    before() {}
+    after() {}
+    remove() {}
+    replaceWith() {}
+    replaceChildren() {}
+    cloneNode() { return this; }
+    compareDocumentPosition() { return 0; }
+    getClientRects() { return [this.getBoundingClientRect()]; }
+    dispatchEvent() { return true; }
+    animate() { return { cancel() {}, finish() {}, pause() {}, play() {}, finished: Promise.resolve() }; }
+    requestFullscreen() { return Promise.resolve(); }
   }
   class Button extends Element {}
   class Input extends Element { select() {} }
@@ -241,7 +263,35 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     }
     return prevented;
   }
-  document.body = {};
+  document.body = {
+    style: {},
+    dataset: {},
+    append(...items) {
+      for (const item of items) {
+        if (item?.tagName === 'IFRAME' && typeof item._fireLoad === 'function') {
+          queueMicrotask(() => item._fireLoad());
+        }
+      }
+    },
+    appendChild(child) { return child; },
+    removeChild(child) { return child; },
+    contains: () => false,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  document.hasFocus = () => true;
+  document.visibilityState = 'visible';
+  document.hidden = false;
+  document.elementFromPoint = () => null;
+  document.elementsFromPoint = () => [];
+  document.contains = target => target instanceof Element && target.view === current() && target.isConnected;
+  document.getSelection = () => ({
+    rangeCount: 0,
+    isCollapsed: true,
+    toString: () => '',
+    removeAllRanges() {},
+    addRange() {},
+  });
   document.defaultView = { setTimeout, clearTimeout,
     requestAnimationFrame: callback => setTimeout(() => callback(Date.now()), 16), cancelAnimationFrame: clearTimeout };
   Object.defineProperty(document, 'activeElement', { get: () => active, configurable: true });

@@ -103,26 +103,52 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     querySelector: () => null,
     createElement(tag) {
       if (tag === 'style') return { dataset: {} };
-      if (tag === 'iframe' || tag === 'webview') {
-        const attrs = new Map();
-        const listeners = new Map();
-        return {
-          tagName: tag.toUpperCase(),
-          dataset: {},
-          style: {},
-          setAttribute: (k, v) => attrs.set(k, String(v)),
-          getAttribute: k => attrs.get(k) ?? null,
-          removeAttribute: k => attrs.delete(k),
-          addEventListener: (k, fn) => {
-            if (!listeners.has(k)) listeners.set(k, new Set());
-            listeners.get(k).add(fn);
-          },
-          removeEventListener: (k, fn) => listeners.get(k)?.delete(fn),
-          remove() {},
-        };
-      }
-      throw new Error('Unsupported DOM element ' + tag);
+      const attrs = new Map();
+      const listeners = new Map();
+      const elem = {
+        tagName: String(tag ?? 'div').toUpperCase(),
+        nodeType: 1,
+        dataset: {},
+        style: {},
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: k => attrs.get(k) ?? null,
+        removeAttribute: k => attrs.delete(k),
+        hasAttribute: k => attrs.has(k),
+        addEventListener: (k, fn) => {
+          if (!listeners.has(k)) listeners.set(k, new Set());
+          listeners.get(k).add(fn);
+        },
+        removeEventListener: (k, fn) => listeners.get(k)?.delete(fn),
+        dispatchEvent: () => true,
+        append() {},
+        appendChild: child => child,
+        prepend() {},
+        before() {},
+        after() {},
+        remove() {},
+        removeChild: child => child,
+        insertBefore: child => child,
+        replaceWith() {},
+        replaceChildren() {},
+        click() {},
+        focus() {},
+        blur() {},
+        select() {},
+        cloneNode: () => elem,
+        getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }),
+        getClientRects: () => [],
+        _fireLoad() {
+          for (const fn of [...(listeners.get('load') ?? [])]) {
+            fn({ type: 'load', target: elem });
+          }
+        },
+      };
+      return elem;
     },
+    createElementNS: (_ns, tag) => document.createElement(tag),
+    createTextNode: text => ({ nodeType: 3, textContent: String(text ?? ''), remove() {} }),
+    createDocumentFragment: () => document.createElement('fragment'),
+    execCommand: () => false,
     head: {
       appendChild(tag) {
         addSheet(tag.textContent);
@@ -2084,6 +2110,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
   }
   const hostWindow = {
     location: { origin: 'dsh-app://app', href: 'dsh-app://app/' },
+    devicePixelRatio: 1,
     get innerWidth() { return current?.viewportWidth ?? 1280; },
     get innerHeight() { return current?.viewportHeight ?? 800; },
     addEventListener(type, fn) {
@@ -2095,6 +2122,24 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       else document.removeEventListener(type, fn);
     },
     matchMedia,
+    getSelection: () => document.getSelection?.() ?? {
+      rangeCount: 0,
+      isCollapsed: true,
+      toString: () => '',
+      removeAllRanges() {},
+      addRange() {},
+    },
+    requestIdleCallback: fn => setTimeout(() => fn({ didTimeout: false, timeRemaining: () => 16 }), 16),
+    cancelIdleCallback: id => clearTimeout(id),
+    visualViewport: {
+      get width() { return hostWindow.innerWidth; },
+      get height() { return hostWindow.innerHeight; },
+      offsetLeft: 0,
+      offsetTop: 0,
+      scale: 1,
+      addEventListener() {},
+      removeEventListener() {},
+    },
   };
 
   function load(packages, { services = {}, components = {}, globals = {}, windowGlobals = {}, asyncModules = {} } = {}) {
@@ -2416,6 +2461,70 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     flushSync(() => view.root.render(component));
   }
 
+  class ErrorBoundary extends React.Component {
+    constructor(props) {
+      super(props);
+      this.state = { error: null, retry: 0 };
+      this.retry = () => this.setState(prev => ({ error: null, retry: prev.retry + 1 }));
+    }
+    static getDerivedStateFromError(error) {
+      return { error };
+    }
+    componentDidCatch(error) {
+      console.error('[DSHR UI boundary]', this.props.name ?? this.props.seat ?? 'panel', error?.message ?? String(error));
+    }
+    componentDidUpdate(prevProps) {
+      if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
+        this.setState({ error: null });
+      }
+    }
+    render() {
+      if (!this.state.error) {
+        return this.state.retry === 0
+          ? this.props.children
+          : React.createElement(React.Fragment, { key: this.state.retry }, this.props.children);
+      }
+      if (typeof this.props.fallback === 'function') {
+        return this.props.fallback(this.state.error, this.retry);
+      }
+      const message = this.state.error?.message ?? String(this.state.error);
+      const summary = message.split('\n')[0] || '未知错误';
+      return jsx('div', {
+        ...(this.props.seat ? { 'data-dshr-seat': this.props.seat } : {}),
+        role: 'alert',
+        style: {
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 8,
+          padding: [8, 12],
+          color: token('--dsw-alias-text-secondary'),
+          borderWidth: 1,
+          borderColor: token('--dsw-alias-border-l2'),
+          radius: 8,
+          fontSize: 12,
+          minWidth: 0,
+        },
+        children: [
+          jsx('span', { style: { minWidth: 0 }, children: `该面板加载失败：${summary}` }, 'msg'),
+          jsx('button', {
+            type: 'button',
+            onClick: this.retry,
+            style: {
+              padding: [2, 8],
+              borderWidth: 1,
+              borderColor: token('--dsw-alias-border-l2'),
+              radius: 6,
+              fontSize: 12,
+            },
+            children: '重试',
+          }, 'retry'),
+        ],
+      });
+    }
+  }
+
   function dispatch(view, message) {
     if (view !== current || message.serial !== view.serial) return;
     if (message.kind === 'viewport' && view.component) {
@@ -2438,37 +2547,51 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       return;
     }
     if (message.kind === 'reply') return view.requests.get(message.request)?.(message.result);
-    if (message.kind === 'window') return dom.windowActivation(message.active);
-    if (message.kind === 'sidebarDrag') return flushSync(() => dom.rowDrag(view, message));
-    if (message.kind === 'outside') return dom.outside();
-    if (message.kind === 'fileDrag') return dom.fileDrag(message);
-    const id = message.id ?? message.element;
-    if (!view.nodes.has(id)) return;
-    if (typeof message.reducedMotion === 'boolean' && view.reducedMotion !== message.reducedMotion) {
-      view.reducedMotion = message.reducedMotion;
-      notifyMediaQueries();
-    }
-    switch (message.event) {
-      case 'focus': return dom.focus(view, id);
-      case 'blur': return dom.blur(view, id);
-      case 'change': return dom.input(view, id, message.value, message.editRevision);
-      case 'geometry': return dom.geometry(view, id, message);
-      case 'wheel': return dom.wheel(view, id, message);
-      case 'dragStart':
-        // The original pointer-down handler prepares the native handle through promises.
-        return setImmediate(() => { if (current === view) dom.drag(view, id, message.ticket); });
-      case 'key':
-      case 'keyDown': return dom.key(view, message.focused ?? id, message);
-      case 'click':
-      case 'doubleClick':
-      case 'contextMenu':
-      case 'mouseDown':
-      case 'pointerMove':
-      case 'pointerDown':
-      case 'pointerUp':
-      case 'pointerEnter':
-      case 'pointerLeave':
-      case 'mouseMove': return dom.pointer(view, id, message.event, message.detail);
+    const reportEventError = err => {
+      console.error('[DSHR UI event error]', message.event ?? message.kind, err?.stack ?? err);
+    };
+    try {
+      if (message.kind === 'window') return dom.windowActivation(message.active);
+      if (message.kind === 'sidebarDrag') return flushSync(() => dom.rowDrag(view, message));
+      if (message.kind === 'outside') return dom.outside();
+      if (message.kind === 'fileDrag') return dom.fileDrag(message);
+      const id = message.id ?? message.element;
+      if (!view.nodes.has(id)) return;
+      if (typeof message.reducedMotion === 'boolean' && view.reducedMotion !== message.reducedMotion) {
+        view.reducedMotion = message.reducedMotion;
+        notifyMediaQueries();
+      }
+      switch (message.event) {
+        case 'focus': return dom.focus(view, id);
+        case 'blur': return dom.blur(view, id);
+        case 'change': return flushSync(() => dom.input(view, id, message.value, message.editRevision));
+        case 'geometry': return dom.geometry(view, id, message);
+        case 'wheel': return dom.wheel(view, id, message);
+        case 'dragStart':
+          // The original pointer-down handler prepares the native handle through promises.
+          return setImmediate(() => {
+            if (current !== view) return;
+            try {
+              dom.drag(view, id, message.ticket);
+            } catch (err) {
+              reportEventError(err);
+            }
+          });
+        case 'key':
+        case 'keyDown': return dom.key(view, message.focused ?? id, message);
+        case 'click':
+        case 'doubleClick':
+        case 'contextMenu':
+        case 'mouseDown':
+        case 'pointerMove':
+        case 'pointerDown':
+        case 'pointerUp':
+        case 'pointerEnter':
+        case 'pointerLeave':
+        case 'mouseMove': return dom.pointer(view, id, message.event, message.detail);
+      }
+    } catch (err) {
+      reportEventError(err);
     }
   }
 
@@ -2485,7 +2608,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     };
   }
 
-  return { get current() { return current; }, document, window: hostWindow, DocumentPortal, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, emitRaw, open, mount, dispatch, close,
+  return { get current() { return current; }, document, window: hostWindow, DocumentPortal, ErrorBoundary, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, emitRaw, open, mount, dispatch, close,
     anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, invoke, invokeRequest, selectRequestSession, useSessionLifetime,
     findClassDeclaring, cssValue, getAuditReport,
     asset: (path, digest) => inspectDesktopArchive(archivePath, archive => verified(archive, path, digest)),

@@ -463,6 +463,32 @@ pub(super) struct Style {
     css_layout: Option<dshr_css_layout::CssLayoutStyle>,
 }
 
+#[cfg(test)]
+impl Style {
+    pub(super) fn debug_layout_summary(&self) -> String {
+        format!(
+            "dir={:?} fullW={} grow={:?} flexNone={} w={:?} wFrac={:?} minW={:?} maxW={:?} h={:?} hFrac={:?} minH={:?} pos={:?} alignItems={:?} alignSelf={:?} justify={:?} gap={:?} hasCss={}",
+            self.flex_direction,
+            self.full_width,
+            self.flex_grow,
+            self.flex_none,
+            self.width,
+            self.width_fraction,
+            self.min_width,
+            self.max_width,
+            self.height,
+            self.height_fraction,
+            self.min_height,
+            self.position,
+            self.align_items,
+            self.align_self,
+            self.justify_content,
+            self.gap,
+            self.css_layout.is_some(),
+        )
+    }
+}
+
 fn font_weight_scale(weight: f32) -> FontWeight {
     if weight < 150. {
         FontWeight::THIN
@@ -992,7 +1018,7 @@ impl Node {
                 } else {
                     element.flex().flex_col()
                 };
-            } else if style.flex_none && style.full_width {
+            } else if (style.flex_none && style.full_width) || style.flex_grow.is_some() {
                 element = element.flex().flex_col();
             }
         }
@@ -1713,6 +1739,8 @@ pub(super) struct Presentation<'a> {
     pub(super) hover_probe: Option<Rc<Cell<bool>>>,
     #[cfg(test)]
     pub(super) bounds_probe: Option<&'a ScrollHandle>,
+    #[cfg(test)]
+    pub(super) input_field_probe: Option<PopupAnchor>,
 }
 
 impl<'a> Presentation<'a> {
@@ -3605,6 +3633,8 @@ impl Surface<'_> {
                 input.1.multiline,
                 node.disabled,
                 owner,
+                #[cfg(test)]
+                presentation.input_field_probe.clone(),
             );
         }
         if !matches!(presentation.keyboard, Keyboard::None) {
@@ -4123,6 +4153,7 @@ impl Surface<'_> {
         .into_any_element()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn text_field(
         &self,
         element: gpui::Stateful<Div>,
@@ -4132,7 +4163,13 @@ impl Surface<'_> {
         multiline: bool,
         disabled: bool,
         owner: &Entity<Conversation>,
+        #[cfg(test)] field_probe: Option<PopupAnchor>,
     ) -> AnyElement {
+        let element = if style.flex_direction.is_none() {
+            element.flex().flex_col()
+        } else {
+            element
+        };
         let borderless = style.border_width == Some(0.) && style.border_color.is_none();
         if !multiline {
             let mut field = Input::new(input).disabled(disabled);
@@ -4140,6 +4177,16 @@ impl Surface<'_> {
                 field = field.without_focus_ring();
             }
             let field = apply_box_chrome(field, style, true);
+            #[cfg(test)]
+            let field: AnyElement = if let Some(probe) = field_probe {
+                BoundsProbeElement {
+                    child: field.into_any_element(),
+                    probe,
+                }
+                .into_any_element()
+            } else {
+                field.into_any_element()
+            };
             return element.child(field).into_any_element();
         }
         let mut field = Textarea::new(input).disabled(disabled);
@@ -4147,6 +4194,16 @@ impl Surface<'_> {
             field = field.without_focus_ring();
         }
         let field = apply_box_chrome(field, style, true);
+        #[cfg(test)]
+        let field: AnyElement = if let Some(probe) = field_probe {
+            BoundsProbeElement {
+                child: field.into_any_element(),
+                probe,
+            }
+            .into_any_element()
+        } else {
+            field.into_any_element()
+        };
         let send = self.on_event.clone();
         let cancel = self.on_event.clone();
         let submit = input.clone();
@@ -4195,6 +4252,71 @@ pub(super) fn hosted_listener<E>(
     let owner = owner.downgrade();
     move |event, window, cx| {
         let _ = owner.update(cx, |view, cx| handler(view, event, window, cx));
+    }
+}
+
+#[cfg(test)]
+struct BoundsProbeElement {
+    child: AnyElement,
+    probe: PopupAnchor,
+}
+
+#[cfg(test)]
+impl IntoElement for BoundsProbeElement {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+#[cfg(test)]
+impl gpui::Element for BoundsProbeElement {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<gpui::ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (gpui::LayoutId, Self::RequestLayoutState) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        self.probe.replace(Some(bounds));
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
     }
 }
 

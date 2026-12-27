@@ -849,3 +849,61 @@ test('D-07 external sidebar browser uses system WebView2 with zero bundled CEF a
   }
   assert.doesNotMatch(browser, /AddHostObjectToScript|add_WebMessageReceived|ExecuteScript/);
 });
+
+test('0.3 mounted UI clients resolve required DOM Element, document, and window APIs', async t => {
+  const controls = await readFile(new URL('./react-controls.mjs', import.meta.url), 'utf8');
+  const host = await readFile(new URL('./react-host.mjs', import.meta.url), 'utf8');
+
+  const requiredElementMethods = [
+    'append', 'appendChild', 'prepend', 'before', 'after', 'remove', 'removeChild',
+    'insertBefore', 'replaceWith', 'replaceChildren', 'cloneNode', 'compareDocumentPosition',
+    'closest', 'contains', 'matches', 'querySelector', 'querySelectorAll',
+    'getBoundingClientRect', 'getClientRects', 'scrollIntoView', 'scrollBy', 'scrollTo',
+    'focus', 'blur', 'click', 'getAttribute', 'setAttribute', 'removeAttribute',
+    'hasAttribute', 'toggleAttribute', 'addEventListener', 'removeEventListener',
+    'dispatchEvent', 'setPointerCapture', 'releasePointerCapture', 'hasPointerCapture',
+    'getAnimations', 'animate',
+  ];
+  for (const method of requiredElementMethods) {
+    assert.match(controls, new RegExp(`\\b${method}\\s*\\(`), `react-controls.mjs missing Element.${method}()`);
+  }
+
+  assert.match(host, /\bclass ErrorBoundary extends React\.Component\b/, 'react-host.mjs must define React ErrorBoundary');
+  assert.match(host, /\bErrorBoundary,/, 'react-host.mjs must expose ErrorBoundary on host');
+  assert.match(host, /\[DSHR UI event error\]/, 'react-host.mjs dispatch must isolate event errors');
+  assert.doesNotMatch(host, /Unsupported DOM element/, 'document.createElement must not throw on valid DOM tags');
+
+  const { join, dirname } = await import('node:path');
+  const executable = process.env.DSHR_DESKTOP_DSH || join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe');
+  const asarPath = join(dirname(executable), 'resources', 'app.asar');
+  const { existsSync } = await import('node:fs');
+  if (!existsSync(asarPath)) return t.skip('no desktop archive found');
+
+  const { inspectDesktopArchive } = await import('../../../tools/dsh/desktop-asar.mjs');
+  const packages = [
+    'ui-approval', 'ui-chat', 'ui-context-menu', 'ui-conversation', 'ui-deliverables',
+    'ui-dockkit', 'ui-input-trigger', 'ui-jobs', 'ui-model-selection', 'ui-permission-presets',
+    'ui-plan', 'ui-plugin-manager', 'ui-reference', 'ui-schedule', 'ui-session-panel',
+    'ui-settings-account', 'ui-settings-general', 'ui-settings-models', 'ui-settings-session-log',
+    'ui-agent-preset', 'ui-shortcuts', 'ui-sidebar', 'ui-sidebar-browser', 'ui-sidebar-files',
+    'ui-sidebar-right', 'ui-sidebar-terminal', 'ui-subagent', 'ui-tool', 'ui-trajectory',
+    'ui-user-questions', 'ui-workspace',
+  ];
+  const combined = controls + '\n' + host;
+  inspectDesktopArchive(asarPath, asar => {
+    const version = asar.readJson('package.json').version;
+    if (version !== '0.3.0-rc.5') return t.skip(`expected 0.3.0-rc.5 archive, got ${version}`);
+    const missing = [];
+    for (const id of packages) {
+      const path = `dsh/node_modules/@deepseek-ai/dsh-client-${id}/lib/client.js`;
+      if (!asar.entry(path)) continue;
+      const src = asar.readText(path);
+      for (const method of requiredElementMethods) {
+        if (new RegExp(`\\.${method}\\s*\\(`).test(src) && !new RegExp(`\\b${method}\\s*[:(]`).test(combined)) {
+          missing.push(`${id}.${method}()`);
+        }
+      }
+    }
+    assert.deepEqual([...new Set(missing)], []);
+  });
+});

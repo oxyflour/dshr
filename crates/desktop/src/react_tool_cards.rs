@@ -1553,12 +1553,42 @@ impl Conversation {
                 this.apply_tool_card_batch(batch, cx);
                 true
             },
-            |this, _| {
+            |this, cx| {
                 this.react_tool_cards.cordis_client_requests.clear();
                 this.react_tool_cards.feedback_pending = None;
                 this.react_tool_cards.feedback_card = None;
+                if !this.closing
+                    && let Some(delay) = this.react_tool_cards.client.next_recovery_delay()
+                {
+                    this.react_tool_cards_schedule_recovery(delay, cx);
+                }
             },
         );
+    }
+
+    fn react_tool_cards_schedule_recovery(
+        &mut self,
+        delay: std::time::Duration,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(async move |view, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = view.update(cx, |this, cx| {
+                if !this.closing && this.react_tool_cards.client.error.is_some() {
+                    this.react_tool_cards.client.error = None;
+                    this.react_tool_cards.client.worker = None;
+                    this.react_tool_cards.scope = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn retry_tool_cards_client(&mut self, cx: &mut Context<Self>) {
+        self.react_tool_cards.client.reset_for_retry();
+        self.react_tool_cards.scope = None;
+        cx.notify();
     }
 
     fn reply_to_cordis_client(
@@ -1635,6 +1665,7 @@ impl Conversation {
         }
         match envelope.frame {
             ProtocolFrame::Card { key, tree } if key == QUOTE_SEAT => {
+                self.react_tool_cards.client.note_healthy();
                 let card = &mut self.react_tool_cards.quote_card;
                 *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
                 effects.notify = true;
@@ -2499,6 +2530,11 @@ impl Conversation {
             }
             ProtocolFrame::Error { text } => {
                 self.react_tool_cards.client.error = Some(text);
+                if !self.closing
+                    && let Some(delay) = self.react_tool_cards.client.next_recovery_delay()
+                {
+                    self.react_tool_cards_schedule_recovery(delay, cx);
+                }
                 cx.notify();
             }
             _ => {}

@@ -87,13 +87,48 @@ pub(super) struct HostedClient {
     pub(super) starting: bool,
     pub(super) serial: u64,
     pub(super) error: Option<String>,
+    pub(super) recovery_attempts: u8,
+    pub(super) last_failure: Option<std::time::Instant>,
 }
 
 impl HostedClient {
+    pub(super) const MAX_AUTO_RECOVERIES: u8 = 2;
+
     pub(super) fn bump_serial(&mut self) -> u64 {
         self.serial += 1;
         self.error = None;
         self.serial
+    }
+
+    pub(super) fn note_healthy(&mut self) {
+        self.recovery_attempts = 0;
+        self.last_failure = None;
+    }
+
+    pub(super) fn next_recovery_delay(&mut self) -> Option<std::time::Duration> {
+        if self
+            .last_failure
+            .is_some_and(|t| t.elapsed() >= std::time::Duration::from_secs(30))
+        {
+            self.recovery_attempts = 0;
+        }
+        if self.recovery_attempts >= Self::MAX_AUTO_RECOVERIES {
+            return None;
+        }
+        self.recovery_attempts += 1;
+        self.last_failure = Some(std::time::Instant::now());
+        Some(std::time::Duration::from_millis(
+            300 * u64::from(self.recovery_attempts),
+        ))
+    }
+
+    pub(super) fn reset_for_retry(&mut self) {
+        self.worker = None;
+        self.starting = false;
+        self.error = None;
+        self.recovery_attempts = 0;
+        self.last_failure = None;
+        self.serial += 1;
     }
 
     pub(super) fn send(&self, message: Value) -> bool {
@@ -540,5 +575,35 @@ mod tests {
 
         assert_eq!(client.bump_serial(), 6);
         assert!(client.error.is_none());
+    }
+
+    #[test]
+    fn hosted_client_recovery_backs_off_caps_retries_and_resets_when_healthy() {
+        let mut client = HostedClient::default();
+        assert_eq!(
+            client.next_recovery_delay(),
+            Some(std::time::Duration::from_millis(300))
+        );
+        assert_eq!(
+            client.next_recovery_delay(),
+            Some(std::time::Duration::from_millis(600))
+        );
+        assert_eq!(client.next_recovery_delay(), None);
+
+        client.note_healthy();
+        assert_eq!(
+            client.next_recovery_delay(),
+            Some(std::time::Duration::from_millis(300))
+        );
+
+        let before = client.serial;
+        client.error = Some("boom".into());
+        client.reset_for_retry();
+        assert!(client.error.is_none());
+        assert_eq!(client.serial, before + 1);
+        assert_eq!(
+            client.next_recovery_delay(),
+            Some(std::time::Duration::from_millis(300))
+        );
     }
 }

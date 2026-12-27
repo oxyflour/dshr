@@ -452,6 +452,11 @@ export function createToolCardClient(host, archive) {
   function Transcript({ view }) {
     const cards = React.useSyncExternalStore(view.store.subscribe, view.store.getSnapshot);
     const target = React.useSyncExternalStore(view.review.subscribe, view.review.getSnapshot);
+    const wrap = (name, resetKey, children, seat) => (
+      host.ErrorBoundary
+        ? jsx(host.ErrorBoundary, { name, resetKey, seat, children }, name)
+        : children
+    );
     return jsx('div', { children: [...cards.values()].map(card => {
       const component = card.latestControl ? LatestControl : card.runningStatus || card.pendingInputs?.length ? ChatTail
         : card.statistics ? Statistics : card.assistant ? Assistant : card.reply ? Reply
@@ -459,12 +464,13 @@ export function createToolCardClient(host, archive) {
         : card.navigation ? navigation.Navigation : card.process ? TurnProcess : card.processGroup ? ProcessGroup
           : card.workflowRun ? WorkflowRun : card.scheduleCreated ? schedules.Created : card.submittedPlans ? SubmittedPlans
           : card.files || card.changes ? Deliverables : card.block ? Card : User;
-      return jsx(component, { view, card }, card.key);
+      return wrap(`card:${card.key}`, card.key, jsx(component, { view, card }, card.key), card.key);
     }).concat(jsx(fileMenu.Portal, {}, 'file-menu'), jsx(quote.Portal, { view }, 'quote'),
-      jsx(Preview, { view, docked: true }, 'docked-file'),
-      jsx(Preview, { view, docked: false }, 'file-preview'), jsx(fileDrag.Portal, {}, 'file-drag'),
-      target && jsx(Review, { view, target }, 'review:' + target.ticket),
-      jsx(view.feedback.Portal, {}, 'feedback')) });
+      wrap('docked-file', 'docked', jsx(Preview, { view, docked: true }, 'docked-file')),
+      wrap('file-preview', 'floating', jsx(Preview, { view, docked: false }, 'file-preview')),
+      jsx(fileDrag.Portal, {}, 'file-drag'),
+      target && wrap(`review:${target.ticket}`, target.ticket, jsx(Review, { view, target }, 'review:' + target.ticket)),
+      wrap('feedback', 'feedback', jsx(view.feedback.Portal, {}, 'feedback'))) });
   }
 
   function flushCards(view) {
