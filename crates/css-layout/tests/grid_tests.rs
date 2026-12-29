@@ -500,3 +500,85 @@ fn grid_zero_fr_collapses_track_to_zero() {
     assert_approx(r1.width, 0.0);
     assert_approx(r2.width, 0.0);
 }
+
+#[test]
+fn grid_file_diff_em_tracks_and_max_content_expansion() {
+    // Unified FileDiff row: `3.5em 3.5em 1.2em minmax(0,1fr)` at 13px font size
+    let row = node(
+        1,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Grid),
+            font_size: Some(13.0),
+            width: Some(LengthSpec::px(500.0)),
+            grid_template_columns: Some("3.5em 3.5em 1.2em minmax(0,1fr)".into()),
+            ..Default::default()
+        },
+        (2..=5)
+            .map(|id| {
+                leaf(
+                    id,
+                    CssLayoutStyle {
+                        height: Some(LengthSpec::px(22.0)),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect(),
+    );
+    let out = solve(&row, 500.0, 40.0);
+    assert_approx(out.rect(2).unwrap().x, 0.0);
+    assert_approx(out.rect(2).unwrap().width, 45.5);
+    assert_approx(out.rect(3).unwrap().x, 45.5);
+    assert_approx(out.rect(3).unwrap().width, 45.5);
+    assert_approx(out.rect(4).unwrap().x, 91.0);
+    assert_approx(out.rect(4).unwrap().width, 15.6);
+    assert_approx(out.rect(5).unwrap().x, 106.6);
+    assert_approx(out.rect(5).unwrap().width, 393.4);
+
+    // `minmax(max-content, 100%)` expands beyond viewport width when child is wider
+    let scroll_body = node(
+        10,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Grid),
+            grid_template_columns: Some("minmax(max-content, 100%)".into()),
+            ..Default::default()
+        },
+        vec![leaf(11, CssLayoutStyle::default())],
+    );
+    let expanded = LayoutSolver::solve(
+        &scroll_body,
+        (
+            dshr_css_layout::AvailableLimit::Definite(400.0),
+            dshr_css_layout::AvailableLimit::Definite(200.0),
+        ),
+        &mut |_| (820.0, 22.0),
+    );
+    assert_approx(expanded.rect(11).unwrap().width, 820.0);
+
+    // `grid-auto-columns: 1fr` with column auto-flow equalizes implicit columns
+    let auto_cols = node(
+        20,
+        CssLayoutStyle {
+            display: Some(DisplayMode::Grid),
+            width: Some(LengthSpec::px(300.0)),
+            grid_auto_flow: Some("column".into()),
+            grid_auto_columns: Some("1fr".into()),
+            ..Default::default()
+        },
+        (21..=23)
+            .map(|id| {
+                leaf(
+                    id,
+                    CssLayoutStyle {
+                        height: Some(LengthSpec::px(30.0)),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect(),
+    );
+    let ac = solve(&auto_cols, 300.0, 100.0);
+    assert_approx(ac.rect(21).unwrap().width, 100.0);
+    assert_approx(ac.rect(22).unwrap().x, 100.0);
+    assert_approx(ac.rect(23).unwrap().x, 200.0);
+}

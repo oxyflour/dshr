@@ -185,9 +185,91 @@ process.exit(0);
   }
 }
 
+function splitTopLevelTokens(value, separator = ' ') {
+  const parts = [];
+  let paren = 0;
+  let bracket = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (paren === 0 && bracket === 0 && (separator === ' ' ? /\s/.test(ch) : ch === separator)) {
+      const part = value.slice(start, i).trim();
+      if (part) parts.push(part);
+      start = i + 1;
+    }
+  }
+  const tail = value.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function isSupportedGridTrackToken(rawToken) {
+  const tok = rawToken.trim();
+  if (!tok || tok === 'none' || tok === 'auto' || tok === 'min-content' || tok === 'max-content' || tok === '0') {
+    return true;
+  }
+  if (tok.startsWith('[') && tok.endsWith(']')) return true;
+  const lower = tok.toLowerCase();
+  if (/^[\d.]+(?:px|rem|em|ch|lh|%|fr)$/.test(lower)) return true;
+  if (lower.startsWith('minmax(') && lower.endsWith(')')) {
+    const parts = splitTopLevelTokens(tok.slice(7, -1), ',');
+    return parts.length === 2 && parts.every(isSupportedGridTrackToken);
+  }
+  if (lower.startsWith('fit-content(') && lower.endsWith(')')) {
+    const inner = tok.slice(12, -1).trim();
+    return /^[\d.]+(?:px|rem|em|ch|lh|%)$/i.test(inner) || /^(?:calc|min|max|clamp)\(/i.test(inner);
+  }
+  if (lower.startsWith('repeat(') && lower.endsWith(')')) {
+    const parts = splitTopLevelTokens(tok.slice(7, -1), ',');
+    if (parts.length !== 2) return false;
+    const count = parts[0].trim().toLowerCase();
+    if (count !== 'auto-fill' && count !== 'auto-fit' && !/^[1-9]\d*$/.test(count)) return false;
+    const subTracks = splitTopLevelTokens(parts[1], ' ');
+    return subTracks.length > 0 && subTracks.every(isSupportedGridTrackToken);
+  }
+  if (/^(?:calc|min|max|clamp|var)\(/i.test(lower) && lower.endsWith(')')) {
+    return true;
+  }
+  return false;
+}
+
+function auditGridTracksInSheets(sheets) {
+  const subgridCount = [];
+  const nonSubgridUnparsed = [];
+  let declarationsScanned = 0;
+  for (const { pkg, text } of sheets) {
+    for (const m of text.matchAll(/\b(grid-template-(?:columns|rows))\s*:\s*([^;}]+)/gi)) {
+      const prop = m[1].toLowerCase();
+      const value = m[2].replace(/\s*!important\s*$/i, '').trim();
+      if (!value || value.toLowerCase() === 'none') continue;
+      declarationsScanned++;
+      if (value.toLowerCase() === 'subgrid') {
+        subgridCount.push({ pkg, prop, value });
+        continue;
+      }
+      const tokens = splitTopLevelTokens(value, ' ');
+      for (const tok of tokens) {
+        if (!isSupportedGridTrackToken(tok)) {
+          nonSubgridUnparsed.push({ pkg, prop, token: tok, value });
+        }
+      }
+    }
+  }
+  return {
+    declarationsScanned,
+    subgridCount: subgridCount.length,
+    nonSubgridUnparsed,
+  };
+}
+
 function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
   return inspectDesktopArchive(archivePath, archive => {
     const scopeDir = archive.list('dsh/node_modules/@deepseek-ai');
+    const clientPkgs = scopeDir.filter(name => name.startsWith('dsh-client-'));
     const uiPkgs = scopeDir.filter(name => name.startsWith('dsh-client-ui-'));
     const allBundles = [];
     const allSheets = [];
@@ -196,11 +278,12 @@ function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
     const pkgSheetsSummary = [];
     const parseErrors = [];
 
-    for (const pkg of uiPkgs) {
+    for (const pkg of clientPkgs) {
       const relPath = `dsh/node_modules/@deepseek-ai/${pkg}/lib/client.js`;
       if (!archive.entry(relPath)) continue;
       const source = archive.readText(relPath);
-      allBundles.push(pkg);
+      const isUiPkg = pkg.startsWith('dsh-client-ui-');
+      if (isUiPkg) allBundles.push(pkg);
 
       let published;
       try {
@@ -208,7 +291,7 @@ function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
           window: { __ModuleLoader__: { load(bundle) { published = bundle; } } },
         });
       } catch (err) {
-        parseErrors.push({ pkg, error: err?.message ?? String(err) });
+        if (isUiPkg) parseErrors.push({ pkg, error: err?.message ?? String(err) });
       }
       const sheets = published?.meta?.()?.stylesheets ?? {};
       let count = 0;
@@ -225,12 +308,14 @@ function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
       }
       if (count > 0) pkgSheetsSummary.push({ pkg, sheets: count });
 
-      for (const sym of extractPrimitiveRefs(source)) {
-        usageCount.set(sym, (usageCount.get(sym) ?? 0) + 1);
-        if (!providedPrimitivesSet.has(sym)) {
-          let list = missingMap.get(sym);
-          if (!list) { list = []; missingMap.set(sym, list); }
-          list.push(pkg);
+      if (isUiPkg) {
+        for (const sym of extractPrimitiveRefs(source)) {
+          usageCount.set(sym, (usageCount.get(sym) ?? 0) + 1);
+          if (!providedPrimitivesSet.has(sym)) {
+            let list = missingMap.get(sym);
+            if (!list) { list = []; missingMap.set(sym, list); }
+            list.push(pkg);
+          }
         }
       }
     }
@@ -261,9 +346,12 @@ function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
       { audit: true },
     );
     for (const { text } of allSheets) css.addSheet(text);
+    const cssReport = css.getAuditReport();
+    const gridTrackAudit = auditGridTracksInSheets(allSheets);
 
     return {
       uiBundleCount: allBundles.length,
+      clientPkgCount: clientPkgs.length,
       parseErrors,
       stylesheetCount: allSheets.length,
       stylesheetCountByPkg: pkgSheetsSummary,
@@ -271,7 +359,10 @@ function runStaticArchiveAudit(archivePath, providedPrimitivesSet) {
       missingPrimitives: [...missingMap.entries()]
         .map(([symbol, pkgs]) => ({ symbol, count: pkgs.length, pkgs: pkgs.sort() }))
         .sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol)),
-      css: css.getAuditReport(),
+      css: cssReport,
+      droppedLayoutProps: cssReport.droppedProperties.filter(p => p.category === 'layout').length,
+      unparsedLayoutValues: cssReport.unparsedValues.filter(p => p.category === 'layout').length,
+      gridTrackAudit,
     };
   });
 }
@@ -462,6 +553,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       providedPrimitiveCount: providedPrimitivesSet.size,
       missingPrimitiveCount: staticAudit.missingPrimitives.length,
       missingPrimitives: staticAudit.missingPrimitives,
+      droppedLayoutProps: staticAudit.droppedLayoutProps,
+      unparsedLayoutValues: staticAudit.unparsedLayoutValues,
+      gridTrackAudit: staticAudit.gridTrackAudit,
       css: staticAudit.css,
     },
     runtimeAudit: {

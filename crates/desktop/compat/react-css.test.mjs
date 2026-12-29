@@ -843,3 +843,70 @@ test('CSS supports grid-template shorthand, max-height none, overflow visible, a
   assert.equal(details.maxWidth, 440);
   assert.equal(details.width, undefined);
 });
+
+test('CSS Phase 1 & 2 handle FileDiff max-content tracks, font shorthand, em/ch/lh, and P1 layout properties', () => {
+  const view = { dark: false, viewportWidth: 1000, viewportHeight: 800, fontSize: 14, reducedMotion: false };
+  const css = createStyleEngine([':root{--mono:700 13px/22px ui-monospace, monospace}'], () => view);
+  css.addSheet(`
+    .diffBody { display: grid; grid-template-columns: minmax(max-content, 100%); font: var(--mono); }
+    .diffLine { display: grid; grid-template-columns: 3.5em 3.5em 1.2em minmax(0, 1fr); overflow-x: scroll; }
+    .flow { display: flex; flex-flow: column wrap; }
+    .autoCols { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .clampText { display: -webkit-box; }
+    .sizing { width: max-content; min-width: 100%; height: fit-content; }
+    .pctPos { position: absolute; left: 50%; }
+    .shrinkable { flex-shrink: 2; flex-basis: 10em; }
+    .mdH1 { font-size: calc(21px + var(--dsh-content-font-delta)); }
+  `);
+  const diffBody = css.matchRules({ tag: 'div', classes: ['diffBody'], attrs: {} });
+  assert.equal(diffBody.gridTemplateColumnsRaw, 'minmax(max-content, 100%)');
+  assert.equal(diffBody.fontWeight, 700);
+  assert.equal(diffBody.fontSize, 13);
+  assert.equal(diffBody.lineHeight, 22);
+  assert.equal(diffBody.monospace, true);
+
+  const diffLine = css.matchRules({ tag: 'div', classes: ['diffLine'], attrs: {} });
+  assert.equal(diffLine.gridTemplateColumnsRaw, '49px 49px 16.8px minmax(0, 1fr)');
+  assert.equal(diffLine.horizontalScroll, true);
+
+  const flow = css.matchRules({ tag: 'div', classes: ['flow'], attrs: {} });
+  assert.equal(flow.flexDirection, 'column');
+  assert.equal(flow.flexWrap, 'wrap');
+
+  const autoCols = css.matchRules({ tag: 'div', classes: ['autoCols'], attrs: {} });
+  assert.equal(autoCols.gridAutoColumns, '1fr');
+
+  const clampText = css.matchRules({ tag: 'div', classes: ['clampText'], attrs: {} });
+  assert.equal(clampText.displayMode, 'flex');
+  assert.equal(clampText.flexDirection, 'column');
+
+  const sizing = css.matchRules({ tag: 'div', classes: ['sizing'], attrs: {} });
+  assert.equal(sizing.width, undefined);
+  assert.equal(sizing.fullWidth, undefined);
+  assert.equal(sizing.minWidthFraction, 1);
+  assert.equal(sizing.height, undefined);
+
+  const pctPos = css.matchRules({ tag: 'div', classes: ['pctPos'], attrs: {} });
+  assert.equal(pctPos.leftFraction, 0.5);
+
+  const shrinkable = css.matchRules({ tag: 'div', classes: ['shrinkable'], attrs: {} });
+  assert.equal(shrinkable.flexShrink, 2);
+  assert.equal(shrinkable.flexNone, undefined);
+  assert.equal(shrinkable.flexBasisPx, 140);
+
+  const mdH1 = css.matchRules({ tag: 'h1', classes: ['mdH1'], attrs: {} });
+  assert.equal(mdH1.fontSize, 21);
+
+  // Nested calc with 100vw & pure-percent cancellation
+  css.addSheet(`
+    .modal { max-width: min(440px, 100vw - 24px); }
+    .spacer { width: max(0px, calc((100% - 100%) / 2)); }
+    .indent { padding-left: 2.5em; margin-inline-end: 1ch; min-height: 1lh; }
+  `);
+  assert.equal(css.matchRules({ tag: 'div', classes: ['modal'], attrs: {} }).maxWidth, 440);
+  assert.equal(css.matchRules({ tag: 'div', classes: ['spacer'], attrs: {} }).width, 0);
+  const indent = css.matchRules({ tag: 'div', classes: ['indent'], attrs: {} });
+  assert.equal(indent.paddingLeft, 35);
+  assert.ok(Math.abs(indent.marginRight - 8.4) < 0.01);
+  assert.ok(Math.abs(indent.minHeight - 19.6) < 0.01);
+});

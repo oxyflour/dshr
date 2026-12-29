@@ -282,10 +282,13 @@ pub struct CssLayoutStyle {
     pub grid_template_columns: Option<String>,
     pub grid_template_rows: Option<String>,
     pub grid_template_areas: Option<String>,
+    pub grid_auto_columns: Option<String>,
+    pub grid_auto_rows: Option<String>,
     pub grid_auto_flow: Option<String>,
     pub grid_column: Option<String>,
     pub grid_row: Option<String>,
     pub grid_area: Option<String>,
+    pub font_size: Option<f32>,
     /// True when the node supplies a leaf measurement hint (e.g. text/image/native control).
     pub is_leaf: bool,
 }

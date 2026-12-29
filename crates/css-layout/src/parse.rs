@@ -75,15 +75,29 @@ fn split_top_level(input: &str, delimiter: Option<char>) -> Vec<&str> {
     parts
 }
 
-/// Recursive-descent parser for linear CSS `calc()` expressions producing `a * % + b * px`.
+/// Default font size (px) used when resolving font-relative units (`em`, `ch`, `lh`)
+/// if no explicit or inherited `font_size` is supplied.
+pub const DEFAULT_FONT_SIZE: f32 = 14.0;
+
+/// Recursive-descent parser for linear CSS `calc()`/`min()`/`max()`/`clamp()` expressions
+/// producing `a * % + b * px`.
 struct CalcParser<'a> {
     src: &'a str,
     pos: usize,
+    font_size: f32,
 }
 
 impl<'a> CalcParser<'a> {
-    fn new(src: &'a str) -> Self {
-        Self { src, pos: 0 }
+    fn new(src: &'a str, font_size: f32) -> Self {
+        Self {
+            src,
+            pos: 0,
+            font_size: if font_size.is_finite() && font_size > 0.0 {
+                font_size
+            } else {
+                DEFAULT_FONT_SIZE
+            },
+        }
     }
 
     fn skip_ws(&mut self) {
@@ -148,13 +162,15 @@ impl<'a> CalcParser<'a> {
                 self.parse_factor()
             }
             '-' => {
-                // Only treat '-' as unary when followed by a number, dot, '(', or 'c'
+                // Only treat '-' as unary when followed by a number, dot, '(', 'c', or 'm'
                 let rest = &self.src[self.pos + 1..];
-                if rest
-                    .chars()
-                    .next()
-                    .is_some_and(|c| c.is_ascii_digit() || c == '.' || c == '(' || c == 'c')
-                {
+                if rest.chars().next().is_some_and(|c| {
+                    c.is_ascii_digit()
+                        || c == '.'
+                        || c == '('
+                        || c.eq_ignore_ascii_case(&'c')
+                        || c.eq_ignore_ascii_case(&'m')
+                }) {
                     self.pos += 1;
                     let (p, px, num) = self.parse_factor()?;
                     Some((-p, -px, num))
@@ -172,9 +188,8 @@ impl<'a> CalcParser<'a> {
                 Some(value)
             }
             _ => {
-                if self.src[self.pos..].len() >= 5
-                    && self.src[self.pos..self.pos + 5].eq_ignore_ascii_case("calc(")
-                {
+                let tail = &self.src[self.pos..];
+                if tail.len() >= 5 && tail[..5].eq_ignore_ascii_case("calc(") {
                     self.pos += 5;
                     let value = self.parse_expr()?;
                     if self.peek() != Some(')') {
@@ -182,6 +197,52 @@ impl<'a> CalcParser<'a> {
                     }
                     self.pos += 1;
                     return Some(value);
+                }
+                for (prefix, arity_min, arity_max) in [
+                    ("min(", 1usize, usize::MAX),
+                    ("max(", 1, usize::MAX),
+                    ("clamp(", 3, 3),
+                ] {
+                    if tail.len() >= prefix.len()
+                        && tail[..prefix.len()].eq_ignore_ascii_case(prefix)
+                    {
+                        self.pos += prefix.len();
+                        let mut args = Vec::new();
+                        loop {
+                            let arg = self.parse_expr()?;
+                            args.push(arg);
+                            match self.peek() {
+                                Some(',') => {
+                                    self.pos += 1;
+                                }
+                                Some(')') => {
+                                    self.pos += 1;
+                                    break;
+                                }
+                                _ => return None,
+                            }
+                        }
+                        if args.len() < arity_min || args.len() > arity_max {
+                            return None;
+                        }
+                        let all_px = args
+                            .iter()
+                            .all(|(p, _, is_num)| p.abs() < f32::EPSILON && !is_num);
+                        let all_num = args
+                            .iter()
+                            .all(|(p, _, is_num)| p.abs() < f32::EPSILON && *is_num);
+                        if !all_px && !all_num {
+                            return None;
+                        }
+                        let vals: Vec<f32> = args.into_iter().map(|(_, x, _)| x).collect();
+                        let reduced = match prefix {
+                            "min(" => vals.into_iter().fold(f32::INFINITY, f32::min),
+                            "max(" => vals.into_iter().fold(f32::NEG_INFINITY, f32::max),
+                            "clamp(" => vals[1].clamp(vals[0], vals[2]),
+                            _ => return None,
+                        };
+                        return reduced.is_finite().then_some((0.0, reduced, all_num));
+                    }
                 }
                 self.parse_number_or_unit()
             }
@@ -224,6 +285,9 @@ impl<'a> CalcParser<'a> {
             }
             "px" => Some((0.0, val, false)),
             "rem" => Some((0.0, val * 16.0, false)),
+            "em" => Some((0.0, val * self.font_size, false)),
+            "ch" => Some((0.0, val * self.font_size * 0.6, false)),
+            "lh" => Some((0.0, val * self.font_size * 1.4, false)),
             _ => None,
         }
     }
@@ -277,8 +341,20 @@ fn combine_div(
     Some((lp / rx, lx / rx, lnum))
 }
 
-/// Parse a CSS length token (`auto`, `0`, `12px`, `50%`, `1.5rem`, or linear `calc(...)`).
+/// Parse a CSS length token (`auto`, `0`, `12px`, `50%`, `1.5rem`, `3.5em`, `2ch`, `1lh`,
+/// or linear `calc(...)`/`min(...)`/`max(...)`/`clamp(...)`) using `DEFAULT_FONT_SIZE`.
 pub fn parse_length_spec(raw: &str) -> Option<LengthSpec> {
+    parse_length_spec_with_font_size(raw, DEFAULT_FONT_SIZE)
+}
+
+/// Parse a CSS length token using an explicit element/inherited `font_size` (in px)
+/// for font-relative units (`em`, `ch`, `lh`).
+pub fn parse_length_spec_with_font_size(raw: &str, font_size: f32) -> Option<LengthSpec> {
+    let effective_font_size = if font_size.is_finite() && font_size > 0.0 {
+        font_size
+    } else {
+        DEFAULT_FONT_SIZE
+    };
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
@@ -306,12 +382,34 @@ pub fn parse_length_spec(raw: &str) -> Option<LengthSpec> {
             .is_finite()
             .then_some(LengthSpec::Px { value: val * 16.0 });
     }
-    if lower.starts_with("calc(") && lower.ends_with(')') {
-        let inner = &trimmed[5..trimmed.len() - 1];
-        let mut parser = CalcParser::new(inner);
-        let (percent, px, is_num) = parser.parse_expr()?;
+    if let Some(rest) = lower.strip_suffix("em") {
+        let val = rest.trim().parse::<f32>().ok()?;
+        return val.is_finite().then_some(LengthSpec::Px {
+            value: val * effective_font_size,
+        });
+    }
+    if let Some(rest) = lower.strip_suffix("ch") {
+        let val = rest.trim().parse::<f32>().ok()?;
+        return val.is_finite().then_some(LengthSpec::Px {
+            value: val * effective_font_size * 0.6,
+        });
+    }
+    if let Some(rest) = lower.strip_suffix("lh") {
+        let val = rest.trim().parse::<f32>().ok()?;
+        return val.is_finite().then_some(LengthSpec::Px {
+            value: val * effective_font_size * 1.4,
+        });
+    }
+    if (lower.starts_with("calc(")
+        || lower.starts_with("min(")
+        || lower.starts_with("max(")
+        || lower.starts_with("clamp("))
+        && lower.ends_with(')')
+    {
+        let mut parser = CalcParser::new(trimmed, effective_font_size);
+        let (percent, px, is_num) = parser.parse_factor()?;
         parser.skip_ws();
-        if parser.pos != inner.len() || !percent.is_finite() || !px.is_finite() {
+        if parser.pos != trimmed.len() || !percent.is_finite() || !px.is_finite() {
             return None;
         }
         if is_num && px != 0.0 {
@@ -328,7 +426,12 @@ pub fn parse_length_spec(raw: &str) -> Option<LengthSpec> {
     None
 }
 
-fn parse_single_track(token: &str) -> Option<TrackSize> {
+fn parse_single_track(token: &str, font_size: f32) -> Option<TrackSize> {
+    let effective_font_size = if font_size.is_finite() && font_size > 0.0 {
+        font_size
+    } else {
+        DEFAULT_FONT_SIZE
+    };
     let trimmed = token.trim();
     if trimmed.is_empty() {
         return None;
@@ -358,10 +461,149 @@ fn parse_single_track(token: &str) -> Option<TrackSize> {
         let val = rest.trim().parse::<f32>().ok()?;
         return (val.is_finite() && val >= 0.0).then_some(TrackSize::Px { value: val * 16.0 });
     }
+    if let Some(rest) = lower.strip_suffix("em") {
+        let val = rest.trim().parse::<f32>().ok()?;
+        return (val.is_finite() && val >= 0.0).then_some(TrackSize::Px {
+            value: val * effective_font_size,
+        });
+    }
+    if let Some(rest) = lower.strip_suffix("ch") {
+        let val = rest.trim().parse::<f32>().ok()?;
+        return (val.is_finite() && val >= 0.0).then_some(TrackSize::Px {
+            value: val * effective_font_size * 0.6,
+        });
+    }
+    if let Some(rest) = lower.strip_suffix("lh") {
+        let val = rest.trim().parse::<f32>().ok()?;
+        return (val.is_finite() && val >= 0.0).then_some(TrackSize::Px {
+            value: val * effective_font_size * 1.4,
+        });
+    }
     if let Some(rest) = lower.strip_suffix('%') {
         let val = rest.trim().parse::<f32>().ok()?;
         return (val.is_finite() && val >= 0.0)
             .then_some(TrackSize::Percent { value: val / 100.0 });
+    }
+    if lower.starts_with("calc(") && lower.ends_with(')') {
+        return match parse_length_spec_with_font_size(trimmed, effective_font_size)? {
+            LengthSpec::Px { value } if value.is_finite() && value >= 0.0 => {
+                Some(TrackSize::Px { value })
+            }
+            LengthSpec::Percent { value } if value.is_finite() && value >= 0.0 => {
+                Some(TrackSize::Percent { value })
+            }
+            _ => None,
+        };
+    }
+    if lower.starts_with("min(") && lower.ends_with(')') {
+        let inner = &trimmed[4..trimmed.len() - 1];
+        let parts = split_top_level(inner, Some(','));
+        if parts.is_empty() {
+            return None;
+        }
+        let specs: Vec<Option<LengthSpec>> = parts
+            .iter()
+            .map(|p| parse_length_spec_with_font_size(p, effective_font_size))
+            .collect();
+        if specs
+            .iter()
+            .all(|s| matches!(s, Some(LengthSpec::Px { .. })))
+        {
+            let val = specs
+                .into_iter()
+                .filter_map(|s| match s {
+                    Some(LengthSpec::Px { value }) => Some(value),
+                    _ => None,
+                })
+                .fold(f32::INFINITY, f32::min);
+            return (val.is_finite() && val >= 0.0).then_some(TrackSize::Px { value: val });
+        }
+        // Responsive grid idiom: `min(220px, 100%)` / `min(100%, 220px)`
+        if specs.len() == 2 {
+            match (&specs[0], &specs[1]) {
+                (
+                    Some(LengthSpec::Px { value: px_val }),
+                    Some(LengthSpec::Percent { value: pct }),
+                )
+                | (
+                    Some(LengthSpec::Percent { value: pct }),
+                    Some(LengthSpec::Px { value: px_val }),
+                ) if (pct - 1.0).abs() < 1e-4 && px_val.is_finite() && *px_val >= 0.0 => {
+                    return Some(TrackSize::Px { value: *px_val });
+                }
+                _ => {}
+            }
+        }
+        return None;
+    }
+    if lower.starts_with("max(") && lower.ends_with(')') {
+        let inner = &trimmed[4..trimmed.len() - 1];
+        let parts = split_top_level(inner, Some(','));
+        if parts.is_empty() {
+            return None;
+        }
+        let specs: Vec<Option<LengthSpec>> = parts
+            .iter()
+            .map(|p| parse_length_spec_with_font_size(p, effective_font_size))
+            .collect();
+        if specs
+            .iter()
+            .all(|s| matches!(s, Some(LengthSpec::Px { .. })))
+        {
+            let val = specs
+                .into_iter()
+                .filter_map(|s| match s {
+                    Some(LengthSpec::Px { value }) => Some(value),
+                    _ => None,
+                })
+                .fold(f32::NEG_INFINITY, f32::max);
+            return (val.is_finite() && val >= 0.0).then_some(TrackSize::Px { value: val });
+        }
+        return None;
+    }
+    if lower.starts_with("clamp(") && lower.ends_with(')') {
+        let inner = &trimmed[6..trimmed.len() - 1];
+        let parts = split_top_level(inner, Some(','));
+        if parts.len() != 3 {
+            return None;
+        }
+        let lo = parse_length_spec_with_font_size(parts[0], effective_font_size);
+        let mid = parse_length_spec_with_font_size(parts[1], effective_font_size).or_else(|| {
+            let p = parts[1].trim();
+            if p.len() >= 4 && p[..4].eq_ignore_ascii_case("var(") && p.ends_with(')') {
+                let vinner = &p[4..p.len() - 1];
+                let vparts = split_top_level(vinner, Some(','));
+                if vparts.len() == 2 {
+                    return parse_length_spec_with_font_size(vparts[1], effective_font_size);
+                }
+            }
+            None
+        });
+        let hi = parse_length_spec_with_font_size(parts[2], effective_font_size);
+        return match (lo, mid, hi) {
+            (
+                Some(LengthSpec::Px { value: lo_v }),
+                Some(LengthSpec::Px { value: mid_v }),
+                Some(LengthSpec::Px { value: hi_v }),
+            ) => Some(TrackSize::Px {
+                value: mid_v.clamp(lo_v, hi_v).max(0.0),
+            }),
+            (Some(LengthSpec::Px { value: lo_v }), None, Some(LengthSpec::Px { value: _ }))
+                if lo_v.is_finite() && lo_v >= 0.0 =>
+            {
+                Some(TrackSize::Px { value: lo_v })
+            }
+            _ => None,
+        };
+    }
+    if lower.starts_with("var(") && lower.ends_with(')') {
+        let inner = &trimmed[4..trimmed.len() - 1];
+        let parts = split_top_level(inner, Some(','));
+        if parts.len() == 2 {
+            return parse_single_track(parts[1], effective_font_size);
+        }
+        // Keep column slot intact when an unresolved custom property reaches Rust.
+        return Some(TrackSize::Auto);
     }
     if lower.starts_with("minmax(") && lower.ends_with(')') {
         let inner = &trimmed[7..trimmed.len() - 1];
@@ -369,8 +611,8 @@ fn parse_single_track(token: &str) -> Option<TrackSize> {
         if parts.len() != 2 {
             return None;
         }
-        let min = parse_single_track(parts[0])?;
-        let max = parse_single_track(parts[1])?;
+        let min = parse_single_track(parts[0], effective_font_size)?;
+        let max = parse_single_track(parts[1], effective_font_size)?;
         return Some(TrackSize::MinMax {
             min: Box::new(min),
             max: Box::new(max),
@@ -378,7 +620,7 @@ fn parse_single_track(token: &str) -> Option<TrackSize> {
     }
     if lower.starts_with("fit-content(") && lower.ends_with(')') {
         let inner = &trimmed[12..trimmed.len() - 1];
-        return match parse_length_spec(inner)? {
+        return match parse_length_spec_with_font_size(inner, effective_font_size)? {
             LengthSpec::Px { value } => Some(TrackSize::FitContentPx { value }),
             LengthSpec::Percent { value } => Some(TrackSize::FitContentPercent { value }),
             _ => None,
@@ -390,7 +632,7 @@ fn parse_single_track(token: &str) -> Option<TrackSize> {
         if parts.len() != 2 {
             return None;
         }
-        let tracks = parse_grid_tracks(parts[1]);
+        let tracks = parse_grid_tracks_with_font_size(parts[1], effective_font_size);
         if tracks.is_empty() {
             return None;
         }
@@ -410,8 +652,14 @@ fn parse_single_track(token: &str) -> Option<TrackSize> {
     None
 }
 
-/// Parse a CSS `grid-template-columns` or `grid-template-rows` value.
+/// Parse a CSS `grid-template-columns` or `grid-template-rows` value using `DEFAULT_FONT_SIZE`.
 pub fn parse_grid_tracks(raw: &str) -> Vec<TrackSize> {
+    parse_grid_tracks_with_font_size(raw, DEFAULT_FONT_SIZE)
+}
+
+/// Parse a CSS `grid-template-columns` or `grid-template-rows` value using an explicit
+/// element/inherited `font_size` (in px) for font-relative track units (`em`, `ch`, `lh`).
+pub fn parse_grid_tracks_with_font_size(raw: &str, font_size: f32) -> Vec<TrackSize> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none") {
         return Vec::new();
@@ -419,7 +667,7 @@ pub fn parse_grid_tracks(raw: &str) -> Vec<TrackSize> {
     split_top_level(trimmed, None)
         .into_iter()
         .filter(|tok| !(tok.starts_with('[') && tok.ends_with(']')))
-        .filter_map(parse_single_track)
+        .filter_map(|tok| parse_single_track(tok, font_size))
         .collect()
 }
 

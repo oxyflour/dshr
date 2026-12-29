@@ -13,8 +13,8 @@ use taffy::{
 };
 
 use crate::parse::{
-    GridAreaRect, parse_flex_shorthand, parse_grid_placement, parse_grid_template_areas,
-    parse_grid_tracks,
+    DEFAULT_FONT_SIZE, GridAreaRect, parse_flex_shorthand, parse_grid_placement,
+    parse_grid_template_areas, parse_grid_tracks_with_font_size,
 };
 use crate::types::{
     AlignContentMode, AlignMode, BoxSizingMode, CssLayoutStyle, DisplayMode, EdgesSpec,
@@ -75,12 +75,25 @@ pub struct NormalizedTree {
     pub flattened_contents_ids: Vec<u32>,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct ParentContext<'a> {
     display: Display,
     is_vertical_scroll: bool,
     grid_areas: Option<&'a HashMap<String, GridAreaRect>>,
     in_table_row: bool,
+    font_size: f32,
+}
+
+impl Default for ParentContext<'_> {
+    fn default() -> Self {
+        Self {
+            display: Display::default(),
+            is_vertical_scroll: false,
+            grid_areas: None,
+            in_table_row: false,
+            font_size: DEFAULT_FONT_SIZE,
+        }
+    }
 }
 
 pub fn normalize_tree(root: &LayoutNodeInput) -> NormalizedTree {
@@ -126,19 +139,21 @@ fn build_node(
         .map(parse_grid_template_areas)
         .filter(|m| !m.is_empty());
 
-    let (style, effective_display, is_vertical_scroll, is_table_row) = normalize_style(
-        &input.style,
-        tag.as_deref(),
-        &parent,
-        grid_areas.as_ref(),
-        calcs,
-    );
+    let (style, effective_display, is_vertical_scroll, is_table_row, effective_font_size) =
+        normalize_style(
+            &input.style,
+            tag.as_deref(),
+            &parent,
+            grid_areas.as_ref(),
+            calcs,
+        );
 
     let child_ctx = ParentContext {
         display: effective_display,
         is_vertical_scroll,
         grid_areas: grid_areas.as_ref(),
         in_table_row: is_table_row,
+        font_size: effective_font_size,
     };
 
     // Flatten `display: contents` children while preserving document order.
@@ -202,8 +217,12 @@ fn normalize_style(
     parent: &ParentContext<'_>,
     own_areas: Option<&HashMap<String, GridAreaRect>>,
     calcs: &mut CalcRegistry,
-) -> (Style, Display, bool, bool) {
+) -> (Style, Display, bool, bool, f32) {
     let mut style = Style::default();
+    let effective_font_size = input
+        .font_size
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(parent.font_size);
 
     // UA defaults for HTML structural tags.
     let mut display = match input.display {
@@ -387,15 +406,45 @@ fn normalize_style(
 
     if display == Display::Grid {
         if let Some(cols) = input.grid_template_columns.as_deref() {
-            style.grid_template_columns = parse_grid_tracks(cols)
+            style.grid_template_columns =
+                parse_grid_tracks_with_font_size(cols, effective_font_size)
+                    .into_iter()
+                    .map(to_grid_template_component)
+                    .collect();
+        }
+        if let Some(rows) = input.grid_template_rows.as_deref() {
+            style.grid_template_rows = parse_grid_tracks_with_font_size(rows, effective_font_size)
                 .into_iter()
                 .map(to_grid_template_component)
                 .collect();
         }
-        if let Some(rows) = input.grid_template_rows.as_deref() {
-            style.grid_template_rows = parse_grid_tracks(rows)
+        if let Some(auto_cols) = input.grid_auto_columns.as_deref() {
+            style.grid_auto_columns =
+                parse_grid_tracks_with_font_size(auto_cols, effective_font_size)
+                    .into_iter()
+                    .filter(|t| {
+                        !matches!(
+                            t,
+                            TrackSize::RepeatCount { .. }
+                                | TrackSize::RepeatAutoFill { .. }
+                                | TrackSize::RepeatAutoFit { .. }
+                        )
+                    })
+                    .map(to_track_fn)
+                    .collect();
+        }
+        if let Some(auto_rows) = input.grid_auto_rows.as_deref() {
+            style.grid_auto_rows = parse_grid_tracks_with_font_size(auto_rows, effective_font_size)
                 .into_iter()
-                .map(to_grid_template_component)
+                .filter(|t| {
+                    !matches!(
+                        t,
+                        TrackSize::RepeatCount { .. }
+                            | TrackSize::RepeatAutoFill { .. }
+                            | TrackSize::RepeatAutoFit { .. }
+                    )
+                })
+                .map(to_track_fn)
                 .collect();
         }
         if let Some(flow) = input.grid_auto_flow.as_deref() {
@@ -431,7 +480,13 @@ fn normalize_style(
         }
     }
 
-    (style, display, is_vertical_scroll, is_table_row)
+    (
+        style,
+        display,
+        is_vertical_scroll,
+        is_table_row,
+        effective_font_size,
+    )
 }
 
 fn map_align_items(mode: AlignMode) -> AlignItems {

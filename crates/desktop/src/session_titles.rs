@@ -41,25 +41,32 @@ impl Conversation {
         }
     }
 
-    pub(super) fn load_sidebar_titles(&self, cx: &mut Context<Self>) {
-        let (Ok(store), Ok(workspace)) = (self.store(), &self.workspace) else {
+    pub(super) fn load_sidebar_titles(&mut self, cx: &mut Context<Self>) {
+        let Ok(store) = self.store() else {
             return;
         };
-        let sessions: Vec<_> = self
-            .sessions
-            .iter()
-            .filter(|entry| &entry.workspace == workspace && !self.titles.contains_key(&entry.id))
-            .map(|entry| entry.id.clone())
-            .collect();
+        let mut seen = std::collections::HashSet::new();
+        let mut sessions = Vec::new();
+        for entry in &self.sessions {
+            if !self.titles.contains_key(&entry.id)
+                && !self.titles_in_flight.contains(&entry.id)
+                && seen.insert(entry.id.clone())
+            {
+                sessions.push((entry.workspace.clone(), entry.id.clone()));
+            }
+        }
         if sessions.is_empty() {
             return;
         }
-        let workspace = workspace.clone();
+        let loaded_ids: Vec<String> = sessions.iter().map(|(_, id)| id.clone()).collect();
+        for id in &loaded_ids {
+            self.titles_in_flight.insert(id.clone());
+        }
         let task = cx.background_executor().spawn(async move {
             if sessions.len() <= 4 {
                 return sessions
                     .into_iter()
-                    .filter_map(|id| {
+                    .filter_map(|(workspace, id)| {
                         let title = store.title(&workspace, &id).ok().flatten()?;
                         Some((id, title))
                     })
@@ -72,11 +79,10 @@ impl Conversation {
                     .chunks(chunk_size)
                     .map(|chunk| {
                         let store = &store;
-                        let workspace = &workspace;
                         scope.spawn(move || {
                             chunk
                                 .iter()
-                                .filter_map(|id| {
+                                .filter_map(|(workspace, id)| {
                                     let title = store.title(workspace, id).ok().flatten()?;
                                     Some((id.clone(), title))
                                 })
@@ -92,14 +98,17 @@ impl Conversation {
         });
         cx.spawn(async move |view, cx| {
             let titles = task.await;
-            if !titles.is_empty() {
-                let _ = view.update(cx, |this, cx| {
+            let _ = view.update(cx, |this, cx| {
+                for id in &loaded_ids {
+                    this.titles_in_flight.remove(id);
+                }
+                if !titles.is_empty() {
                     for (id, title) in titles {
                         this.record_title(&id, Some(title));
                     }
                     cx.notify();
-                });
-            }
+                }
+            });
         })
         .detach();
     }
@@ -185,5 +194,89 @@ impl Conversation {
             });
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dshr_agent_core::InteractiveSessions;
+    use gpui::AppContext;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn refresh_sessions_loads_titles_across_all_workspaces_without_selecting() -> io::Result<()> {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("dshr-sidebar-titles-{nanos}"));
+        let home = root.join("home");
+        let ws_active = root.join("ws-active");
+        let ws_other_a = root.join("ws-other-a");
+        let ws_other_b = root.join("ws-other-b");
+        for dir in [&ws_active, &ws_other_a, &ws_other_b] {
+            std::fs::create_dir_all(dir)?;
+        }
+        let store = InteractiveSessions::open(&home.join("sessions"))?;
+        let id_a = "session-alpha";
+        let id_b = "session-beta";
+        for (ws, id, title) in [
+            (&ws_other_a, id_a, "Alpha Title"),
+            (&ws_other_b, id_b, "Beta Title"),
+        ] {
+            store.save_draft(ws, id)?;
+            store.rename(ws, id, title, 128)?;
+        }
+        assert_eq!(
+            store.title(&ws_other_a, id_a)?.map(|t| t.title).as_deref(),
+            Some("Alpha Title")
+        );
+        assert_eq!(
+            store.title(&ws_other_b, id_b)?.map(|t| t.title).as_deref(),
+            Some("Beta Title")
+        );
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        gpui::Application::headless().run(move |app| {
+            rok_ui::init(app);
+            let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(ws_active), cx));
+            app.spawn(async move |cx| {
+                let _ = cx.update(|app| {
+                    desktop.update(app, |this, cx| {
+                        this.refresh_sessions(true, cx);
+                    });
+                });
+                let mut result = (None, None, false);
+                for _ in 0..150 {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(20))
+                        .await;
+                    let done = cx
+                        .update(|app| {
+                            let view = desktop.read(app);
+                            let a = view.title_for(id_a).map(str::to_owned);
+                            let b = view.title_for(id_b).map(str::to_owned);
+                            let ready =
+                                view.titles_in_flight.is_empty() && a.is_some() && b.is_some();
+                            result = (a, b, view.titles_in_flight.is_empty());
+                            ready
+                        })
+                        .unwrap_or(true);
+                    if done {
+                        break;
+                    }
+                }
+                let _ = tx.send(result);
+                let _ = cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
+        let result = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(result.0.as_deref(), Some("Alpha Title"));
+        assert_eq!(result.1.as_deref(), Some("Beta Title"));
+        assert!(result.2);
+        Ok(())
     }
 }

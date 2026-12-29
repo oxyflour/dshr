@@ -13,8 +13,9 @@ mod types;
 
 pub use normalize::{CalcRegistry, normalize_tree};
 pub use parse::{
-    FlexShorthand, GridAreaRect, parse_aspect_ratio, parse_flex_shorthand, parse_grid_placement,
-    parse_grid_template_areas, parse_grid_tracks, parse_length_spec,
+    DEFAULT_FONT_SIZE, FlexShorthand, GridAreaRect, parse_aspect_ratio, parse_flex_shorthand,
+    parse_grid_placement, parse_grid_template_areas, parse_grid_tracks,
+    parse_grid_tracks_with_font_size, parse_length_spec, parse_length_spec_with_font_size,
 };
 pub use solver::{AvailableLimit, LayoutSolver, MeasureRequest, SolvedLayout};
 pub use types::{

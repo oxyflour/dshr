@@ -42,9 +42,10 @@ function splitTopLevel(value, separator) {
  * Parse a reduced CSS length or linear `calc(a% ± bpx)` expression into `dshr_css_layout::LengthSpec`.
  * Returns `undefined` when the value cannot be represented linearly.
  */
-export function parseLinearLengthSpec(raw) {
+export function parseLinearLengthSpec(raw, fontSize = 14) {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw === 'number') return Number.isFinite(raw) ? { kind: 'px', value: raw } : undefined;
+  const fs = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 14;
   const trimmed = String(raw).trim();
   if (!trimmed) return undefined;
   if (trimmed === 'auto') return { kind: 'auto' };
@@ -55,9 +56,15 @@ export function parseLinearLengthSpec(raw) {
   if (px) return { kind: 'px', value: Number.parseFloat(px[1]) };
   const rem = /^(-?[\d.]+)rem$/i.exec(trimmed);
   if (rem) return { kind: 'px', value: Number.parseFloat(rem[1]) * 16 };
+  const em = /^(-?[\d.]+)em$/i.exec(trimmed);
+  if (em) return { kind: 'px', value: Number.parseFloat(em[1]) * fs };
+  const ch = /^(-?[\d.]+)ch$/i.exec(trimmed);
+  if (ch) return { kind: 'px', value: Number.parseFloat(ch[1]) * fs * 0.6 };
+  const lh = /^(-?[\d.]+)lh$/i.exec(trimmed);
+  if (lh) return { kind: 'px', value: Number.parseFloat(lh[1]) * fs * 1.4 };
   if (/^calc\(/i.test(trimmed) && trimmed.endsWith(')')) {
     const expr = trimmed.slice(5, -1).trim();
-    const reduced = evalLinearCalc(expr);
+    const reduced = evalLinearCalc(expr, fs);
     if (!reduced) return undefined;
     const { percent, px: pxVal } = reduced;
     if (Math.abs(percent) < 1e-6) return { kind: 'px', value: pxVal };
@@ -67,7 +74,8 @@ export function parseLinearLengthSpec(raw) {
   return undefined;
 }
 
-function evalLinearCalc(src) {
+function evalLinearCalc(src, fontSize = 14) {
+  const fs = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 14;
   let pos = 0;
   const skipWs = () => { while (pos < src.length && /\s/.test(src[pos])) pos++; };
   const add = (a, b, sign) => {
@@ -147,7 +155,7 @@ function evalLinearCalc(src) {
       pos++;
       return inner;
     }
-    const m = /^(\d+(?:\.\d+)?)(%|px|rem)?/i.exec(src.slice(pos));
+    const m = /^(\d+(?:\.\d+)?)(%|px|rem|em|ch|lh)?/i.exec(src.slice(pos));
     if (!m) return null;
     pos += m[0].length;
     const val = Number.parseFloat(m[1]);
@@ -156,6 +164,9 @@ function evalLinearCalc(src) {
     if (unit === '%') return { p: val / 100, x: 0, num: false };
     if (unit === 'px') return { p: 0, x: val, num: false };
     if (unit === 'rem') return { p: 0, x: val * 16, num: false };
+    if (unit === 'em') return { p: 0, x: val * fs, num: false };
+    if (unit === 'ch') return { p: 0, x: val * fs * 0.6, num: false };
+    if (unit === 'lh') return { p: 0, x: val * fs * 1.4, num: false };
     return { p: 0, x: val, num: true };
   }
   const result = parseExpr();
@@ -258,7 +269,7 @@ function styleLengthToSpec(style, pxKey, fracKey, calcKey) {
  */
 export function needsCssLayoutSolver(style, children = []) {
   if (!style) return false;
-  if (style.gridTemplateRows || style.gridTemplateAreas || style.gridTemplateColumnsRaw) return true;
+  if (style.gridTemplateRows || style.gridTemplateAreas || style.gridTemplateColumnsRaw || style.gridAutoColumns || style.gridAutoRows) return true;
   if (style.boxSizing === 'content-box') return true;
   if (style.widthCalc || style.heightCalc || style.minWidthCalc || style.maxWidthCalc || style.minHeightCalc || style.maxHeightCalc) {
     return true;
@@ -321,9 +332,11 @@ export function buildCssLayoutSpec(style, tag, { isLeaf = false } = {}) {
 
   if (style.flexGrow === true) spec.flexGrow = 1;
   else if (typeof style.flexGrow === 'number' && Number.isFinite(style.flexGrow)) spec.flexGrow = style.flexGrow;
-  if (style.flexNone) spec.flexShrink = 0;
+  if (Number.isFinite(style.flexShrink)) spec.flexShrink = style.flexShrink;
+  else if (style.flexNone) spec.flexShrink = 0;
   if (Number.isInteger(style.order) && style.order !== 0) spec.order = style.order;
   if (Number.isFinite(style.aspectRatio) && style.aspectRatio > 0) spec.aspectRatio = style.aspectRatio;
+  if (Number.isFinite(style.fontSize) && style.fontSize > 0) spec.fontSize = style.fontSize;
 
   const width = styleLengthToSpec(style, 'width', 'widthFraction', 'widthCalc')
     ?? (style.fullWidth ? { kind: 'percent', value: 1 } : undefined);
@@ -378,6 +391,8 @@ export function buildCssLayoutSpec(style, tag, { isLeaf = false } = {}) {
   }
   if (style.gridTemplateRows) spec.gridTemplateRows = style.gridTemplateRows;
   if (style.gridTemplateAreas) spec.gridTemplateAreas = style.gridTemplateAreas;
+  if (style.gridAutoColumns) spec.gridAutoColumns = style.gridAutoColumns;
+  if (style.gridAutoRows) spec.gridAutoRows = style.gridAutoRows;
   if (style.gridAutoFlow) spec.gridAutoFlow = style.gridAutoFlow;
   if (style.gridColumn) spec.gridColumn = String(style.gridColumn);
   if (style.gridRow) spec.gridRow = String(style.gridRow);

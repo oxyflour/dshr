@@ -406,6 +406,7 @@ pub(super) struct Style {
     viewport_inset_x: Option<f32>,
     viewport_inset_y: Option<f32>,
     min_width: Option<f32>,
+    min_width_fraction: Option<f32>,
     width_fraction: Option<f32>,
     max_width: Option<f32>,
     #[serde(default)]
@@ -414,6 +415,7 @@ pub(super) struct Style {
     margin_right_auto: bool,
     #[serde(default, deserialize_with = "deserialize_flex_grow")]
     flex_grow: Option<f32>,
+    flex_shrink: Option<f32>,
     #[serde(default)]
     flex_none: bool,
     #[serde(default)]
@@ -1018,7 +1020,13 @@ impl Node {
                 } else {
                     element.flex().flex_col()
                 };
-            } else if (style.flex_none && style.full_width) || style.flex_grow.is_some() {
+            } else if (style.flex_none && style.full_width)
+                || style.flex_grow.is_some()
+                || ((style.full_width || style.height_fraction.is_some())
+                    && !self.children.is_empty()
+                    && !self.inline_flow
+                    && !self.inline_run)
+            {
                 element = element.flex().flex_col();
             }
         }
@@ -1102,6 +1110,9 @@ impl Node {
         } else if style.flex_none {
             element = element.flex_none();
         }
+        if let Some(shrink) = style.flex_shrink {
+            element.style().flex_shrink = Some(shrink);
+        }
         if let Some(width) = style.max_width_fraction {
             element = element.max_w(gpui::relative(width)).overflow_hidden();
         }
@@ -1115,6 +1126,8 @@ impl Node {
         }
         if let Some(width) = style.min_width {
             element = element.min_w(px(width));
+        } else if let Some(frac) = style.min_width_fraction {
+            element = element.min_w(gpui::relative(frac));
         }
         if style.text_right {
             element = element.flex().justify_end().text_right().overflow_hidden();
@@ -3676,13 +3689,26 @@ impl Surface<'_> {
                     };
                     Some(surface.render_on(child, owner, cx))
                 };
+                #[cfg(any(test, feature = "render-probe"))]
+                let probe_active = super::bbox_probe::is_active();
+                #[cfg(not(any(test, feature = "render-probe")))]
+                let probe_active = false;
+                let markdown_viewport = (!probe_active && !cx.has_active_drag())
+                    .then(current_scroll_cull)
+                    .flatten()
+                    .map(|ctx| super::markdown_view::MarkdownScrollViewport {
+                        handle: ctx.handle,
+                        keep_top: ctx.keep_top,
+                        keep_bottom: ctx.keep_bottom,
+                        viewport_width_q: ctx.viewport_width_q,
+                    });
                 return element
                     .flex()
                     .flex_col()
                     .w_full()
                     .min_w_0()
                     .child(
-                        markdown.renderer.render_with_fences(
+                        markdown.renderer.render_with_fences_in_viewport(
                             text,
                             id as usize,
                             size,
@@ -3691,6 +3717,7 @@ impl Surface<'_> {
                             markdown.quote_transcript.then_some(owner),
                             (!node.children.is_empty())
                                 .then_some(&fence as &super::markdown_view::FenceRenderer<'_>),
+                            markdown_viewport,
                             cx,
                         ),
                     )
@@ -3794,6 +3821,9 @@ impl Surface<'_> {
                         } else if child.style.full_width {
                             fallback.width = Some(dshr_css_layout::LengthSpec::percent(1.0));
                         }
+                        if let Some(frac) = child.style.min_width_fraction {
+                            fallback.min_width = Some(dshr_css_layout::LengthSpec::percent(frac));
+                        }
                         if let Some(height) = child.style.height {
                             fallback.height = Some(dshr_css_layout::LengthSpec::px(height));
                         } else if let Some(frac) = child.style.height_fraction {
@@ -3802,7 +3832,9 @@ impl Surface<'_> {
                         if let Some(grow) = child.style.flex_grow {
                             fallback.flex_grow = Some(grow);
                         }
-                        if child.style.flex_none {
+                        if let Some(shrink) = child.style.flex_shrink {
+                            fallback.flex_shrink = Some(shrink);
+                        } else if child.style.flex_none {
                             fallback.flex_shrink = Some(0.0);
                         }
                         fallback
@@ -3937,8 +3969,14 @@ impl Surface<'_> {
             && (node.style.flex_direction.as_deref() == Some("column")
                 || (node.style.flex_direction.is_none()
                     && node.style.flex_none
-                    && node.style.full_width))
+                    && node.style.full_width)
+                || (children.len() >= 32
+                    && (node.preview_body
+                        || ((node.style.full_width || node.style.scroll)
+                            && !node.inline_flow
+                            && !node.inline_run))))
             && children.len() >= 4;
+        let min_subtree_nodes: u16 = if children.len() >= 32 { 1 } else { 3 };
         let cull_ctx = if is_cullable_col {
             current_scroll_cull()
         } else {
@@ -3952,7 +3990,7 @@ impl Surface<'_> {
                 && !is_active_hover_source(child.id, owner, self.namespace, cx)
             {
                 let meta = child.cull_meta();
-                if meta.subtree_nodes >= 3 && !meta.pinned {
+                if meta.subtree_nodes >= min_subtree_nodes && !meta.pinned {
                     let child_ptr = Arc::as_ptr(child) as usize;
                     let cached = SCROLL_CULL_CACHE.with(|cache| {
                         let cache = cache.borrow();

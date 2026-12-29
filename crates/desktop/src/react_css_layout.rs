@@ -5,8 +5,8 @@ use std::{
 };
 
 use dshr_css_layout::{
-    AvailableLimit, ComputedRect, CssLayoutStyle, DisplayMode, LayoutNodeInput, LayoutSolver,
-    LengthSpec,
+    AvailableLimit, ComputedRect, CssLayoutStyle, DEFAULT_FONT_SIZE, DisplayMode, LayoutNodeInput,
+    LayoutSolver, LengthSpec, TrackSize, parse_grid_tracks_with_font_size,
 };
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
@@ -43,6 +43,8 @@ pub(super) fn uses_css_layout(node: &Node) -> bool {
     if spec.grid_template_rows.is_some()
         || spec.grid_template_areas.is_some()
         || spec.grid_template_columns.is_some()
+        || spec.grid_auto_columns.is_some()
+        || spec.grid_auto_rows.is_some()
         || spec.box_sizing == Some(dshr_css_layout::BoxSizingMode::ContentBox)
         || style_uses_calc(spec)
     {
@@ -91,7 +93,7 @@ struct CssLayoutState {
 /// External chrome (background, borders, radii, shadows, focus/hover, events)
 /// stays on the outer `element_box` div; `CssLayoutElement` owns full CSS
 /// Block/Flex/Grid/Calc geometry and child placement inside it.
-const CSS_LAYOUT_CACHE_LIMIT: usize = 512;
+const CSS_LAYOUT_CACHE_LIMIT: usize = 4096;
 
 struct CachedCssContainer {
     scale_q: u32,
@@ -418,12 +420,55 @@ impl Element for CssLayoutElement {
                 CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.set(c.get() + 1));
                 hit
             } else {
+                // Fast path: for simple explicit-column grids without areas or per-child placement,
+                // measure children placed in fixed `TrackSize::Px` columns once at their track width
+                // instead of doing redundant MinContent + MaxContent double-measurement.
+                let fixed_col_tracks: Option<Vec<TrackSize>> = (state_ref.container_style.display
+                    == Some(DisplayMode::Grid)
+                    && state_ref.container_style.grid_template_areas.is_none()
+                    && !state_ref.children.iter().any(|c| {
+                        c.style.grid_column.is_some()
+                            || c.style.grid_row.is_some()
+                            || c.style.grid_area.is_some()
+                    }))
+                .then(|| state_ref.container_style.grid_template_columns.as_deref())
+                .flatten()
+                .map(|cols| {
+                    let fs = state_ref
+                        .container_style
+                        .font_size
+                        .filter(|s| s.is_finite() && *s > 0.0)
+                        .unwrap_or(DEFAULT_FONT_SIZE);
+                    parse_grid_tracks_with_font_size(cols, fs)
+                })
+                .filter(|tracks| {
+                    !tracks.is_empty()
+                        && !tracks.iter().any(|t| {
+                            matches!(
+                                t,
+                                TrackSize::RepeatCount { .. }
+                                    | TrackSize::RepeatAutoFill { .. }
+                                    | TrackSize::RepeatAutoFit { .. }
+                            )
+                        })
+                });
                 let measured: Vec<IntrinsicMeasure> = state_ref
                     .children
                     .iter_mut()
-                    .map(|child| {
+                    .enumerate()
+                    .map(|(idx, child)| {
                         let target = child.measure_element.as_mut().unwrap_or(&mut child.element);
-                        if let Some(LengthSpec::Px { value: w }) = child.style.width {
+                        let fixed_px = if let Some(LengthSpec::Px { value: w }) = child.style.width
+                        {
+                            Some((w, true))
+                        } else if let Some(tracks) = fixed_col_tracks.as_ref()
+                            && let TrackSize::Px { value: col_w } = tracks[idx % tracks.len()]
+                        {
+                            Some((col_w, false))
+                        } else {
+                            None
+                        };
+                        if let Some((w, measure_max_w)) = fixed_px {
                             let measured = target.layout_as_root(
                                 size(AvailableSpace::Definite(px(w)), AvailableSpace::MaxContent),
                                 window,
@@ -431,7 +476,11 @@ impl Element for CssLayoutElement {
                             );
                             IntrinsicMeasure {
                                 min_w: w,
-                                max_w: f32::from(measured.width),
+                                max_w: if measure_max_w {
+                                    f32::from(measured.width)
+                                } else {
+                                    w
+                                },
                                 max_h: f32::from(measured.height),
                             }
                         } else {
@@ -1241,6 +1290,168 @@ mod tests {
         assert!(
             (w4 - w1 - 100.0).abs() <= 1.0,
             "expected +100px width after resize: {w1} -> {w4}"
+        );
+    }
+
+    #[test]
+    fn css_layout_element_renders_file_diff_em_columns_and_max_content_expansion() {
+        let tree: Node = serde_json::from_value(json!({
+            "id": 1,
+            "tag": "div",
+            "events": [],
+            "style": { "flexDirection": "column", "fullWidth": true },
+            "children": [
+                {
+                    "id": 10,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "fullWidth": true,
+                        "cssLayout": {
+                            "display": "grid",
+                            "fontSize": 13.0,
+                            "width": { "kind": "percent", "value": 1.0 },
+                            "gridTemplateColumns": "3.5em 3.5em 1.2em minmax(0, 1fr)"
+                        }
+                    },
+                    "children": [
+                        { "id": 11, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] },
+                        { "id": 12, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] },
+                        { "id": 13, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] },
+                        { "id": 14, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] }
+                    ]
+                },
+                {
+                    "id": 20,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "cssLayout": {
+                            "display": "grid",
+                            "gridTemplateColumns": "minmax(max-content, 100%)"
+                        }
+                    },
+                    "children": [
+                        { "id": 21, "tag": "div", "events": [], "style": { "width": 720.0, "height": 22.0 }, "children": [] }
+                    ]
+                }
+            ]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 500.0, 200.0, &[11, 12, 13, 14, 21], |m| {
+            assert_close(m[&11].origin.x, 0.0, "oldNo.x");
+            assert_close(m[&11].size.width, 45.5, "oldNo.w");
+            assert_close(m[&12].origin.x, 45.5, "newNo.x");
+            assert_close(m[&12].size.width, 45.5, "newNo.w");
+            assert_close(m[&13].origin.x, 91.0, "sign.x");
+            assert_close(m[&13].size.width, 15.6, "sign.w");
+            assert_close(m[&14].origin.x, 106.6, "text.x");
+            assert_close(m[&14].size.width, 393.4, "text.w");
+            assert_close(m[&21].size.width, 720.0, "maxContent.w");
+        });
+    }
+
+    #[test]
+    fn css_layout_cache_handles_600_row_file_diff_without_eviction() {
+        let rows: Vec<serde_json::Value> = (0..600u32)
+            .map(|i| {
+                let base = 1000 + i * 10;
+                json!({
+                    "id": base,
+                    "tag": "div",
+                    "events": [],
+                    "style": {
+                        "fullWidth": true,
+                        "cssLayout": {
+                            "display": "grid",
+                            "fontSize": 13.0,
+                            "width": { "kind": "percent", "value": 1.0 },
+                            "gridTemplateColumns": "3.5em 3.5em 1.2em minmax(0, 1fr)"
+                        }
+                    },
+                    "children": [
+                        { "id": base + 1, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] },
+                        { "id": base + 2, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] },
+                        { "id": base + 3, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] },
+                        { "id": base + 4, "tag": "span", "events": [], "style": { "height": 22.0 }, "children": [] }
+                    ]
+                })
+            })
+            .collect();
+        let tree: Node = serde_json::from_value(json!({
+            "id": 1,
+            "tag": "div",
+            "events": [],
+            "style": { "flexDirection": "column", "fullWidth": true },
+            "children": rows
+        }))
+        .unwrap();
+
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let workspace = root.path().join("workspace");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&workspace).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        gpui::Application::new()
+            .with_assets(rok_ui::prelude::Assets)
+            .run(move |app| {
+                rok_ui::init(app);
+                crate::conversation::code_highlights::CodeHighlights::install(app);
+                clear_css_layout_cache();
+                let bounds = Bounds::new(point(px(0.), px(0.)), size(px(500.), px(800.)));
+                let host = app.new(|cx| {
+                    Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx)
+                });
+                let window = app
+                    .open_window(
+                        WindowOptions {
+                            window_bounds: Some(WindowBounds::Windowed(bounds)),
+                            show: false,
+                            focus: false,
+                            ..Default::default()
+                        },
+                        |_, cx| {
+                            cx.new(|_| LayoutProbeView {
+                                host: host.clone(),
+                                tree,
+                                probes: HashMap::new(),
+                                width: 500.0,
+                                height: 800.0,
+                            })
+                        },
+                    )
+                    .expect("open hidden window");
+                let handle: AnyWindowHandle = window.into();
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.set(0));
+                CSS_LAYOUT_LIVE_HITS.with(|c| c.set(0));
+                handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                let warm = (
+                    CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.get()),
+                    CSS_LAYOUT_LIVE_HITS.with(|c| c.get()),
+                );
+                let cache_len = CSS_LAYOUT_CACHE.with(|cache| cache.borrow().entries.len());
+                let _ = tx.send((warm, cache_len));
+                app.quit();
+            });
+        let (warm, cache_len) = rx.recv().unwrap();
+        assert_eq!(
+            cache_len, 600,
+            "all 600 FileDiff rows must remain cached without eviction"
+        );
+        assert!(
+            warm.0 >= 600 && warm.1 >= 600,
+            "600-row FileDiff second frame must hit cache without LRU thrashing: {warm:?}"
         );
     }
 }

@@ -75,6 +75,7 @@ impl Conversation {
                         folders,
                     )) => {
                         this.sessions = sessions;
+                        this.load_sidebar_titles(cx);
                         if let Some(preset_menu) = preset_menu {
                             this.preset_menu = preset_menu;
                         }

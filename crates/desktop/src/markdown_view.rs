@@ -1,9 +1,11 @@
 use std::{
     cell::{OnceCell, RefCell},
+    collections::{HashMap, VecDeque, hash_map::DefaultHasher},
+    hash::{Hash, Hasher},
     ops::Range,
     rc::Rc,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
@@ -30,11 +32,44 @@ use super::{
     session_plugins::SessionResourceTarget,
 };
 
+#[derive(Clone)]
+pub(super) struct MarkdownScrollViewport {
+    pub(super) handle: gpui::ScrollHandle,
+    pub(super) keep_top: f32,
+    pub(super) keep_bottom: f32,
+    pub(super) viewport_width_q: u32,
+}
+
+#[derive(Default)]
+struct MarkdownBlockMetrics {
+    viewport_width_q: u32,
+    font_size_q: u32,
+    blocks: Vec<Option<(f32, f32)>>,
+}
+
+impl MarkdownBlockMetrics {
+    fn sync(&mut self, viewport_width_q: u32, font_size_q: u32, count: usize) {
+        if self.viewport_width_q != viewport_width_q
+            || self.font_size_q != font_size_q
+            || self.blocks.len() != count
+        {
+            self.viewport_width_q = viewport_width_q;
+            self.font_size_q = font_size_q;
+            self.blocks = vec![None; count];
+        }
+    }
+
+    fn clear(&mut self) {
+        self.blocks.clear();
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Markdown {
     parsed: OnceCell<(Vec<Node>, std::collections::HashMap<String, [u8; 32]>)>,
     images: std::collections::HashMap<String, Arc<gpui::RenderImage>>,
     code_wrap: RefCell<Vec<Arc<AtomicBool>>>,
+    block_metrics: Arc<Mutex<MarkdownBlockMetrics>>,
     image_epoch: OnceCell<u64>,
 }
 
@@ -72,6 +107,7 @@ impl Markdown {
 
     pub(super) fn clear(&mut self) {
         self.parsed.take();
+        self.block_metrics.lock().unwrap().clear();
     }
 
     pub(super) fn render(
@@ -110,6 +146,24 @@ impl Markdown {
         fences: Option<&FenceRenderer<'_>>,
         cx: &App,
     ) -> AnyElement {
+        self.render_with_fences_in_viewport(
+            source, index, font_size, files, streaming, select, fences, None, cx,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn render_with_fences_in_viewport(
+        &self,
+        source: &str,
+        index: usize,
+        font_size: f32,
+        files: Option<SessionResourceTarget>,
+        streaming: bool,
+        select: Option<&Entity<Conversation>>,
+        fences: Option<&FenceRenderer<'_>>,
+        viewport: Option<MarkdownScrollViewport>,
+        cx: &App,
+    ) -> AnyElement {
         static NEXT_IMAGE_EPOCH: AtomicU64 = AtomicU64::new(1);
         let (nodes, digests) = self.parsed(source);
         let image_epoch = *self
@@ -136,6 +190,16 @@ impl Markdown {
             selection: selection.clone(),
             cx,
         };
+        let font_size_q = (font_size * 4.0).round().max(0.0) as u32;
+        let content = if let Some(vp) = viewport.as_ref()
+            && selection.is_none()
+            && fences.is_none()
+            && !streaming
+        {
+            renderer.blocks_culled(nodes, vp, &self.block_metrics, font_size_q)
+        } else {
+            renderer.blocks(nodes)
+        };
         let markdown = div()
             .id(("markdown", index))
             .flex()
@@ -144,7 +208,7 @@ impl Markdown {
             .min_w_0()
             .text_size(px(font_size))
             .line_height(px(font_size * (22. / 14.)))
-            .child(renderer.blocks(nodes));
+            .child(content);
         if let Some(selection) = selection {
             selection.attach(markdown).into_any_element()
         } else {
@@ -266,11 +330,228 @@ fn parse(source: &str) -> Vec<Node> {
     root
 }
 
+const MARKDOWN_SHAPE_CACHE_LIMIT: usize = 2048;
+
+struct CachedShapedText {
+    text: SharedString,
+    font_size_q: u32,
+    line_height_q: u32,
+    scale_q: u32,
+    white_space: WhiteSpace,
+    line_clamp: Option<usize>,
+    wrap_width_q: Option<u32>,
+    runs: Vec<TextRun>,
+    lines: Rc<Vec<WrappedLine>>,
+    size: Size<Pixels>,
+}
+
+struct MarkdownShapeCache {
+    entries: HashMap<u64, CachedShapedText>,
+    order: VecDeque<u64>,
+}
+
+impl MarkdownShapeCache {
+    fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+        }
+    }
+
+    fn get(&mut self, key: u64) -> Option<&CachedShapedText> {
+        if self.entries.contains_key(&key) {
+            if self.order.back().copied() != Some(key) {
+                self.order.retain(|k| *k != key);
+                self.order.push_back(key);
+            }
+            return self.entries.get(&key);
+        }
+        None
+    }
+
+    fn insert(&mut self, key: u64, value: CachedShapedText) {
+        if !self.entries.contains_key(&key) {
+            if self.entries.len() >= MARKDOWN_SHAPE_CACHE_LIMIT
+                && let Some(evicted) = self.order.pop_front()
+            {
+                self.entries.remove(&evicted);
+            }
+            self.order.push_back(key);
+        } else if self.order.back().copied() != Some(key) {
+            self.order.retain(|k| *k != key);
+            self.order.push_back(key);
+        }
+        self.entries.insert(key, value);
+    }
+}
+
+thread_local! {
+    static MARKDOWN_SHAPE_CACHE: RefCell<MarkdownShapeCache> = RefCell::new(MarkdownShapeCache::new());
+    #[cfg(test)]
+    static MARKDOWN_SHAPE_HITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    #[cfg(test)]
+    static MARKDOWN_SHAPE_MISSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    #[cfg(test)]
+    static MARKDOWN_CULLED_BLOCKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn hash_hsla(h: &mut DefaultHasher, c: gpui::Hsla) {
+    c.h.to_bits().hash(h);
+    c.s.to_bits().hash(h);
+    c.l.to_bits().hash(h);
+    c.a.to_bits().hash(h);
+}
+
+fn hash_text_run(h: &mut DefaultHasher, run: &TextRun) {
+    run.len.hash(h);
+    run.font.family.hash(h);
+    run.font.weight.0.to_bits().hash(h);
+    std::mem::discriminant(&run.font.style).hash(h);
+    hash_hsla(h, run.color);
+    if let Some(bg) = run.background_color {
+        1u8.hash(h);
+        hash_hsla(h, bg);
+    } else {
+        0u8.hash(h);
+    }
+    if let Some(u) = &run.underline {
+        1u8.hash(h);
+        f32::from(u.thickness).to_bits().hash(h);
+        u.wavy.hash(h);
+        if let Some(c) = u.color {
+            1u8.hash(h);
+            hash_hsla(h, c);
+        } else {
+            0u8.hash(h);
+        }
+    } else {
+        0u8.hash(h);
+    }
+    if let Some(s) = &run.strikethrough {
+        1u8.hash(h);
+        f32::from(s.thickness).to_bits().hash(h);
+        if let Some(c) = s.color {
+            1u8.hash(h);
+            hash_hsla(h, c);
+        } else {
+            0u8.hash(h);
+        }
+    } else {
+        0u8.hash(h);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shape_cache_key(
+    text: &str,
+    font_size_q: u32,
+    line_height_q: u32,
+    scale_q: u32,
+    white_space: WhiteSpace,
+    line_clamp: Option<usize>,
+    wrap_width_q: Option<u32>,
+    runs: &[TextRun],
+) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    font_size_q.hash(&mut hasher);
+    line_height_q.hash(&mut hasher);
+    scale_q.hash(&mut hasher);
+    std::mem::discriminant(&white_space).hash(&mut hasher);
+    line_clamp.hash(&mut hasher);
+    wrap_width_q.hash(&mut hasher);
+    runs.len().hash(&mut hasher);
+    for run in runs {
+        hash_text_run(&mut hasher, run);
+    }
+    hasher.finish()
+}
+
+fn shape_text_cached(
+    window: &mut Window,
+    text: &SharedString,
+    font_size: Pixels,
+    line_height: Pixels,
+    white_space: WhiteSpace,
+    line_clamp: Option<usize>,
+    wrap_width: Option<Pixels>,
+    runs: &[TextRun],
+) -> (Rc<Vec<WrappedLine>>, Size<Pixels>) {
+    let font_size_q = (f32::from(font_size) * 4.0).round().max(0.0) as u32;
+    let line_height_q = (f32::from(line_height) * 4.0).round().max(0.0) as u32;
+    let scale_q = (window.scale_factor() * 100.0).round().max(0.0) as u32;
+    let wrap_width_q = wrap_width.map(|w| (f32::from(w) * 2.0).round().max(0.0) as u32);
+    let key = shape_cache_key(
+        text.as_ref(),
+        font_size_q,
+        line_height_q,
+        scale_q,
+        white_space,
+        line_clamp,
+        wrap_width_q,
+        runs,
+    );
+    let hit = MARKDOWN_SHAPE_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        let entry = cache.get(key)?;
+        if entry.font_size_q == font_size_q
+            && entry.line_height_q == line_height_q
+            && entry.scale_q == scale_q
+            && entry.white_space == white_space
+            && entry.line_clamp == line_clamp
+            && entry.wrap_width_q == wrap_width_q
+            && entry.text == *text
+            && entry.runs == runs
+        {
+            Some((Rc::clone(&entry.lines), entry.size))
+        } else {
+            None
+        }
+    });
+    if let Some(found) = hit {
+        #[cfg(test)]
+        MARKDOWN_SHAPE_HITS.with(|c| c.set(c.get() + 1));
+        return found;
+    }
+    #[cfg(test)]
+    MARKDOWN_SHAPE_MISSES.with(|c| c.set(c.get() + 1));
+    let lines: Vec<WrappedLine> = window
+        .text_system()
+        .shape_text(text.clone(), font_size, runs, wrap_width, line_clamp)
+        .map(|shaped| shaped.into_iter().collect())
+        .unwrap_or_default();
+    let mut size: Size<Pixels> = Size::default();
+    for line in &lines {
+        let line_size = line.size(line_height);
+        size.height += line_size.height;
+        size.width = size.width.max(line_size.width).ceil();
+    }
+    let lines = Rc::new(lines);
+    MARKDOWN_SHAPE_CACHE.with(|cache| {
+        cache.borrow_mut().insert(
+            key,
+            CachedShapedText {
+                text: text.clone(),
+                font_size_q,
+                line_height_q,
+                scale_q,
+                white_space,
+                line_clamp,
+                wrap_width_q,
+                runs: runs.to_vec(),
+                lines: Rc::clone(&lines),
+                size,
+            },
+        );
+    });
+    (lines, size)
+}
+
 #[derive(Clone, Default)]
 pub(super) struct MarkdownTextLayout(Rc<RefCell<Option<MarkdownTextLayoutInner>>>);
 
 struct MarkdownTextLayoutInner {
-    lines: Vec<WrappedLine>,
+    lines: Rc<Vec<WrappedLine>>,
     line_height: Pixels,
     wrap_width: Option<Pixels>,
     size: Option<Size<Pixels>>,
@@ -292,7 +573,7 @@ impl MarkdownTextLayout {
         let line_height = state.line_height;
         let mut line_origin = bounds.origin;
         let mut line_start_ix = 0;
-        for line in &state.lines {
+        for line in state.lines.iter() {
             let line_bottom = line_origin.y + line.size(line_height).height;
             if position.y > line_bottom {
                 line_origin.y = line_bottom;
@@ -325,7 +606,7 @@ impl MarkdownTextLayout {
         let line_height = state.line_height;
         let mut line_origin = bounds.origin;
         let mut line_start_ix = 0;
-        for line in &state.lines {
+        for line in state.lines.iter() {
             let line_end_ix = line_start_ix + line.len();
             if index < line_start_ix {
                 break;
@@ -463,24 +744,16 @@ impl Element for MarkdownText {
                     return inner.size.unwrap();
                 }
 
-                let lines: Vec<WrappedLine> = window
-                    .text_system()
-                    .shape_text(
-                        text.clone(),
-                        font_size,
-                        &measure_runs,
-                        wrap_width,
-                        line_clamp,
-                    )
-                    .map(|shaped| shaped.into_iter().collect())
-                    .unwrap_or_default();
-
-                let mut size: Size<Pixels> = Size::default();
-                for line in &lines {
-                    let line_size = line.size(line_height);
-                    size.height += line_size.height;
-                    size.width = size.width.max(line_size.width).ceil();
-                }
+                let (lines, size) = shape_text_cached(
+                    window,
+                    &text,
+                    font_size,
+                    line_height,
+                    white_space,
+                    line_clamp,
+                    wrap_width,
+                    &measure_runs,
+                );
 
                 layout.0.borrow_mut().replace(MarkdownTextLayoutInner {
                     lines,
@@ -530,23 +803,16 @@ impl Element for MarkdownText {
             },
         };
         if needs_reshape {
-            let lines: Vec<WrappedLine> = window
-                .text_system()
-                .shape_text(
-                    self.text.clone(),
-                    state.font_size,
-                    &state.runs,
-                    target_wrap,
-                    state.line_clamp,
-                )
-                .map(|shaped| shaped.into_iter().collect())
-                .unwrap_or_default();
-            let mut size: Size<Pixels> = Size::default();
-            for line in &lines {
-                let line_size = line.size(state.line_height);
-                size.height += line_size.height;
-                size.width = size.width.max(line_size.width).ceil();
-            }
+            let (lines, size) = shape_text_cached(
+                window,
+                &self.text,
+                state.font_size,
+                state.line_height,
+                state.white_space,
+                state.line_clamp,
+                target_wrap,
+                &state.runs,
+            );
             slot.replace(MarkdownTextLayoutInner {
                 lines,
                 line_height: state.line_height,
@@ -576,27 +842,34 @@ impl Element for MarkdownText {
         let Some(bounds) = inner.bounds else {
             return;
         };
+        let mask = window.content_mask().bounds;
+        if !bounds.intersects(&mask) {
+            return;
+        }
         let line_height = inner.line_height;
         let mut line_origin = bounds.origin;
         let text_style = window.text_style();
-        for line in &inner.lines {
-            let _ = line.paint_background(
-                line_origin,
-                line_height,
-                text_style.text_align,
-                Some(bounds),
-                window,
-                cx,
-            );
-            let _ = line.paint(
-                line_origin,
-                line_height,
-                text_style.text_align,
-                Some(bounds),
-                window,
-                cx,
-            );
-            line_origin.y += line.size(line_height).height;
+        for line in inner.lines.iter() {
+            let line_h = line.size(line_height).height;
+            if line_origin.y + line_h >= mask.top() && line_origin.y <= mask.bottom() {
+                let _ = line.paint_background(
+                    line_origin,
+                    line_height,
+                    text_style.text_align,
+                    Some(bounds),
+                    window,
+                    cx,
+                );
+                let _ = line.paint(
+                    line_origin,
+                    line_height,
+                    text_style.text_align,
+                    Some(bounds),
+                    window,
+                    cx,
+                );
+            }
+            line_origin.y += line_h;
         }
     }
 }
@@ -687,6 +960,114 @@ struct Renderer<'a> {
     cx: &'a App,
 }
 
+struct MeasureMarkdownBlock {
+    child: AnyElement,
+    metrics: Arc<Mutex<MarkdownBlockMetrics>>,
+    viewport_width_q: u32,
+    font_size_q: u32,
+    block_index: usize,
+    handle: gpui::ScrollHandle,
+}
+
+impl Element for MeasureMarkdownBlock {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let scroll_bounds = self.handle.bounds();
+        if scroll_bounds.size.width > px(1.) && scroll_bounds.size.height > px(1.) {
+            let content_y =
+                f32::from(bounds.origin.y - scroll_bounds.origin.y - self.handle.offset().y);
+            let height = f32::from(bounds.size.height);
+            if content_y.is_finite() && height.is_finite() && height > 0.0 {
+                let mut metrics = self.metrics.lock().unwrap();
+                if metrics.viewport_width_q == self.viewport_width_q
+                    && metrics.font_size_q == self.font_size_q
+                    && let Some(slot) = metrics.blocks.get_mut(self.block_index)
+                {
+                    *slot = Some((content_y, height));
+                }
+            }
+        }
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if !bounds.intersects(&window.content_mask().bounds) {
+            return;
+        }
+        self.child.paint(window, cx);
+    }
+}
+
+impl IntoElement for MeasureMarkdownBlock {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+fn is_block_node(node: &Node) -> bool {
+    match node {
+        Node::Leaf(Event::Rule | Event::DisplayMath(_)) => true,
+        Node::Group(
+            Tag::Paragraph
+            | Tag::HtmlBlock
+            | Tag::Heading { .. }
+            | Tag::BlockQuote(_)
+            | Tag::List(_)
+            | Tag::CodeBlock(_)
+            | Tag::Table(_),
+            _,
+        ) => true,
+        _ => false,
+    }
+}
+
+fn count_code_blocks(node: &Node) -> usize {
+    match node {
+        Node::Group(Tag::CodeBlock(_), _) => 1,
+        Node::Group(_, children) => children.iter().map(count_code_blocks).sum(),
+        Node::Leaf(_) => 0,
+    }
+}
+
 impl Renderer<'_> {
     fn id(&mut self, name: &'static str) -> (&'static str, usize) {
         let id = (name, self.next_id);
@@ -708,6 +1089,73 @@ impl Renderer<'_> {
         }
         if start < nodes.len() {
             body = body.child(self.inline(&nodes[start..]));
+        }
+        body
+    }
+
+    fn blocks_culled(
+        &mut self,
+        nodes: &[Node],
+        viewport: &MarkdownScrollViewport,
+        metrics: &Arc<Mutex<MarkdownBlockMetrics>>,
+        font_size_q: u32,
+    ) -> Div {
+        enum Segment {
+            Block(usize),
+            Inline(Range<usize>),
+        }
+        let mut segments = Vec::new();
+        let mut start = 0;
+        for (index, node) in nodes.iter().enumerate() {
+            if is_block_node(node) {
+                if start < index {
+                    segments.push(Segment::Inline(start..index));
+                }
+                segments.push(Segment::Block(index));
+                start = index + 1;
+            }
+        }
+        if start < nodes.len() {
+            segments.push(Segment::Inline(start..nodes.len()));
+        }
+        if segments.len() < 8 {
+            return self.blocks(nodes);
+        }
+        let snapshot = {
+            let mut guard = metrics.lock().unwrap();
+            guard.sync(viewport.viewport_width_q, font_size_q, segments.len());
+            guard.blocks.clone()
+        };
+        let mut body = div().w_full().min_w_0().flex().flex_col().gap_2();
+        for (block_index, segment) in segments.into_iter().enumerate() {
+            let cached = snapshot.get(block_index).copied().flatten();
+            if let Some((content_y, height)) = cached
+                && height > 0.0
+                && (content_y + height < viewport.keep_top || content_y > viewport.keep_bottom)
+            {
+                if let Segment::Block(idx) = segment {
+                    self.next_code += count_code_blocks(&nodes[idx]);
+                }
+                #[cfg(test)]
+                MARKDOWN_CULLED_BLOCKS.with(|c| c.set(c.get() + 1));
+                body = body.child(div().flex_none().w_full().h(px(height)));
+                continue;
+            }
+            let element = match segment {
+                Segment::Block(idx) => match self.block(&nodes[idx]) {
+                    Some(el) => el,
+                    None => continue,
+                },
+                Segment::Inline(range) => self.inline(&nodes[range]),
+            };
+            body = body.child(MeasureMarkdownBlock {
+                child: element,
+                metrics: Arc::clone(metrics),
+                viewport_width_q: viewport.viewport_width_q,
+                font_size_q,
+                block_index,
+                handle: viewport.handle.clone(),
+            });
         }
         body
     }
@@ -1665,5 +2113,136 @@ mod tests {
         assert_eq!(image.destination, "notes/figure%20%231.svg");
         assert_eq!(rendered.links[0].0, image.range);
         assert_eq!(rendered.formulas.len(), 1);
+    }
+
+    #[test]
+    fn markdown_scroll_culling_and_shape_cache_skip_offscreen_blocks() {
+        use gpui::{AnyWindowHandle, ScrollHandle, WindowBounds, WindowOptions};
+
+        let mut source = String::new();
+        for i in 0..120 {
+            source.push_str(&format!(
+                "Paragraph {i}: This is a sample Markdown preview paragraph with enough text to wrap inside a narrow sidebar pane.\n\n"
+            ));
+        }
+
+        struct ScrollMdView {
+            md: Markdown,
+            source: String,
+            handle: ScrollHandle,
+        }
+
+        impl gpui::Render for ScrollMdView {
+            fn render(
+                &mut self,
+                _window: &mut Window,
+                cx: &mut gpui::Context<Self>,
+            ) -> impl IntoElement {
+                let sb = self.handle.bounds();
+                let vw_q = (f32::from(sb.size.width) * 2.0).round().max(0.0) as u32;
+                let (keep_top, keep_bottom) = if sb.size.width > px(1.) && sb.size.height > px(1.) {
+                    let vh = f32::from(sb.size.height);
+                    let top = -f32::from(self.handle.offset().y);
+                    (top - 120.0, top + vh + 120.0)
+                } else {
+                    (f32::NEG_INFINITY, f32::INFINITY)
+                };
+                let vp = MarkdownScrollViewport {
+                    handle: self.handle.clone(),
+                    keep_top,
+                    keep_bottom,
+                    viewport_width_q: vw_q,
+                };
+                div()
+                    .id("md-scroll-test")
+                    .w(px(400.))
+                    .h(px(300.))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.handle)
+                    .child(self.md.render_with_fences_in_viewport(
+                        &self.source,
+                        0,
+                        14.0,
+                        None,
+                        false,
+                        None,
+                        None,
+                        Some(vp),
+                        cx,
+                    ))
+            }
+        }
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        gpui::Application::new()
+            .with_assets(rok_ui::prelude::Assets)
+            .run(move |app| {
+                rok_ui::init(app);
+                MARKDOWN_SHAPE_CACHE.with(|c| {
+                    let mut c = c.borrow_mut();
+                    c.entries.clear();
+                    c.order.clear();
+                });
+                let bounds =
+                    Bounds::new(gpui::point(px(0.), px(0.)), gpui::size(px(400.), px(300.)));
+                let handle = ScrollHandle::new();
+                let window = app
+                    .open_window(
+                        WindowOptions {
+                            window_bounds: Some(WindowBounds::Windowed(bounds)),
+                            show: false,
+                            focus: false,
+                            ..Default::default()
+                        },
+                        |_, cx| {
+                            cx.new(|_| ScrollMdView {
+                                md: Markdown::default(),
+                                source,
+                                handle,
+                            })
+                        },
+                    )
+                    .expect("open hidden window");
+                let win_handle: AnyWindowHandle = window.into();
+                // Warm-up draw populates ScrollHandle bounds and block metrics.
+                win_handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                win_handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+
+                MARKDOWN_SHAPE_HITS.with(|c| c.set(0));
+                MARKDOWN_SHAPE_MISSES.with(|c| c.set(0));
+                MARKDOWN_CULLED_BLOCKS.with(|c| c.set(0));
+
+                win_handle
+                    .update(app, |_, w, cx| {
+                        w.draw(cx).clear();
+                    })
+                    .unwrap();
+                let culled = MARKDOWN_CULLED_BLOCKS.with(|c| c.get());
+                let hits = MARKDOWN_SHAPE_HITS.with(|c| c.get());
+                let misses = MARKDOWN_SHAPE_MISSES.with(|c| c.get());
+                let _ = tx.send((culled, hits, misses));
+                app.quit();
+            });
+        let (culled, hits, misses) = rx.recv().unwrap();
+        assert!(
+            culled > 50,
+            "expected >50 off-screen Markdown blocks culled, got {culled}"
+        );
+        assert_eq!(
+            misses, 0,
+            "steady-state Markdown frame must have 0 shape misses, got {misses} (hits={hits})"
+        );
+        assert!(
+            hits > 0,
+            "expected positive shaping cache hits on steady-state frame"
+        );
     }
 }

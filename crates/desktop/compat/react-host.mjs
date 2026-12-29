@@ -428,8 +428,12 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         }
         const baseVars = Object.keys(customVars).length ? { ...inherited, ...customVars } : inherited;
         const { style: computed, variables: nextVars } = inherit(cssClasses, merged, baseVars);
-        variables = computed.color !== undefined
-          ? { ...nextVars, $currentColor: computed.color }
+        variables = (computed.color !== undefined || computed.fontSize !== undefined)
+          ? {
+            ...nextVars,
+            ...(computed.color !== undefined ? { $currentColor: computed.color } : {}),
+            ...(computed.fontSize !== undefined ? { $fontSize: computed.fontSize } : {}),
+          }
           : nextVars;
         style = resolveHoverDisplay(cssClasses, restDisplays, hoverDisplays, computed);
         if (style?.hidden && !node.zoomSurface) {

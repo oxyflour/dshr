@@ -74,4 +74,27 @@ test('compat gap audit upgrade gate stays clean for locked 0.3.0-rc.5', { timeou
     report.compatOverrides.hashedOverrideCount <= 53,
     `total hashed overrides regressed to ${report.compatOverrides.hashedOverrideCount} (budget 53)`,
   );
+
+  // Full-archive CSS & grid-track regression gates (locked 0.3.0-rc.5 baseline)
+  assert.ok(
+    report.staticAudit.stylesheetCount >= 248,
+    `expected full-client CSS scan (>=248 sheets), got ${report.staticAudit.stylesheetCount}`,
+  );
+  assert.deepEqual(
+    report.staticAudit.gridTrackAudit.nonSubgridUnparsed,
+    [],
+    `unexpected unparsed non-subgrid grid tracks: ${JSON.stringify(report.staticAudit.gridTrackAudit.nonSubgridUnparsed)}`,
+  );
+  assert.ok(
+    report.staticAudit.gridTrackAudit.subgridCount <= 4,
+    `subgrid count regressed to ${report.staticAudit.gridTrackAudit.subgridCount} (budget 4)`,
+  );
+  assert.ok(
+    report.staticAudit.droppedLayoutProps <= 4,
+    `dropped layout props regressed to ${report.staticAudit.droppedLayoutProps} (budget 4)`,
+  );
+  assert.ok(
+    report.staticAudit.unparsedLayoutValues <= 26,
+    `unparsed layout values regressed to ${report.staticAudit.unparsedLayoutValues} (budget 26)`,
+  );
 });

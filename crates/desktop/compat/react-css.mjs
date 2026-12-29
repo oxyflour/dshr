@@ -317,11 +317,28 @@ function replaceVarCalls(input, resolve) {
   return out;
 }
 
-function reduceLengths(value, viewportWidth = 960, viewportHeight) {
-  if (!value.includes('(') && !/[\d.](?:vw|vh|dvh|svh|lvh|rem)\b/i.test(value)) return value;
+function reduceLengths(value, viewportWidth = 960, viewportHeight, fontSize = 14, lineHeight, containerWidth) {
+  if (!value.includes('(') && !/[\d.](?:vw|vh|dvh|svh|lvh|cqw|rem|em|ch|lh)\b/i.test(value)) return value;
+  const fs = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 14;
+  const lh = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : fs * 1.4;
   const evalCalc = expr => {
-    const tokens = expr.trim().match(/-?[\d.]+(?:px)?|[*/]|(?<=\s)[+-](?=\s)/g);
-    if (!tokens || tokens.length % 2 === 0 || tokens.join(' ').replace(/\s+/g, '') !== expr.trim().replace(/\s+/g, '')) {
+    const trimmed = expr.trim();
+    if (!trimmed) return undefined;
+    // Handle pure-percent cancellation like `100% - 100%` or `50% - 50%`
+    const pctOnly = /^(-?[\d.]+%)(?:\s*([+-])\s*(-?[\d.]+%))+$/.exec(trimmed);
+    if (pctOnly) {
+      const ptokens = trimmed.match(/-?[\d.]+%|(?<=\s)[+-](?=\s)/g);
+      if (ptokens && ptokens.join(' ').replace(/\s+/g, '') === trimmed.replace(/\s+/g, '')) {
+        let sum = Number.parseFloat(ptokens[0]);
+        for (let i = 1; i < ptokens.length; i += 2) {
+          const rhs = Number.parseFloat(ptokens[i + 1]);
+          sum = ptokens[i] === '+' ? sum + rhs : sum - rhs;
+        }
+        if (Math.abs(sum) < 1e-6) return '0px';
+      }
+    }
+    const tokens = trimmed.match(/-?[\d.]+(?:px)?|[*/]|(?<=\s)[+-](?=\s)/g);
+    if (!tokens || tokens.length % 2 === 0 || tokens.join(' ').replace(/\s+/g, '') !== trimmed.replace(/\s+/g, '')) {
       return undefined;
     }
     const items = tokens.map((tok, i) => i % 2 === 1 ? tok
@@ -352,26 +369,53 @@ function reduceLengths(value, viewportWidth = 960, viewportHeight) {
     if (items.length !== 1 || !Number.isFinite(items[0].n)) return undefined;
     return items[0].n + (items[0].px ? 'px' : '');
   };
+  const replaceUnitOutsideNoOp = (str, re, fn) => str.replace(re, fn);
+  const convertMathUnits = str => {
+    let out = str.replace(/(^|[^\d.])(\d+(?:\.\d+)?)vw\b/gi, (_, prefix, count) =>
+      `${prefix}${(Number(count) * viewportWidth) / 100}px`);
+    if (Number.isFinite(containerWidth) && containerWidth > 0) {
+      out = out.replace(/(^|[^\d.])(\d+(?:\.\d+)?)cqw\b/gi, (_, prefix, count) =>
+        `${prefix}${(Number(count) * containerWidth) / 100}px`);
+    }
+    return out;
+  };
   for (let depth = 0; depth < 8; depth++) {
-    let next = value
-      .replace(/(^|[^\d.])(\d+(?:\.\d+)?)rem\b/gi, (_, prefix, count) => `${prefix}${Number(count) * 16}px`)
+    let next = replaceUnitOutsideNoOp(value, /(^|[^\d.])(\d+(?:\.\d+)?)rem\b/gi, (_, prefix, count) => `${prefix}${Number(count) * 16}px`)
+      .replace(/(^|[^\d.a-zA-Z])(\d+(?:\.\d+)?)em\b/gi, (_, prefix, count) => `${prefix}${Number(count) * fs}px`)
+      .replace(/(^|[^\d.a-zA-Z])(\d+(?:\.\d+)?)ch\b/gi, (_, prefix, count) => `${prefix}${Number(count) * fs * 0.6}px`)
+      .replace(/(^|[^\d.a-zA-Z])(\d+(?:\.\d+)?)lh\b/gi, (_, prefix, count) => `${prefix}${Number(count) * lh}px`)
       .replace(/(^|[^\d.])(\d+(?:\.\d+)?)vw\b/gi, (match, prefix, count) =>
         Number(count) === 100 ? match : `${prefix}${(Number(count) * viewportWidth) / 100}px`);
     if (Number.isFinite(viewportHeight)) {
-      next = next.replace(/(^|[^\d.])(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, (match, prefix, count) =>
+      next = next.replace(/(^|[^\d.])(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, (_, prefix, count) =>
         `${prefix}${(Number(count) * viewportHeight) / 100}px`);
     }
-    next = next
-      .replace(/calc\(([^()]+)\)/g, (expr, inner) => evalCalc(inner) ?? expr)
-      .replace(/\b(min|max|clamp)\(([^()]+)\)/g, (expr, fn, args) => {
-        const parts = args.split(',').map(v => {
-          const t = v.trim();
+    if (Number.isFinite(containerWidth) && containerWidth > 0) {
+      next = next.replace(/(^|[^\d.])(\d+(?:\.\d+)?)cqw\b/gi, (match, prefix, count) =>
+        Number(count) === 100 ? match : `${prefix}${(Number(count) * containerWidth) / 100}px`);
+    }
+    // Fold innermost non-function parenthesized groups inside math expressions.
+    next = next.replace(/([a-zA-Z-]*)\(([^()]+)\)/g, (expr, fn, inner) => {
+      const lowerFn = fn.toLowerCase();
+      if (lowerFn === 'calc') {
+        const folded = evalCalc(convertMathUnits(inner));
+        return folded ?? expr;
+      }
+      if (lowerFn === 'min' || lowerFn === 'max' || lowerFn === 'clamp') {
+        const parts = inner.split(',').map(v => {
+          const t = convertMathUnits(v.trim());
           return /^-?[\d.]+px$/.test(t) ? t : (evalCalc(t) ?? t);
         });
-        if (parts.some(v => !/^-?[\d.]+px$/.test(v)) || fn === 'clamp' && parts.length !== 3) return expr;
+        if (parts.some(v => !/^-?[\d.]+px$/.test(v)) || lowerFn === 'clamp' && parts.length !== 3) return expr;
         const ns = parts.map(Number.parseFloat);
-        return (fn === 'clamp' ? Math.max(ns[0], Math.min(ns[1], ns[2])) : Math[fn](...ns)) + 'px';
-      });
+        return (lowerFn === 'clamp' ? Math.max(ns[0], Math.min(ns[1], ns[2])) : Math[lowerFn](...ns)) + 'px';
+      }
+      if (fn === '' && /^[\s\d.%px+\-*/]+$/i.test(inner)) {
+        const folded = evalCalc(convertMathUnits(inner));
+        if (folded && /^-?[\d.]+px$/.test(folded)) return folded;
+      }
+      return expr;
+    });
     if (next === value) break;
     value = next;
   }
@@ -1176,7 +1220,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
   function contentMetrics(value) {
     if (!value.includes('--dsh-content-font-')) return value;
     const size = context()?.fontSize ?? 14;
-    return value.replace(/var\(--dsh-content-font-(size|delta)(-secondary)?,\s*[^()]+\)/g,
+    return value.replace(/var\(--dsh-content-font-(size|delta)(-secondary)?(?:\s*,\s*[^()]+)?\)/g,
       (_, metric, secondary) => {
         if (metric === 'delta') return (size - 14) + 'px';
         return (secondary ? Math.max(12, size - 1) : size) + 'px';
@@ -1184,9 +1228,53 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       (_, base, op, delta) => (Number(base) + (op === '+' ? 1 : -1) * Number(delta)) + 'px');
   }
 
-  function evalDimensionWithCalc(key, raw, value, style, pxKey, fracKey, calcKey) {
+  function parseFontShorthand(rawValue) {
+    if (!rawValue || typeof rawValue !== 'string') return undefined;
+    const tokens = splitTopLevel(rawValue.trim(), ' ');
+    if (!tokens.length) return undefined;
+    let italic;
+    let weight;
+    let sizeIdx = -1;
+    let fontSize;
+    let lineHeightRaw;
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      const lower = tok.toLowerCase();
+      if (lower === 'italic' || lower === 'oblique') {
+        italic = true;
+        continue;
+      }
+      if (lower === 'bold') {
+        weight = 700;
+        continue;
+      }
+      if (lower === 'normal') {
+        continue;
+      }
+      if (/^[1-9]00$/.test(tok) && sizeIdx < 0) {
+        weight = Number.parseInt(tok, 10);
+        continue;
+      }
+      const sizeMatch = /^([\d.]+(?:px|rem|em))(?:\/([\d.]+(?:px|rem|em|%)?))?$/i.exec(tok);
+      if (sizeMatch) {
+        fontSize = sizeMatch[1];
+        lineHeightRaw = sizeMatch[2];
+        sizeIdx = i;
+        if (!lineHeightRaw && tokens[i + 1] === '/' && tokens[i + 2]) {
+          lineHeightRaw = tokens[i + 2];
+          sizeIdx = i + 2;
+        }
+        break;
+      }
+    }
+    if (!fontSize) return undefined;
+    const family = tokens.slice(sizeIdx + 1).join(' ');
+    return { italic, weight, fontSize, lineHeightRaw, family };
+  }
+
+  function evalDimensionWithCalc(key, raw, value, style, pxKey, fracKey, calcKey, fontSize) {
     if (typeof value === 'string' && /^calc\(/i.test(value.trim()) && value.includes('%')) {
-      const parsed = parseLinearLengthSpec(value);
+      const parsed = parseLinearLengthSpec(value, fontSize);
       if (parsed?.kind === 'calc') {
         delete style[pxKey];
         delete style[fracKey];
@@ -1222,6 +1310,25 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
 
     let resolvedTextColor = overrides?.$currentColor;
     let hasMaxWidth100 = false;
+    const parentFontSize = Number.isFinite(overrides?.$fontSize) && overrides.$fontSize > 0
+      ? overrides.$fontSize
+      : (context()?.fontSize ?? 14);
+    let effectiveFontSize = parentFontSize;
+    if (custom['font-size']) {
+      const fsVal = reduceLengths(resolveVarExpr(custom['font-size']), context()?.viewportWidth ?? 960, context()?.viewportHeight, parentFontSize, undefined, context()?.containerWidth);
+      if (/^[\d.]+px$/i.test(fsVal)) effectiveFontSize = Number.parseFloat(fsVal);
+    } else if (custom.font) {
+      const parsedFont = parseFontShorthand(resolveVarExpr(custom.font));
+      if (parsedFont?.fontSize) {
+        const fsVal = reduceLengths(parsedFont.fontSize, context()?.viewportWidth ?? 960, context()?.viewportHeight, parentFontSize, undefined, context()?.containerWidth);
+        if (/^[\d.]+px$/i.test(fsVal)) effectiveFontSize = Number.parseFloat(fsVal);
+      }
+    }
+    let effectiveLineHeight;
+    if (custom['line-height']) {
+      const lhVal = reduceLengths(resolveVarExpr(custom['line-height']), context()?.viewportWidth ?? 960, context()?.viewportHeight, effectiveFontSize, undefined, context()?.containerWidth);
+      if (/^[\d.]+px$/i.test(lhVal)) effectiveLineHeight = Number.parseFloat(lhVal);
+    }
     if (custom.color) {
       const c = resolveVarExpr(custom.color);
       if (c && c !== 'inherit' && c !== 'currentColor') resolvedTextColor = c;
@@ -1236,7 +1343,14 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
           if (limit?.[1] === 'w' && key === 'max-width') style.viewportInsetX = Number(limit[2]);
           if (limit?.[1] === 'h' && key === 'max-height') style.viewportInsetY = Number(limit[2]);
         }
-        value = reduceLengths(value, context()?.viewportWidth ?? 960, context()?.viewportHeight);
+        value = reduceLengths(
+          value,
+          context()?.viewportWidth ?? 960,
+          context()?.viewportHeight,
+          key === 'font-size' ? parentFontSize : effectiveFontSize,
+          effectiveLineHeight,
+          context()?.containerWidth,
+        );
         if (value === 'currentColor' && resolvedTextColor) value = resolvedTextColor;
         const auditBefore = auditState && AUDIT_HANDLED_VALUE_PROPS.has(key)
           ? JSON.stringify(style)
@@ -1254,11 +1368,19 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               style.displayMode = 'flex';
               style.flexDirection ??= 'row';
               if (value === 'inline-flex' && !style.flexGrow) style.flexNone ??= true;
+            } else if (value === '-webkit-box') {
+              style.displayMode = 'flex';
+              style.flexDirection ??= 'column';
             } else if (value === 'block' || value === 'flow-root' || value === 'list-item') {
               style.displayMode = 'block';
             }
-            style.hidden = value === 'none';
-            style.contents = value === 'contents';
+            if (value === 'initial') {
+              style.hidden = false;
+              style.contents = false;
+            } else {
+              style.hidden = value === 'none';
+              style.contents = value === 'contents';
+            }
             break;
           case 'box-sizing':
             if (value === 'content-box' || value === 'border-box') style.boxSizing = value;
@@ -1300,6 +1422,14 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             if (value && value !== 'none') style.gridTemplateAreas = value;
             else delete style.gridTemplateAreas;
             break;
+          case 'grid-auto-columns':
+            if (value && value !== 'auto' && value !== 'none') style.gridAutoColumns = value;
+            else delete style.gridAutoColumns;
+            break;
+          case 'grid-auto-rows':
+            if (value && value !== 'auto' && value !== 'none') style.gridAutoRows = value;
+            else delete style.gridAutoRows;
+            break;
           case 'grid-auto-flow':
             if (value) style.gridAutoFlow = value;
             break;
@@ -1338,6 +1468,16 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             break;
           case 'justify-content': style.justifyContent = value; break;
           case 'flex-wrap': style.flexWrap = value; break;
+          case 'flex-flow': {
+            for (const tok of splitTopLevel(value, ' ')) {
+              if (tok === 'row' || tok === 'row-reverse' || tok === 'column' || tok === 'column-reverse') {
+                style.flexDirection = tok;
+              } else if (tok === 'wrap' || tok === 'nowrap' || tok === 'wrap-reverse') {
+                style.flexWrap = tok;
+              }
+            }
+            break;
+          }
           case 'grid-template-columns': {
             const autoRepeat = /^repeat\((auto-fill|auto-fit),\s*minmax\(([\d.]+)px,\s*1fr\)\)$/.exec(value);
             const columns = /^repeat\((\d+),\s*(?:minmax\(|1fr\))/.exec(value);
@@ -1346,15 +1486,23 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               style.gridColumns = Math.max(1, Math.floor(available / Math.max(1, Number(autoRepeat[2]))));
               style.gridTemplateColumnsRaw = value;
               style.fullWidth = true;
+            } else if (/^repeat\((?:auto-fill|auto-fit)\b/i.test(value)) {
+              delete style.gridColumns;
+              style.gridTemplateColumnsRaw = value;
+              style.fullWidth = true;
             } else if (columns) {
               style.gridColumns = Number(columns[1]);
               delete style.gridTemplateColumnsRaw;
               style.fullWidth = true;
             } else {
               const tracks = splitTopLevel(value, ' ');
-              if (tracks.length === 1 && /^minmax\((?:0|max-content),\s*(?:1fr|100%)\)$/.test(tracks[0])) {
+              if (tracks.length === 1 && /^minmax\(0,\s*(?:1fr|100%)\)$/.test(tracks[0])) {
                 delete style.gridColumns;
                 delete style.gridTemplateColumnsRaw;
+                style.fullWidth = true;
+              } else if (tracks.length === 1 && /^minmax\(max-content,\s*(?:1fr|100%)\)$/.test(tracks[0])) {
+                delete style.gridColumns;
+                style.gridTemplateColumnsRaw = value;
                 style.fullWidth = true;
               } else if (tracks.length >= 2 && tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track))) {
                 style.gridColumns = tracks.length;
@@ -1370,9 +1518,9 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             break;
           }
           case 'width': {
-            const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
+            const cap = /^min\(([\d.]+)px,\s*100(?:%|cqw)\)$|^min\(100(?:%|cqw),\s*([\d.]+)px\)$/.exec(value);
             const clampRange = /^clamp\(([\d.]+)px,\s*([\d.]+)%,\s*([\d.]+)px\)$/.exec(value);
-            if (value === 'auto') {
+            if (value === 'auto' || value === 'max-content' || value === 'fit-content' || value === 'min-content') {
               style.width = undefined;
               style.fullWidth = undefined;
               style.widthFraction = undefined;
@@ -1393,22 +1541,29 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             } else if (value === '100%' || value === '100cqw' || /^calc\(100%\s*\+/.test(value) || value === '100vw' || /^calc\(100vw\s*\+/.test(value)) {
               delete style.widthCalc;
               style.fullWidth = true;
-            } else if (evalDimensionWithCalc(key, raw, value, style, 'width', 'widthFraction', 'widthCalc')) {
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'width', 'widthFraction', 'widthCalc', effectiveFontSize)) {
               delete style.fullWidth;
             } else if (value?.endsWith('px')) style.width = Number.parseFloat(value);
-            else if (value?.endsWith('em') && !value.endsWith('rem')) style.width = Number.parseFloat(value) * (context()?.fontSize ?? 14);
+            else if (value?.endsWith('em') && !value.endsWith('rem')) style.width = Number.parseFloat(value) * effectiveFontSize;
             else if (value?.endsWith('%')) style.widthFraction = Number.parseFloat(value) / 100;
             else if (/^min\([\d.]+px,\s*(?:calc\()?100vw/.test(value)) style.width = Number.parseFloat(value.slice(4));
             break;
           }
           case 'min-width': {
             const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
-            if (cap) { delete style.minWidthCalc; style.minWidth = Number.parseFloat(cap[1] ?? cap[2]); }
-            else if (evalDimensionWithCalc(key, raw, value, style, 'minWidth', 'minWidthFraction', 'minWidthCalc')) {
+            if (cap) {
+              delete style.minWidthCalc;
+              delete style.minWidthFraction;
+              style.minWidth = Number.parseFloat(cap[1] ?? cap[2]);
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'minWidth', 'minWidthFraction', 'minWidthCalc', effectiveFontSize)) {
               // preserved as linear calc
-            } else if (value === '0' || value.endsWith('px')) style.minWidth = Number.parseFloat(value);
-            else if (value === '100%') style.fullWidth = true;
-            else if (/^min\([\d.]+px,\s*100vw/.test(value)) style.viewportMinWidth = Number.parseFloat(value.slice(4));
+            } else if (value === '0' || value.endsWith('px')) {
+              delete style.minWidthFraction;
+              style.minWidth = Number.parseFloat(value);
+            } else if (value.endsWith('%')) {
+              delete style.minWidth;
+              style.minWidthFraction = Number.parseFloat(value) / 100;
+            } else if (/^min\([\d.]+px,\s*100vw/.test(value)) style.viewportMinWidth = Number.parseFloat(value.slice(4));
             break;
           }
           case 'max-width': {
@@ -1418,7 +1573,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               delete style.maxWidthFraction;
               delete style.maxWidthCalc;
               style.maxWidth = Number.parseFloat(cap?.[1] ?? cap?.[2] ?? value);
-            } else if (evalDimensionWithCalc(key, raw, value, style, 'maxWidth', 'maxWidthFraction', 'maxWidthCalc')) {
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'maxWidth', 'maxWidthFraction', 'maxWidthCalc', effectiveFontSize)) {
               hasMaxWidth100 = false;
             } else if (value.endsWith('%')) {
               const fraction = Number.parseFloat(value) / 100;
@@ -1447,11 +1602,17 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             break;
           }
           case 'height': {
+            const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
             const clampRange = /^clamp\(([\d.]+)px,\s*([\d.]+)%,\s*([\d.]+)px\)$/.exec(value);
-            if (value === 'auto') {
+            if (value === 'auto' || value === 'fit-content' || value === 'max-content' || value === 'min-content') {
               style.height = undefined;
               style.heightFraction = undefined;
               delete style.heightCalc;
+            } else if (cap) {
+              delete style.height;
+              delete style.heightCalc;
+              style.heightFraction = 1;
+              style.maxHeight = Number.parseFloat(cap[1] ?? cap[2]);
             } else if (clampRange) {
               delete style.height;
               delete style.heightCalc;
@@ -1462,27 +1623,37 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               delete style.heightCalc;
               style.heightFraction = 1;
               style.minHeight ??= 0;
-            } else if (evalDimensionWithCalc(key, raw, value, style, 'height', 'heightFraction', 'heightCalc')) {
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'height', 'heightFraction', 'heightCalc', effectiveFontSize)) {
               // preserved as linear calc
             } else if (value?.endsWith('px')) style.height = Number.parseFloat(value);
-            else if (value?.endsWith('em') && !value.endsWith('rem')) style.height = Number.parseFloat(value) * (context()?.fontSize ?? 14);
+            else if (value?.endsWith('em') && !value.endsWith('rem')) style.height = Number.parseFloat(value) * effectiveFontSize;
+            else if (value?.endsWith('%')) {
+              delete style.height;
+              delete style.heightCalc;
+              style.heightFraction = Number.parseFloat(value) / 100;
+            }
             break;
           }
           case 'min-height':
-            if (evalDimensionWithCalc(key, raw, value, style, 'minHeight', 'minHeightFraction', 'minHeightCalc')) {
+            if (evalDimensionWithCalc(key, raw, value, style, 'minHeight', 'minHeightFraction', 'minHeightCalc', effectiveFontSize)) {
               // preserved as linear calc
             } else if (value === '0' || value?.endsWith('px')) style.minHeight = Number.parseFloat(value);
             break;
-          case 'max-height':
+          case 'max-height': {
+            const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
             if (value === 'none') {
               delete style.maxHeight;
               delete style.maxHeightFraction;
               delete style.maxHeightCalc;
+            } else if (cap) {
+              delete style.maxHeightFraction;
+              delete style.maxHeightCalc;
+              style.maxHeight = Number.parseFloat(cap[1] ?? cap[2]);
             } else if (value?.endsWith('px')) {
               delete style.maxHeightFraction;
               delete style.maxHeightCalc;
               style.maxHeight = Number.parseFloat(value);
-            } else if (evalDimensionWithCalc(key, raw, value, style, 'maxHeight', 'maxHeightFraction', 'maxHeightCalc')) {
+            } else if (evalDimensionWithCalc(key, raw, value, style, 'maxHeight', 'maxHeightFraction', 'maxHeightCalc', effectiveFontSize)) {
               // preserved as linear calc
             } else if (value?.endsWith('%')) {
               const fraction = Number.parseFloat(value) / 100;
@@ -1506,8 +1677,18 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               style.maxHeight = Number.parseFloat(value.slice(4));
             }
             break;
+          }
           case 'flex-basis':
-            if (value?.endsWith('%')) style.flexBasisFraction = Number.parseFloat(value) / 100;
+            if (value === 'auto') {
+              delete style.flexBasisFraction;
+              delete style.flexBasisPx;
+            } else if (value?.endsWith('%')) {
+              delete style.flexBasisPx;
+              style.flexBasisFraction = Number.parseFloat(value) / 100;
+            } else if (value === '0' || /^-?[\d.]+px$/.test(value)) {
+              delete style.flexBasisFraction;
+              style.flexBasisPx = Number.parseFloat(value);
+            }
             break;
           case 'flex-grow': {
             const grow = Number(value);
@@ -1515,7 +1696,15 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             else if (grow === 0) delete style.flexGrow;
             break;
           }
-          case 'flex-shrink': if (value === '0') style.flexNone = true; break;
+          case 'flex-shrink': {
+            const shrink = Number(value);
+            if (Number.isFinite(shrink) && shrink >= 0) {
+              style.flexShrink = shrink;
+              if (shrink === 0) style.flexNone = true;
+              else delete style.flexNone;
+            }
+            break;
+          }
           case 'flex': {
             delete style.flexBasisFraction;
             delete style.flexBasisPx;
@@ -1777,9 +1966,39 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
           case 'row-gap':
             if (value === '0' || /^[\d.]+px$/.test(value)) style.rowGap = Number.parseFloat(value);
             break;
+          case 'font': {
+            const parsedFont = parseFontShorthand(value);
+            if (parsedFont) {
+              if (parsedFont.italic) style.italic = true;
+              if (parsedFont.weight !== undefined) style.fontWeight = parsedFont.weight;
+              const fsVal = reduceLengths(parsedFont.fontSize, context()?.viewportWidth ?? 960, context()?.viewportHeight, parentFontSize, undefined, context()?.containerWidth);
+              if (/^[\d.]+px$/i.test(fsVal)) {
+                style.fontSize = Number.parseFloat(fsVal);
+                effectiveFontSize = style.fontSize;
+              }
+              if (parsedFont.lineHeightRaw) {
+                const lhRaw = parsedFont.lineHeightRaw;
+                if (lhRaw.endsWith('px')) {
+                  style.lineHeight = Number.parseFloat(lhRaw);
+                  delete style.lineHeightScale;
+                } else {
+                  const lhNum = Number.parseFloat(lhRaw);
+                  if (Number.isFinite(lhNum)) {
+                    style.lineHeightScale = lhRaw.endsWith('%') ? lhNum / 100 : lhNum;
+                    delete style.lineHeight;
+                  }
+                }
+              }
+              if (/code|monospace|mono/i.test(parsedFont.family)) style.monospace = true;
+            }
+            break;
+          }
           case 'font-size':
-            if (value?.endsWith('em') && !value.endsWith('rem')) style.fontSize = Number.parseFloat(value) * (context()?.fontSize ?? 14);
-            else style.fontSize = Number.parseFloat(value);
+            if (value?.endsWith('em') && !value.endsWith('rem')) style.fontSize = Number.parseFloat(value) * parentFontSize;
+            else {
+              const parsedFs = Number.parseFloat(value);
+              if (Number.isFinite(parsedFs)) style.fontSize = parsedFs;
+            }
             break;
           case 'font-weight': {
             if (value === 'bold') style.fontWeight = 700;
@@ -1884,27 +2103,27 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             break;
           case 'overflow': {
             const [x, y = x] = value.split(/\s+/);
-            if (y === 'auto') {
+            if (y === 'auto' || y === 'scroll') {
               style.scroll = true;
               style.flexDirection ??= 'column';
               if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
             } else if (y === 'visible') {
               style.scroll = false;
             }
-            if (x === 'auto' && y !== 'auto') style.horizontalScroll = true;
+            if ((x === 'auto' || x === 'scroll') && y !== 'auto' && y !== 'scroll') style.horizontalScroll = true;
             else if (x === 'visible') style.horizontalScroll = false;
             if (x === 'hidden' || y === 'hidden' || x === 'clip' || y === 'clip') style.clip = true;
             else if (x === 'visible' && y === 'visible') style.clip = false;
             break;
           }
           case 'overflow-x':
-            if (value === 'auto') style.horizontalScroll = true;
+            if (value === 'auto' || value === 'scroll') style.horizontalScroll = true;
             else if (value === 'visible') style.horizontalScroll = false;
             if (value === 'hidden' || value === 'clip') style.clip = true;
             else if (value === 'visible' && !style.scroll) style.clip = false;
             break;
           case 'overflow-y':
-            if (value === 'auto') {
+            if (value === 'auto' || value === 'scroll') {
               style.scroll = true;
               style.flexDirection ??= 'column';
               if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
@@ -1965,6 +2184,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
           case 'left':
             if (value === '0' || /^-?[\d.]+px$/.test(value)) style[key] = Number.parseFloat(value);
             if (key === 'top' && value === '50%') style.centerY = true;
+            if (key === 'left' && /^-?[\d.]+%$/.test(value)) style.leftFraction = Number.parseFloat(value) / 100;
             break;
           case 'z-index': style.zIndex = Number.parseInt(value, 10); break;
           case 'transform':
@@ -2010,9 +2230,16 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
             if (unchanged && key === 'white-space' && (value === 'nowrap' || value === 'pre' || value === 'normal' || value === 'pre-wrap' || value === 'pre-line')) continue;
             if (unchanged && key === 'max-width' && value === '100%') continue;
             if (unchanged && key === 'max-height' && value === '100%' && style.maxHeightFraction === 1) continue;
-            if (unchanged && key === 'width' && value === '100%' && style.fullWidth === true) continue;
+            if (unchanged && key === 'width' && (value === '100%' || value === '100cqw') && style.fullWidth === true) continue;
+            if (unchanged && key === 'width' && (value === 'max-content' || value === 'fit-content' || value === 'min-content')) continue;
+            if (unchanged && key === 'min-width' && value === '100%' && style.minWidthFraction === 1) continue;
             if (unchanged && key === 'height' && value === '100%' && style.heightFraction === 1) continue;
+            if (unchanged && key === 'height' && (value === 'max-content' || value === 'fit-content' || value === 'min-content')) continue;
             if (unchanged && key === 'flex' && value === '0 auto') continue;
+            if (unchanged && key === 'flex-basis' && value === 'auto') continue;
+            if (unchanged && key === 'flex-shrink' && /^\d+(?:\.\d+)?$/.test(value) && style.flexShrink === Number(value)) continue;
+            if (unchanged && (key === 'overflow' || key === 'overflow-x' || key === 'overflow-y') && value === 'scroll') continue;
+            if (unchanged && key === 'left' && /^-?[\d.]+%$/.test(value) && style.leftFraction !== undefined) continue;
             if (unchanged && key === 'inset' && /^[\d.]+px|0|auto(?:\s+(?:[\d.]+px|0|auto))*$/.test(value)) continue;
             recordAudit(auditState.unparsedValues, key, { property: key, category: classifyAuditProperty(key) }, `${key}: ${raw} -> ${value}`, 5);
           }

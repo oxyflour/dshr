@@ -1,7 +1,8 @@
 use dshr_css_layout::{
     FlexShorthand, GridAreaRect, GridLineSpec, GridPlacementSpec, LengthSpec, TrackSize,
     parse_aspect_ratio, parse_flex_shorthand, parse_grid_placement, parse_grid_template_areas,
-    parse_grid_tracks, parse_length_spec,
+    parse_grid_tracks, parse_grid_tracks_with_font_size, parse_length_spec,
+    parse_length_spec_with_font_size,
 };
 
 fn assert_approx(actual: f32, expected: f32) {
@@ -24,7 +25,7 @@ fn parses_basic_lengths() {
     assert_eq!(parse_length_spec(""), None);
     assert_eq!(parse_length_spec("   "), None);
     assert_eq!(parse_length_spec("fit-content"), None);
-    assert_eq!(parse_length_spec("10em"), None);
+    assert_eq!(parse_length_spec("10em"), Some(LengthSpec::px(140.0)));
 }
 
 #[test]
@@ -365,4 +366,116 @@ fn parses_aspect_ratio() {
     assert_eq!(parse_aspect_ratio("auto"), None);
     assert_eq!(parse_aspect_ratio("16 / 0"), None);
     assert_eq!(parse_aspect_ratio("-1"), None);
+}
+
+#[test]
+fn parses_font_relative_lengths_and_math_functions() {
+    assert_eq!(
+        parse_length_spec_with_font_size("3.5em", 13.0),
+        Some(LengthSpec::px(45.5))
+    );
+    assert_approx(
+        match parse_length_spec_with_font_size("2ch", 14.0).unwrap() {
+            LengthSpec::Px { value } => value,
+            other => panic!("unexpected {other:?}"),
+        },
+        16.8,
+    );
+    assert_approx(
+        match parse_length_spec_with_font_size("1lh", 14.0).unwrap() {
+            LengthSpec::Px { value } => value,
+            other => panic!("unexpected {other:?}"),
+        },
+        19.6,
+    );
+    assert_eq!(
+        parse_length_spec_with_font_size("min(40px, 24px)", 14.0),
+        Some(LengthSpec::px(24.0))
+    );
+    assert_eq!(
+        parse_length_spec_with_font_size("max(12px, calc(10px + 8px))", 14.0),
+        Some(LengthSpec::px(18.0))
+    );
+    assert_eq!(
+        parse_length_spec_with_font_size("clamp(10px, 2em, 20px)", 14.0),
+        Some(LengthSpec::px(20.0))
+    );
+    assert_eq!(
+        parse_length_spec_with_font_size("calc(100% - 2em)", 13.0),
+        Some(LengthSpec::calc(1.0, -26.0))
+    );
+}
+
+#[test]
+fn parses_upstream_grid_tracks_without_dropping_columns() {
+    // FileDiff unified line: `3.5em 3.5em 1.2em minmax(0,1fr)` at 13px
+    let diff = parse_grid_tracks_with_font_size("3.5em 3.5em 1.2em minmax(0,1fr)", 13.0);
+    assert_eq!(diff.len(), 4);
+    assert_eq!(diff[0], TrackSize::Px { value: 45.5 });
+    assert_eq!(diff[1], TrackSize::Px { value: 45.5 });
+    assert_approx(
+        match diff[2] {
+            TrackSize::Px { value } => value,
+            ref other => panic!("unexpected {other:?}"),
+        },
+        15.6,
+    );
+    assert_eq!(
+        diff[3],
+        TrackSize::MinMax {
+            min: Box::new(TrackSize::Px { value: 0.0 }),
+            max: Box::new(TrackSize::Fr { value: 1.0 }),
+        }
+    );
+
+    // FileDiff sideLine: `3.5em max-content`
+    let side = parse_grid_tracks_with_font_size("3.5em max-content", 13.0);
+    assert_eq!(
+        side,
+        vec![TrackSize::Px { value: 45.5 }, TrackSize::MaxContent]
+    );
+
+    // Sidebar scrollArea with calc()
+    let sidebar = parse_grid_tracks_with_font_size("4px minmax(0, 1fr) calc(12px - 2px)", 14.0);
+    assert_eq!(sidebar.len(), 3);
+    assert_eq!(sidebar[0], TrackSize::Px { value: 4.0 });
+    assert_eq!(sidebar[2], TrackSize::Px { value: 10.0 });
+
+    // Responsive auto-fit with `min(220px, 100%)`
+    let subagent =
+        parse_grid_tracks_with_font_size("repeat(auto-fit,minmax(min(220px,100%),1fr))", 14.0);
+    assert_eq!(
+        subagent,
+        vec![TrackSize::RepeatAutoFit {
+            tracks: vec![TrackSize::MinMax {
+                min: Box::new(TrackSize::Px { value: 220.0 }),
+                max: Box::new(TrackSize::Fr { value: 1.0 }),
+            }],
+        }]
+    );
+
+    // Trajectory clamp with var fallback
+    let traj = parse_grid_tracks_with_font_size(
+        "clamp(180px, var(--x, 240px), 480px) minmax(0, 1fr)",
+        14.0,
+    );
+    assert_eq!(traj.len(), 2);
+    assert_eq!(traj[0], TrackSize::Px { value: 240.0 });
+
+    // Unresolved var fallback keeps column count intact
+    let unresolved =
+        parse_grid_tracks_with_font_size("var(--identity-indent) minmax(0, 1fr)", 14.0);
+    assert_eq!(unresolved.len(), 2);
+    assert_eq!(unresolved[0], TrackSize::Auto);
+
+    // Clamp with unresolvable middle (e.g. cqw) falls back to lower bound instead of dropping column
+    let cqw_clamp = parse_grid_tracks_with_font_size(
+        "clamp(180px, calc(36cqw - 56px), 480px) minmax(0, 1fr)",
+        14.0,
+    );
+    assert_eq!(cqw_clamp.len(), 2);
+    assert_eq!(cqw_clamp[0], TrackSize::Px { value: 180.0 });
+
+    // Subgrid still returns empty
+    assert_eq!(parse_grid_tracks("subgrid"), vec![]);
 }
