@@ -346,7 +346,7 @@ impl<'a> WorkspaceSkills<'a> {
     ) -> io::Result<Self> {
         let mut catalog: Value = serde_json::from_str(SCHEMA)?;
         let schema = catalog["schema"].take();
-        if catalog["version"] != "0.3.0-rc.5"
+        if catalog["version"] != "0.4.0-rc.2"
             || schema["name"] != "skill"
             || !schema["description"].is_string()
             || !schema["parameters"].is_object()

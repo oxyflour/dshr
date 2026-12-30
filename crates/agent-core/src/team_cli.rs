@@ -345,7 +345,10 @@ impl TeamSettings {
         if !literal(executor)
             || !literal(runtime)
             || !runtime["launch"].is_null()
-            || !matches!(runtime["executionMode"].as_str(), None | Some("per-call"))
+            || !matches!(
+                runtime["executionMode"].as_str(),
+                None | Some("persistent-in-memory")
+            )
             || runtime["scriptPersistence"] == true
         {
             return Err(io::Error::new(
@@ -609,7 +612,7 @@ impl TeamSettings {
                 || !config["ptc-runtime"]["launch"].is_null()
                 || !matches!(
                     config["ptc-runtime"]["executionMode"].as_str(),
-                    None | Some("per-call")
+                    None | Some("persistent-in-memory")
                 )
                 || config["ptc-runtime"]["scriptPersistence"] == true
                 || !matches!(

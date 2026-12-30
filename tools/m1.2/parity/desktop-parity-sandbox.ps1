@@ -30,7 +30,7 @@ Copy-Item "$shared\desktop-startup-fixture.mjs","$shared\desktop-renderer.mjs" "
 Copy-Item "$repo\tools\dsh\desktop-asar.mjs" "$stage\tools\dsh"
 Copy-Item "$repo\tools\m0.5\session-history-fixture.mjs" "$stage\tools\m0.5"
 Copy-Item "$repo\tools\uc\registry.json" "$stage\tools\uc"
-Copy-Item "$repo\crates\desktop\compat\desktop-index-0.3.json" "$stage\crates\desktop\compat"
+Copy-Item "$repo\crates\desktop\compat\desktop-index-0.4.json" "$stage\crates\desktop\compat"
 Copy-Item "$repo\docs\progress\evidence\m0.1\baseline.json" "$stage\docs\progress\evidence\m0.1"
 Copy-Item (Get-Command node.exe).Source $stage
 $python = if (Test-Path C:\Python312\python.exe) { 'C:\Python312' } else { Split-Path (Get-Command python.exe).Source }

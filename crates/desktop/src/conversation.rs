@@ -73,6 +73,8 @@ mod markdown_images;
 mod markdown_math;
 #[path = "markdown_view.rs"]
 mod markdown_view;
+#[path = "native_markdown_view.rs"]
+mod native_markdown_view;
 #[path = "message_quotes.rs"]
 mod message_quotes;
 #[path = "models.rs"]

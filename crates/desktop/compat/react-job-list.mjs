@@ -19,8 +19,8 @@ export function registerJobList(host, locale, sessionPanel) {
   const { jsx } = host;
   const { render, MenuSurface, mount } = jobMenu(host);
   const libraries = host.load({
-    jobs: 'f2b6b1af957b757fd1ff61b0f50dddf5202322d42ae5f865c5eab1aec2dc5a30',
-    controller: { name: '@deepseek-ai/dsh-api-job-controller', digest: '56512b1b735c845ac39273d3dc4f8109548d06ae6b4c02ada013b9820426f981' },
+    jobs: '79f836df004a2843f5f86d265cce4d429172808a1ad5e040ec6873d2c8b66b2b',
+    controller: { name: '@deepseek-ai/dsh-api-job-controller', digest: '4f4006399b9976f47d9ea85d0276184ef4cb4c5dbe387f7467c1e14f0165682c' },
   }, { services: {
     'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
     '@deepseek-ai/cordis': { Service },

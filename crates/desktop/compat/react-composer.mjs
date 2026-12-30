@@ -21,7 +21,7 @@ export function createComposerClient(host, archive) {
   const clients = host.load({
     goal: goalClientDigest,
     attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
-    plan: 'a3b7d149f8f2cfe2fe7a8325295353315d5f1c63e42e64466980fcb5b06b1ef8',
+    plan: '3ce4e55b08258dd83833b74b060c247d70b3884ea69665733fbaa142202e50cd',
   });
   const slots = createSlots([goalSeat, attachmentSeat, planSeat, 'conversation.user.text.node', 'main']);
   const locale = createLocale({ fallback: attachmentLabels });
@@ -100,7 +100,7 @@ export function createComposerClient(host, archive) {
     if (message.kind === 'hide') return host.close();
     if (message.kind === 'show') {
       const view = host.open(message, { state: createSnapshotStore(message.snapshot) });
-      view.updateDecorations = draftDecorations(host, work.draftInput, view);
+      view.updateDecorations = draftDecorations(host, work.draftInput, view, work.referenceChipClasses);
       view.decorations = view.updateDecorations(message.snapshot.draftDecorations ?? message.snapshot.draftReferences ?? []);
       host.mount(view, jsx(Composer, { view }));
       return;

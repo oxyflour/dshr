@@ -44,6 +44,7 @@ pub(super) struct WorkspaceOpen {
     icons_loaded: bool,
     icon_request: Option<Cancellation>,
     icons: HashMap<String, Arc<Image>>,
+    icons_revision: u64,
     last_hosted_launch: Option<String>,
 }
 
@@ -56,6 +57,7 @@ impl WorkspaceOpen {
             request.cancel();
         }
         self.icons.clear();
+        self.icons_revision = self.icons_revision.wrapping_add(1);
         self.last_hosted_launch = None;
     }
 
@@ -66,6 +68,14 @@ impl WorkspaceOpen {
             "preferred": self.preferred,
             "icons": self.icons.keys().collect::<std::collections::BTreeSet<_>>(),
         })
+    }
+
+    pub(super) fn hash_snapshot(&self, enabled: bool, state: &mut impl std::hash::Hasher) {
+        use std::hash::Hash;
+        enabled.hash(state);
+        self.directory_apps.hash(state);
+        self.preferred.hash(state);
+        self.icons_revision.hash(state);
     }
 
     pub(super) fn app_icon(&self, source: &str) -> Option<ImageSource> {
@@ -295,6 +305,8 @@ impl Conversation {
                     if let Some(icons) = icons {
                         this.workspace_open.icons_loaded = true;
                         this.workspace_open.icons = icons;
+                        this.workspace_open.icons_revision =
+                            this.workspace_open.icons_revision.wrapping_add(1);
                     }
                     cx.notify();
                 });
@@ -518,5 +530,29 @@ mod tests {
         assert_eq!(load_choice(profile.path()).as_deref(), Some("vscode"));
         assert_eq!(preferred_app(&[], remembered.as_deref()), None);
         Ok(())
+    }
+
+    #[test]
+    fn hash_snapshot_tracks_enabled_apps_preferred_and_icons_revision() {
+        use std::hash::Hasher;
+        let hash_of = |open: &WorkspaceOpen, enabled: bool| {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            open.hash_snapshot(enabled, &mut hasher);
+            hasher.finish()
+        };
+        let mut open = WorkspaceOpen::default();
+        let h0 = hash_of(&open, false);
+        assert_ne!(h0, hash_of(&open, true));
+        open.directory_apps = Some(vec!["vscode".into()]);
+        let h1 = hash_of(&open, false);
+        assert_ne!(h0, h1);
+        open.preferred = Some("vscode".into());
+        let h2 = hash_of(&open, false);
+        assert_ne!(h1, h2);
+        open.icons_revision = open.icons_revision.wrapping_add(1);
+        let h3 = hash_of(&open, false);
+        assert_ne!(h2, h3);
+        open.clear_catalog();
+        assert_ne!(h3, hash_of(&open, false));
     }
 }

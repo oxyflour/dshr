@@ -490,7 +490,7 @@ impl Conversation {
                             div()
                                 .text_xs()
                                 .text_color(colors.muted_foreground)
-                                .child("兼容版本 V0.3.0-rc.5 (DSHR)"),
+                                .child("兼容版本 V0.4.0-rc.2 (DSHR)"),
                         ),
                 )
                 .on_close(cx.listener(|this, _, _, cx| {

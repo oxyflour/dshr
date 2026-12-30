@@ -30,7 +30,7 @@ function getSharedHostData(archivePath) {
     return { design: archive.readText(theme + 'design-platform.css'), base: archive.readText(theme + 'base.css'),
       elevation: archive.readText(theme + 'gradient-shadow-text.css'),
       frontend: verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
-        '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b') };
+        '59ca580a8eee40c762f8c68e515f16ecbd3a451b860481681fcf59057ac4d8df') };
   });
   const source = (first, last) => {
     const start = frontend.indexOf(first);
@@ -50,16 +50,18 @@ function getSharedHostData(archivePath) {
   const highlightLanguages = runInNewContext(source('const LANGUAGES=', 'function useCodeHighlighter(')
     + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})');
   const purePrimitives = { ...fileLabels, ...ranking, ...fishConstants, ...highlightLanguages };
-  const fileTypeCss = (() => {
-    const marker = 'FileTypeIcon.module.css":{text:context=>`';
+  const extractCssModule = marker => {
     const start = frontend.indexOf(marker);
     if (start < 0) return '';
     const bodyStart = start + marker.length;
     const bodyEnd = frontend.indexOf('`', bodyStart);
     return bodyEnd < 0 ? '' : frontend.slice(bodyStart, bodyEnd);
-  })();
+  };
+  const fileTypeCss = extractCssModule('FileTypeIcon.module.css":{text:context=>`');
+  const settingsFormCss = extractCssModule('SettingsForm.module.css":{text:context=>`');
+  const fieldsCss = extractCssModule('settings-form/fields.module.css":{text:context=>`');
   shared = {
-    design, base, elevation, fileTypeCss, frontend, source, icons, purePrimitives,
+    design, base, elevation, fileTypeCss, settingsFormCss, fieldsCss, frontend, source, icons, purePrimitives,
     compiledComponents: new Map(),
     compiledModules: new Map(),
   };
@@ -88,7 +90,9 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
   };
   let current;
   let dockkitClient;
+  let commandsClient;
   const documentStyle = new Map();
+  const documentAttrs = new Map([['data-platform', platform]]);
   const document = {
     baseURI: 'dsh-app://app/', fonts: new EventTarget(),
     documentElement: {
@@ -98,7 +102,10 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         removeProperty: k => { const prev = documentStyle.get(k) ?? ''; documentStyle.delete(k); return prev; },
         getPropertyValue: k => documentStyle.get(k) ?? '',
       },
-      hasAttribute: name => name === 'data-platform',
+      hasAttribute: name => documentAttrs.has(name),
+      getAttribute: name => documentAttrs.get(name) ?? null,
+      setAttribute: (name, value) => { documentAttrs.set(name, String(value)); },
+      removeAttribute: name => { documentAttrs.delete(name); },
     },
     querySelector: () => null,
     createElement(tag) {
@@ -156,10 +163,13 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     },
   };
   const sharedHost = getSharedHostData(archivePath);
-  const { design, base, elevation, fileTypeCss, frontend, source, icons, purePrimitives, compiledComponents, compiledModules } = sharedHost;
+  const { design, base, elevation, fileTypeCss, settingsFormCss, fieldsCss, frontend, source, icons, purePrimitives, compiledComponents, compiledModules } = sharedHost;
 
   const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, findClassDeclaring, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle,
-    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue, getAuditReport: getCssAuditReport } = createStyleEngine([base, design, elevation, fileTypeCss], () => current, { audit });
+    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue, getAuditReport: getCssAuditReport } = createStyleEngine([base, design, elevation], () => current, { audit });
+  if (fileTypeCss) addSheet(fileTypeCss);
+  if (settingsFormCss) addSheet(settingsFormCss);
+  if (fieldsCss) addSheet(fieldsCss);
   const menuShadow = () => shadow('--dsw-elevation-prominent',
     current?.dark ? '--dsw-alias-border-l3' : '--dsw-alias-border-l1');
 
@@ -168,6 +178,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     if (!node) return null;
     const hasChild = node.children.some(cid => view.nodes.has(cid));
     const empty = !hasChild && !node.text && !node.nativeSlot && !node.svg && !node.image && !node.input && !node.markdown;
+    let cachedKids;
     return {
       id,
       tag: node.tag,
@@ -180,6 +191,15 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       siblings: siblingsMeta,
       index,
       count,
+      getChildren() {
+        if (cachedKids) return cachedKids;
+        const ids = node.children.filter(cid => view.nodes.has(cid));
+        cachedKids = [];
+        for (let i = 0; i < ids.length; i++) {
+          cachedKids.push(buildElementMeta(view, ids[i], cachedKids, i, ids.length));
+        }
+        return cachedKids;
+      },
     };
   }
 
@@ -332,7 +352,8 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         cached.restDisplays === restDisplays &&
         cached.hoverDisplays === hoverDisplays &&
         cached.index === idx &&
-        cached.count === cnt
+        cached.count === cnt &&
+        !(onPath && cached.usedHas)
       );
       if (canReuseOwn && !onPath) {
         if (cached.hoverSources) {
@@ -350,6 +371,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       let childHoverDisplays;
       let childNoWrap;
       let nextAncMeta;
+      let usedHas = canReuseOwn ? Boolean(cached.usedHas) : false;
       if (canReuseOwn) {
         elMeta = cached.elMeta;
         style = cached.ownStyle ? { ...cached.ownStyle } : undefined;
@@ -369,9 +391,10 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
             scale: Number(frame?.variables.get('--document-zoom') ?? 1) };
         }
         elMeta ??= buildElementMeta(view, id, [], idx, cnt);
-        const { style: matchedRaw, customVars } = matchRulesWithVars(
+        const { style: matchedRaw, customVars, usedHas: matchedHas } = matchRulesWithVars(
           elMeta, ancMeta, elMeta.siblings, elMeta.index, elMeta.count, inherited,
         );
+        usedHas = Boolean(matchedHas);
         const matched = resolveColors(matchedRaw);
         const cloneOverrides = {};
         if (initialStyle && node.style) {
@@ -439,7 +462,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         if (style?.hidden && !node.zoomSurface) {
           view.projCache.set(id, {
             hidden: true, elMeta, inNoWrap, zoom, inherited, restDisplays, hoverDisplays, index: idx, count: cnt,
-            rev: frameRev, hoverSources: null,
+            usedHas, rev: frameRev, hoverSources: null,
           });
           if (view.patchMode && cached && !cached.hidden) view.pendingRemoved.add(id);
           return undefined;
@@ -638,6 +661,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
         index: idx,
         count: cnt,
         hoverSources: subtreeHoverSources.length ? subtreeHoverSources : null,
+        usedHas,
         rev: frameRev,
       });
       return result;
@@ -1021,9 +1045,34 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     view.handlers.get(id)?.[events[event]]?.(value);
   }, (view, id) => emit(view, 'focus', { id }), (view, id, horizontal) => emit(view, 'scroll', { id, horizontal }), invalidate);
 
+  function classifyImageSource(src) {
+    if (typeof src !== 'string' || !src) return { kind: 'error' };
+    if (src.startsWith('data:image/svg+xml;base64,')) {
+      try {
+        const markup = Buffer.from(src.slice('data:image/svg+xml;base64,'.length), 'base64').toString('utf8');
+        if (/<svg[\s>]/i.test(markup)) return { kind: 'svg', markup };
+      } catch {}
+      return { kind: 'error' };
+    }
+    if (src.startsWith('data:image/svg+xml,')) {
+      try {
+        const markup = decodeURIComponent(src.slice('data:image/svg+xml,'.length));
+        if (/<svg[\s>]/i.test(markup)) return { kind: 'svg', markup };
+      } catch {}
+      return { kind: 'error' };
+    }
+    if (/^data:image\/(?:png|jpeg|jpg|webp)(?:;mask)?;base64,[A-Za-z0-9+/=\s]+$/i.test(src)) {
+      return { kind: 'image' };
+    }
+    if (/^dshr-[a-z-]+:/.test(src)) {
+      return { kind: 'image' };
+    }
+    return { kind: 'error' };
+  }
+
   function inlineSvg(tag, props) {
     const tags = ['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
-      'defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'stop', 'animate'];
+      'defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'stop', 'animate', 'foreignObject'];
     if (!tags.includes(tag) || typeof props !== 'object') return '';
     if (tag === 'animate' && props.attributeName !== 'd') return '';
     const attributes = new Map(Object.entries(props).filter(([key, value]) =>
@@ -1045,9 +1094,40 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     const rawHtml = props.dangerouslySetInnerHTML?.__html;
     const children = typeof rawHtml === 'string'
       ? rawHtml
-      : React.Children.toArray(props.children).map(child =>
-        React.isValidElement(child) ? inlineSvg(child.props.hostTag, child.props) : '').join('');
+      : React.Children.toArray(props.children).map(child => {
+        if (!React.isValidElement(child)) return '';
+        if (tag === 'foreignObject' && child.props.hostTag === 'div' && typeof child.props.style?.background === 'string') {
+          return `<div style="background:${escaped(child.props.style.background)}"></div>`;
+        }
+        return inlineSvg(child.props.hostTag, child.props);
+      }).join('');
     return `<${tag}${attr}>${children}</${tag}>`;
+  }
+
+  function HostedImg({ onLoad, onError, ref: userRef, ...props }) {
+    const src = props.src;
+    const info = classifyImageSource(src);
+    const loaded = info.kind !== 'error';
+    const naturalWidth = loaded ? (Number(props.width) || 24) : 0;
+    const naturalHeight = loaded ? (Number(props.height) || 24) : 0;
+    const settledRef = React.useRef({ onLoad, onError });
+    settledRef.current = { onLoad, onError };
+    const forwardRef = React.useCallback(element => {
+      if (element) {
+        element.complete = true;
+        element.naturalWidth = naturalWidth;
+        element.naturalHeight = naturalHeight;
+      }
+      if (typeof userRef === 'function') userRef(element);
+      else if (userRef && typeof userRef === 'object') userRef.current = element;
+    }, [userRef, naturalWidth, naturalHeight]);
+    React.useEffect(() => {
+      const event = { target: { src, complete: true, naturalWidth, naturalHeight },
+        currentTarget: { src, complete: true, naturalWidth, naturalHeight } };
+      if (loaded) settledRef.current.onLoad?.(event);
+      else settledRef.current.onError?.(event);
+    }, [src, loaded, naturalWidth, naturalHeight]);
+    return jsx('img', { ...props, ref: forwardRef, __dshrImgResolved: true });
   }
 
   function Details({ open: initialOpen = false, onToggle, children, ...props }) {
@@ -1143,6 +1223,9 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     }
     if (tag === 'details') return create(Details, props, key);
     if (tag === 'select') return create(Select, props, key);
+    if (tag === 'img' && !props.__dshrImgResolved && (props.onLoad || props.onError || props.ref)) {
+      return create(HostedImg, props, key);
+    }
     if (tag === 'input' && props.type === 'checkbox') return create(NativeCheckbox, props, key);
     if (tag === 'label' && !props.onClick) {
       const checkbox = React.Children.toArray(props.children)
@@ -1250,7 +1333,9 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       setExplicit({ padding: [0], fullWidth: true, alignItems: 'stretch' });
     }
 
-    let svg = tag === 'svg' && (props.hostSvg ?? inlineSvg(tag, props));
+    const imgSource = tag === 'img' ? classifyImageSource(props.src) : undefined;
+    let svg = tag === 'svg' ? (props.hostSvg ?? inlineSvg(tag, props))
+      : imgSource?.kind === 'svg' ? imgSource.markup : undefined;
     if (svg && style.scaleX === -1) {
       const bounds = /\bviewBox="([^"]+)"/.exec(svg)?.[1].trim().split(/[\s,]+/).map(Number);
       if (bounds?.length === 4 && bounds.every(Number.isFinite)) {
@@ -1432,7 +1517,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       hostPortal: props['data-dshr-portal'] === true,
       hostAnchoredMenu: props['data-dshr-anchored-menu'] === true || undefined,
       hostSvg: svg || undefined,
-      hostImage: tag === 'img' ? { source: props.src, fit: style.objectFit ?? 'cover',
+      hostImage: tag === 'img' && imgSource?.kind === 'image' ? { source: props.src, fit: style.objectFit ?? 'cover',
         width: props['data-dshr-image-width'], height: props['data-dshr-image-height'],
         drag: props.draggable === true && /^dshr-(tool|preview)-image:/.test(props.src) || undefined } : undefined,
       hostZoomFrame: zoomFrame,
@@ -1461,6 +1546,7 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       compiledComponents.set(code, script);
     }
     return script.runInNewContext({ ...bindings, react: React, react_jsx_runtime: bindings.m,
+      Element: dom.Element, Node: dom.Element, HTMLElement: dom.Element,
       react_dom: bindings.Tn, clsx: bindings.pe, IconCheckCircleOutlineRegular: bindings.nb,
       Toast_module_css_default: bindings.Eo, ShortcutKeys_module_css_default: bindings.ga,
       SettingsForm_module_css_default: bindings.Oo, fields_module_css_default: bindings.Mt,
@@ -1596,6 +1682,15 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     isBehindModal: element => modals.length > 0 && !modals.at(-1).element.current?.contains(element),
     closeTopModal: () => modals.at(-1)?.close.current?.(),
     Toast: StockToast,
+    ...component(source('var RetryLabel_module_css_default=', 'const SUBMENU_GAP=') + ';({ RetryLabel, useRetryNotice, FailureNotice })', {
+      m: { jsx, jsxs },
+      Gn: controls.Tooltip, Pi: controls.Button, zp: controls.Menu,
+      xp: controls.IconChevronDownOutlineRegular, $p: controls.IconPlusOutlineRegular,
+      Toast: StockToast,
+      StateDot: props => primitives.StateDot(props),
+      IconWarningOutlineRegular: controls.IconWarningOutlineRegular ?? controls.IconInfoOutlineRegular,
+      window: { setTimeout, clearTimeout },
+    }),
     useDismissOnOutsidePointer(root, enabled, setOpen, panel) {
       useOutsidePress(document, enabled, target => root.current?.contains(target) || panel?.current?.contains(target),
         () => setOpen(false));
@@ -1985,30 +2080,13 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
     },
   };
 
-  // The pinned Client primitives own staging, validation, reset and revision
-  // checks. Give the isolated definitions only React and presentation bindings.
-  const formStyles = {
-    form: { flexDirection: 'column', gap: 16, fullWidth: true },
-    field: { flexDirection: 'column', gap: 6, fullWidth: true },
-    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', fullWidth: true },
-    badges: { flexDirection: 'row', alignItems: 'center', gap: 8, flexNone: true },
-    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, fullWidth: true },
-    hint: { fontSize: 12, lineHeight: 18, fullWidth: true, color: token('--dsw-alias-label-secondary') },
-    invalid: { color: token('--dsw-alias-state-error-label') },
-    input: { fullWidth: true, height: 32, padding: [0, 8], radius: 6,
-      borderWidth: 1, borderColor: token('--dsw-alias-border-l3') },
-  };
-  const formClasses = Object.fromEntries([...Object.keys(formStyles), 'save', 'reset'].map(key => [key, key]));
-  const formNode = (tag, { className, ...props }, key) => {
-    if (tag === 'button') return jsx(primitives.Button, { ...props,
-      variant: className === 'save' ? 'primary' : 'outline', 'aria-label': props['aria-label'] ?? props.children }, key);
-    return jsx(tag, { ...props, style: formStyles[className] }, key);
-  };
+  // The pinned Client primitives own staging, validation, reset, revision checks,
+  // and their original CSS Modules (`SettingsForm.module.css` & `fields.module.css`).
   Object.assign(primitives, component(
-    source('function SettingsForm(', 'var fields_module_css_default=') + source('function SettingsValueField(', 'var ShikiError=')
+    source('var SettingsForm_module_css_default=', 'var ShikiError=')
       + ';({SettingsForm, SettingsValueField, SettingsFormModel, settingsNumberField, settingsTextField})', {
-    x: React, m: { jsx: formNode, jsxs: formNode }, kp: createSnapshotStore,
-    Oo: formClasses, Mt: formClasses, Yw: controls.IconQuestionOutlineRegular, Ep: controls.Tag,
+    x: React, m: { jsx, jsxs }, kp: createSnapshotStore,
+    Yw: controls.IconQuestionOutlineRegular, Ep: controls.Tag,
   }));
 
   // The release frontend owns the zoom control's steps, menu and imperative label.
@@ -2251,7 +2329,13 @@ export function createReactHost(archivePath, output, rawOutput, { audit = false 
       }
       const requireModule = id => {
         if (id === '@deepseek-ai/dsh-client-ui-dockkit/client' && !Object.hasOwn(pkgImports, id)) {
-          return dockkitClient ??= load({ dockkit: '7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8' }).get('dockkit');
+          return dockkitClient ??= load({ dockkit: 'ce20b4de122875df5006011ae79e38589503ffc9ae457dd2f2c596e00a4d3b9a' }).get('dockkit');
+        }
+        if (id === '@deepseek-ai/dsh-client-commands/client' && !Object.hasOwn(pkgImports, id)) {
+          return commandsClient ??= load({ 'client-commands': {
+            name: '@deepseek-ai/dsh-client-commands',
+            digest: 'b7e865b356c1315ca65d0bed8f651b36fe326d5c96014bbbe6585499509daff0',
+          } }, { services: { '@deepseek-ai/cordis': services['@deepseek-ai/cordis'] ?? {} } }).get('client-commands');
         }
         if (id === '@deepseek-ai/dsh-client-ui-slots/client' ||
             id === '@deepseek-ai/dsh-client-ui-primitives/client') id = id.slice(0, -7);

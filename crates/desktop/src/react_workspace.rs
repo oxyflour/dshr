@@ -1470,7 +1470,6 @@ impl Conversation {
             || self.archive_notice.is_some()
             || self.embedded_sidebar_open
             || self.child_panel.is_some()
-            || self.document_fullscreen().is_some()
             || self.workspace_panel.is_some()
             || self.react_workspace.subagent_projections.is_some()
             || self.schedule_task.is_some()
@@ -1549,10 +1548,11 @@ impl Conversation {
             if let Some(scope) = &selected {
                 std::mem::discriminant(&self.navigation_turn_status(scope)).hash(&mut hasher);
             }
-            self.workspace_open
-                .snapshot(self.workspace_open_scope().is_some() || !paths.is_empty())
-                .to_string()
-                .hash(&mut hasher);
+            self.hash_right_sidebar_document(&mut hasher);
+            self.workspace_open.hash_snapshot(
+                self.workspace_open_scope().is_some() || !paths.is_empty(),
+                &mut hasher,
+            );
             Some(hasher.finish())
         };
         let skip_snapshot = fast_hash.is_some()
@@ -4606,9 +4606,11 @@ impl Conversation {
                         .get(&node.id)
                         .map(|(_, icon)| icon.clone())
                         .or_else(|| {
-                            node.image
-                                .as_ref()
-                                .and_then(|image| self.workspace_open.app_icon(&image.source))
+                            node.image.as_ref().and_then(|image| {
+                                self.workspace_open
+                                    .app_icon(&image.source)
+                                    .or_else(|| super::react_host::decode_data_image(&image.source))
+                            })
                         }),
                     anchor,
                     #[cfg(test)]

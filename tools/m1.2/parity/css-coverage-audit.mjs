@@ -783,7 +783,7 @@ export function discoverHostedClientPackages(compatDir = resolve(REPO_ROOT, 'cra
       }
     }
   }
-  const registryPath = resolve(compatDir, 'client-registry-0.3.json');
+  const registryPath = resolve(compatDir, 'client-registry-0.4.json');
   try {
     const rows = JSON.parse(readFileSync(registryPath, 'utf8'));
     for (const row of rows) {
@@ -1068,7 +1068,7 @@ function formatSummary(report) {
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = process.argv.slice(2);
-  let asarPath = resolve(REPO_ROOT, 'target/debug/dsh-0.3.0-rc.5/resources/app.asar');
+  let asarPath = resolve(REPO_ROOT, 'target/debug/dsh-0.4.0-rc.2/resources/app.asar');
   let jsonOut;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--json') jsonOut = resolve(args[++i]);

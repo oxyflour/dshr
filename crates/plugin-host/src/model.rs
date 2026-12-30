@@ -167,7 +167,7 @@ mod tests {
         r#"
         import assert from 'node:assert/strict';
         await serveExecutor(async (operation, args, callHost) => {
-          if (operation === 'hello') return { dsh: '0.3.0-rc.5', cordis: '4.2.1' };
+          if (operation === 'hello') return { dsh: '0.4.0-rc.2', cordis: '4.3.0' };
           assert.equal(operation, 'model/stream');
           const abort = new AbortController();
           let receipts = 0;

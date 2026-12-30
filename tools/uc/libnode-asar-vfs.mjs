@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const asarPath = path.resolve(
   process.env.DSHR_ASAR_PATH
-    ?? 'C:/Projects/dshr-codex/target/debug/dsh-0.3.0-rc.5/resources/app.asar',
+    ?? 'C:/Projects/dshr-codex/target/debug/dsh-0.4.0-rc.2/resources/app.asar',
 );
 const unpackedRoot = asarPath + '.unpacked';
 const norm = p => path.resolve(String(p)).replaceAll('\\', '/');

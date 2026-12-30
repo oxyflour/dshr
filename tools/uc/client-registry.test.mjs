@@ -4,8 +4,8 @@ import { declarations } from './client-registry.mjs';
 import { contributors, inputClients, workspaceClients } from '../../crates/desktop/compat/react-registry.mjs';
 import { createClientContext, createClientGroup } from '../../crates/desktop/compat/react-client-context.mjs';
 import { createSlots } from '../../crates/desktop/compat/react-slots.mjs';
-import registry from '../../crates/desktop/compat/client-registry-0.3.json' with { type: 'json' };
-import index from '../../crates/desktop/compat/desktop-index-0.3.json' with { type: 'json' };
+import registry from '../../crates/desktop/compat/client-registry-0.4.json' with { type: 'json' };
+import index from '../../crates/desktop/compat/desktop-index-0.4.json' with { type: 'json' };
 
 test('all packaged directory members match their bundled digest and unambiguous identity', () => {
   for (const key of ['id', 'name']) assert.equal(new Set(registry.map(row => row[key])).size, registry.length);

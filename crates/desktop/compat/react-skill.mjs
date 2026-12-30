@@ -1,10 +1,15 @@
-export const skillClientDigest = '5ec857f0536e36c07ce16c212e0ce41ce3afce0a13f8ba113893d1681ebb1965';
+export const skillClientDigest = 'dd504da0660e0a2ada35267e2f57b52b3cde8a765fac92ff11b579bc557d1bca';
 
 const noop = () => {};
 const unavailable = { ok: false, error: { code: 'gateway/service-unavailable', message: '无法读取当前会话的技能目录。' } };
 
 export function registerTranscriptSkill(host, view, ctx, client) {
-  const binding = { session: { getSnapshot: () => ({ openState: 'open' }) } };
+  const binding = {
+    session: {
+      getSnapshot: () => ({ openState: 'open' }),
+      projections: { faceOf: () => ({ getSnapshot: () => undefined }) },
+    },
+  };
   const active = id => host.current === view && id === view.session;
   client.apply({ ...ctx,
     inputTriggers: { registerSource: () => noop },

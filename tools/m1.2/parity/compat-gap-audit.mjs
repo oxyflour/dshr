@@ -11,7 +11,7 @@ import { auditSingleSnapshot } from './bbox-parity.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const COMPAT_DIR = join(ROOT, 'crates/desktop/compat');
-const DEFAULT_DSH = join(ROOT, 'target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe');
+const DEFAULT_DSH = join(ROOT, 'target/debug/dsh-0.4.0-rc.2/DeepSeek Harness.exe');
 const DEFAULT_PARITY_DIR = join(ROOT, '.tmp/desktop-parity/ae71009463c24deea0f00ddd3e59bd34/output');
 const PROBE_DIR = join(ROOT, 'target/gpuix-approval-probe');
 

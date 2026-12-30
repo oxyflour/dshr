@@ -2,6 +2,7 @@ import { bindClientHooks } from './react-state.mjs';
 import { createSlotRenderer, resolveSlotLabel } from './react-slots.mjs';
 import { requireDesktopDependency } from './react-desktop-dependency.mjs';
 export { requireDesktopDependency };
+import { inspectDesktopArchive } from './react-assets.mjs';
 import * as React from 'react';
 import { createLocale, createSnapshotStore } from './react-host.mjs';
 
@@ -25,7 +26,7 @@ export function registerConversationClient(host, slots, archive, activate = noop
   let client = cacheable ? defaultConversationClients.get(host) : undefined;
   if (!client) {
     client = host.load({
-      conversation: 'd1d427a7d8012fca7f5f6757a1ecaa0d3547576217cbbf8903b2f7010591481b',
+      conversation: '965805a514bf69db6c4bc0bae56fc46155af268d9afb72807e578aac6ec1cc29',
     }, { components, globals: {
       // Rust owns draft recovery. The decoration shell has no browser unload records.
       localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
@@ -60,6 +61,12 @@ export function registerWorkDocks(host, slots, archive, components) {
     if (plugin.name === 'ConversationController') draftInput = config.input;
     if (plugin.name === 'conversation-todo-dock' || plugin.name === 'conversation-queue-dock') plugin.apply(ctx);
   }, components);
+  const referenceChipClasses = inspectDesktopArchive(archive, reader => {
+    const source = reader.readText('dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js');
+    const match = /var ReferenceChip_module_css_default=\{([^}]+)\}/.exec(source);
+    if (!match) return {};
+    return Object.fromEntries([...match[1].matchAll(/"([^"]+)":`([^`]+)`/g)].map(([, key, value]) => [key, value]));
+  });
   ctx.uiConversation.imageUrl = async (_, attachment) => 'dshr-queue-image:' + attachment.attachmentId;
   const sessionServices = new Map();
   ctx.sessions.scope = id => sessionServices.get(id);
@@ -103,5 +110,5 @@ export function registerWorkDocks(host, slots, archive, components) {
     });
   }
 
-  return { Todo, Queue, locale, draftInput };
+  return { Todo, Queue, locale, draftInput, referenceChipClasses };
 }

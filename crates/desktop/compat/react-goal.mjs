@@ -1,4 +1,4 @@
-export const goalClientDigest = '9e5a666378d68f1dc4330f175e5974b8a615cd9540559141ca18584150b9c6ca';
+export const goalClientDigest = '9fb805f9cabaa48493928d536b4ea125656992ba404a3d417cdee9f29fc36d4f';
 
 const chatSeat = 'conversation.chat.node';
 const noop = () => {};

@@ -42,6 +42,7 @@ fn is_polychrome_markup(markup: &str) -> bool {
     if markup.contains("<linearGradient")
         || markup.contains("<radialGradient")
         || markup.contains("<stop")
+        || markup.contains("<foreignObject")
     {
         return true;
     }
@@ -81,6 +82,171 @@ pub(super) struct HostedSvg {
     pub(super) asset: SharedString,
     pub(super) motion: Option<Arc<SvgPathMotion>>,
     pub(super) polychrome: bool,
+}
+
+static FOREIGN_OBJECT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)<foreignObject\b([^>]*)>([\s\S]*?)</foreignObject>").expect("foreignObject regex")
+});
+
+static FO_ATTR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)\b(x|y|width|height)\s*=\s*"([^"]+)""#).expect("foreignObject attr regex")
+});
+
+static FO_GRADIENT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)(conic|linear)-gradient\(((?:[^()]|\([^()]*\))*)\)").expect("gradient regex")
+});
+
+static FO_FROM_DEG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s*from\s+(-?[\d.]+)\s*deg\b").expect("conic from deg regex")
+});
+
+static FO_STOP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)|#([0-9a-f]{3,8}))(?:\s+([\d.]+)(deg|%))?")
+        .expect("gradient stop regex")
+});
+
+fn parse_stop_rgb(cap: &regex::Captures<'_>) -> Option<[u8; 3]> {
+    if let (Some(r), Some(g), Some(b)) = (cap.get(1), cap.get(2), cap.get(3)) {
+        return Some([
+            r.as_str().parse().ok()?,
+            g.as_str().parse().ok()?,
+            b.as_str().parse().ok()?,
+        ]);
+    }
+    let hex = cap.get(4)?.as_str();
+    match hex.len() {
+        3 | 4 => {
+            let mut it = hex.chars();
+            let d = |c: char| c.to_digit(16).map(|v| (v * 17) as u8);
+            Some([d(it.next()?)?, d(it.next()?)?, d(it.next()?)?])
+        }
+        6 | 8 => Some([
+            u8::from_str_radix(&hex[0..2], 16).ok()?,
+            u8::from_str_radix(&hex[2..4], 16).ok()?,
+            u8::from_str_radix(&hex[4..6], 16).ok()?,
+        ]),
+        _ => None,
+    }
+}
+
+fn rewrite_foreign_object_gradients(markup: &str) -> std::borrow::Cow<'_, str> {
+    if !markup.contains("<foreignObject") {
+        return std::borrow::Cow::Borrowed(markup);
+    }
+    let mut index = 0usize;
+    FOREIGN_OBJECT.replace_all(markup, |caps: &regex::Captures<'_>| {
+        let attrs = &caps[1];
+        let body = &caps[2];
+        let Some(grad) = FO_GRADIENT.captures(body) else {
+            return caps[0].to_owned();
+        };
+        let is_conic = grad[1].eq_ignore_ascii_case("conic");
+        let grad_args = &grad[2];
+        let stops_raw: Vec<_> = FO_STOP.captures_iter(grad_args).collect();
+        if stops_raw.is_empty() {
+            return caps[0].to_owned();
+        }
+        let mut x = "0";
+        let mut y = "0";
+        let mut width = "100%";
+        let mut height = "100%";
+        for attr in FO_ATTR.captures_iter(attrs) {
+            match attr[1].to_ascii_lowercase().as_str() {
+                "x" => x = attr.get(2).map_or("0", |m| m.as_str()),
+                "y" => y = attr.get(2).map_or("0", |m| m.as_str()),
+                "width" => width = attr.get(2).map_or("100%", |m| m.as_str()),
+                "height" => height = attr.get(2).map_or("100%", |m| m.as_str()),
+                _ => {}
+            }
+        }
+        let last = stops_raw.len().saturating_sub(1);
+        let parsed_stops: Vec<(f32, [u8; 3])> = stops_raw
+            .iter()
+            .enumerate()
+            .filter_map(|(i, stop)| {
+                let rgb = parse_stop_rgb(stop)?;
+                let offset = match (stop.get(5), stop.get(6)) {
+                    (Some(val), Some(unit)) => {
+                        let n: f32 = val.as_str().parse().unwrap_or(0.0);
+                        if unit.as_str().eq_ignore_ascii_case("deg") {
+                            (n / 360.0).clamp(0.0, 1.0)
+                        } else {
+                            (n / 100.0).clamp(0.0, 1.0)
+                        }
+                    }
+                    _ => if last == 0 { 0.0 } else { i as f32 / last as f32 },
+                };
+                Some((offset, rgb))
+            })
+            .collect();
+        if parsed_stops.is_empty() {
+            return caps[0].to_owned();
+        }
+
+        if is_conic
+            && let (Ok(xf), Ok(yf), Ok(wf), Ok(hf)) = (
+                x.parse::<f32>(),
+                y.parse::<f32>(),
+                width.parse::<f32>(),
+                height.parse::<f32>(),
+            )
+        {
+            let from_deg: f32 = FO_FROM_DEG
+                .captures(grad_args)
+                .and_then(|c| c[1].parse().ok())
+                .unwrap_or(0.0);
+            let cx = xf + wf * 0.5;
+            let cy = yf + hf * 0.5;
+            let r = (wf * wf + hf * hf).sqrt() * 0.5;
+            let sample = |t: f32| -> [u8; 3] {
+                if parsed_stops.len() == 1 || t <= parsed_stops[0].0 {
+                    return parsed_stops[0].1;
+                }
+                for pair in parsed_stops.windows(2) {
+                    if t <= pair[1].0 {
+                        let span = (pair[1].0 - pair[0].0).max(1e-5);
+                        let f = ((t - pair[0].0) / span).clamp(0.0, 1.0);
+                        return [
+                            (pair[0].1[0] as f32 + (pair[1].1[0] as f32 - pair[0].1[0] as f32) * f).round() as u8,
+                            (pair[0].1[1] as f32 + (pair[1].1[1] as f32 - pair[0].1[1] as f32) * f).round() as u8,
+                            (pair[0].1[2] as f32 + (pair[1].1[2] as f32 - pair[0].1[2] as f32) * f).round() as u8,
+                        ];
+                    }
+                }
+                parsed_stops.last().unwrap().1
+            };
+            let slices = 36usize;
+            let step_deg = 360.0 / slices as f32;
+            let mut out = String::new();
+            for s in 0..slices {
+                let d0 = s as f32 * step_deg;
+                let d1 = d0 + step_deg + 0.6;
+                let a0 = (from_deg - 90.0 + d0).to_radians();
+                let a1 = (from_deg - 90.0 + d1).to_radians();
+                let (x1, y1) = (cx + r * a0.cos(), cy + r * a0.sin());
+                let (x2, y2) = (cx + r * a1.cos(), cy + r * a1.sin());
+                let [cr, cg, cb] = sample((s as f32 + 0.5) / slices as f32);
+                let _ = write!(
+                    out,
+                    r##"<path d="M {cx:.2} {cy:.2} L {x1:.2} {y1:.2} A {r:.2} {r:.2} 0 0 1 {x2:.2} {y2:.2} Z" fill="#{cr:02x}{cg:02x}{cb:02x}"/>"##
+                );
+            }
+            return out;
+        }
+
+        let id = format!("dshr-fo-grad-{index}");
+        index += 1;
+        let mut stops_xml = String::new();
+        for (offset, [cr, cg, cb]) in &parsed_stops {
+            let _ = write!(
+                stops_xml,
+                r##"<stop offset="{offset:.4}" stop-color="#{cr:02x}{cg:02x}{cb:02x}"/>"##
+            );
+        }
+        format!(
+            r#"<defs><linearGradient id="{id}" x1="0%" y1="0%" x2="100%" y2="100%">{stops_xml}</linearGradient></defs><rect x="{x}" y="{y}" width="{width}" height="{height}" fill="url(#{id})"/>"#
+        )
+    })
 }
 
 impl HostedSvg {
@@ -124,6 +290,7 @@ impl HostedSvg {
         } else {
             markup.to_owned()
         };
+        let resolved = rewrite_foreign_object_gradients(&resolved).into_owned();
         let rendered = std::thread::Builder::new()
             .name("svg-raster".to_owned())
             .stack_size(8 * 1024 * 1024)
@@ -450,5 +617,36 @@ mod tests {
         let mono_svg: HostedSvg =
             serde_json::from_str(&serde_json::to_string(mono).unwrap()).unwrap();
         assert!(!mono_svg.polychrome);
+    }
+
+    #[test]
+    fn plugin_artwork_search_foreign_object_gradient_renders_ring_pixels() {
+        let markup = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M26.5362 26.9865L22.3813 22.8317" stroke="#658EFF" stroke-width="3"/><g clip-path="url(#sring)"><g transform="matrix(0.0119394 -0.00173904 0.00173904 0.0119394 15.7661 16.2159)"><foreignObject x="-958.94" y="-958.94" width="1917.88" height="1917.88"><div style="background:conic-gradient(from 90deg, rgb(65, 225, 172) 0deg, rgb(101, 142, 255) 62.0619deg, rgb(65, 225, 172) 360deg)"></div></foreignObject></g></g><defs><clipPath id="sring"><path d="M21.9717 16.2159H19.9717C19.9717 18.5386 18.0888 20.4215 15.7661 20.4215V22.4215V24.4215C20.2979 24.4215 23.9717 20.7478 23.9717 16.2159H21.9717ZM15.7661 22.4215V20.4215C13.4434 20.4215 11.5605 18.5386 11.5605 16.2159H9.56055H7.56055C7.56055 20.7478 11.2343 24.4215 15.7661 24.4215V22.4215ZM9.56055 16.2159H11.5605C11.5605 13.8933 13.4434 12.0104 15.7661 12.0104V10.0104V8.01038C11.2343 8.01038 7.56055 11.6841 7.56055 16.2159H9.56055ZM15.7661 10.0104V12.0104C18.0888 12.0104 19.9717 13.8933 19.9717 16.2159H21.9717H23.9717C23.9717 11.6841 20.2979 8.01038 15.7661 8.01038V10.0104Z"/></clipPath></defs></svg>"##;
+        let svg: HostedSvg = serde_json::from_str(&serde_json::to_string(markup).unwrap()).unwrap();
+        assert!(svg.polychrome, "foreignObject gradient SVG must be polychrome");
+        let img = svg
+            .rasterize_polychrome(gpui::rgb(0xffffff).into(), Some((36.0, 36.0)), 1.0, false)
+            .expect("PluginArtworkSearch rasterized");
+        let bytes = img.as_bytes(0).expect("frame bytes");
+        // GPUI RenderImage is BGRA.
+        let mut saw_teal = false;
+        let mut saw_blue = false;
+        for (i, px) in bytes.as_chunks::<4>().0.iter().enumerate() {
+            let x = i % 36;
+            let y = i / 36;
+            if px[3] > 180 && x < 21 && y < 21 {
+                let (b, g, r) = (px[0], px[1], px[2]);
+                if g > 170 && g > b {
+                    saw_teal = true;
+                }
+                if b > 170 && b > r {
+                    saw_blue = true;
+                }
+            }
+        }
+        assert!(
+            saw_teal && saw_blue,
+            "expected PluginArtworkSearch ring region (x<21,y<21) to contain both teal and blue pixels (saw_teal={saw_teal}, saw_blue={saw_blue})"
+        );
     }
 }

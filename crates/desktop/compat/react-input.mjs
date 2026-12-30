@@ -77,7 +77,7 @@ export function createInputClient(host, connect) {
     const retainInfo = createSnapshotStore({ retainedBy: { mainView: 1 } });
     const developerTools = createSnapshotStore(false);
     const codingToolsSettings = createSnapshotStore({});
-    const emptySettings = createSnapshotStore({});
+    const emptySettings = { ...createSnapshotStore({}), set: async () => true };
     const empty = { ok: true, value: [] };
     const modelState = (next = view.controls?.model) => ({
       next, lastUsed: view.controls?.modelUsed ? view.controls.model : null,
@@ -135,6 +135,7 @@ export function createInputClient(host, connect) {
     const session = {
       sessionId: id, getSnapshot: () => ({ openState: 'open', blank: view.controls?.blank }),
       projections: { faceOf: name => projections[name] ?? emptyFace },
+      executionWorkingDirectory: () => view.workspace,
       async command(line) {
         const preset = /^\/permission (read-only|workspace-write|danger-full-access)$/.exec(line)?.[1];
         const permLocked = view.controls?.permissionLocked ?? view.controls?.locked ?? false;
@@ -201,6 +202,9 @@ export function createInputClient(host, connect) {
           }
           const result = await call('agentTeams/setEnabled', { agentId, enabled });
           if (result.ok && view === host.current && team.getSnapshot()) team.set({ enabled });
+          if (!result.ok && !(result.error instanceof Error)) {
+            return { ok: false, error: new Error(result.error?.message ?? '智能体团队协作设置失败。') };
+          }
           return result;
         },
       },
@@ -272,7 +276,10 @@ export function createInputClient(host, connect) {
     // Native controls have session-specific prerequisites in addition to
     // Profile membership. Other contributors must satisfy every injection.
     const capabilities = {
-      'input-trigger': true, commands: !!view.commands, skill: !!view.skills, reference: !!view.references,
+      'input-trigger': true,
+      '@deepseek-ai/dsh-client-input-trigger': true,
+      '@deepseek-ai/dsh-client-commands': !!view.commands,
+      commands: !!view.commands, skill: !!view.skills, reference: !!view.references,
       'model-selection': !!view.models, 'permission-presets': !!view.permissions,
       'agent-preset': !!view.agentPreset, 'agent-team': !!view.models && view.teamClient !== false,
     };
@@ -291,13 +298,15 @@ export function createInputClient(host, connect) {
       }
     };
     const trigger = row => row.services?.includes('inputTriggers');
-    const provider = row => clientKey(row.name) === 'input-trigger';
+    const provider = row => row.name === '@deepseek-ai/dsh-client-input-trigger' || clientKey(row.name) === 'input-trigger';
+    const commandProvider = row => row.name === '@deepseek-ai/dsh-client-commands';
+    rows.filter(commandProvider).forEach(install);
     rows.filter(provider).forEach(install);
     if (ctx.get('inputTriggers')) rows.filter(trigger).forEach(install);
     view.commands = ctx.get('commandUi');
     ctx.commandUi ??= { decorate() {}, dismiss() {}, register: () => () => {} };
     view.reflect();
-    rows.filter(row => !provider(row) && !trigger(row)).forEach(install);
+    rows.filter(row => !commandProvider(row) && !provider(row) && !trigger(row)).forEach(install);
     view.controller = ctx.get('inputTriggers')?.sessionOf(ctx);
     view.commandPopup = view.commands?.popupFor(ctx);
     view.ready = true;

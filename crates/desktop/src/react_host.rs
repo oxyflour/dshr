@@ -1,6 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, HashSet},
     rc::Rc,
     sync::Arc,
     time::Duration,
@@ -90,6 +90,46 @@ impl RequestReceipt {
     }
 }
 
+fn parse_cursor_style(cursor: &str) -> Option<CursorStyle> {
+    match cursor {
+        "default" => Some(CursorStyle::Arrow),
+        "pointer" => Some(CursorStyle::PointingHand),
+        "text" => Some(CursorStyle::IBeam),
+        "crosshair" => Some(CursorStyle::Crosshair),
+        "grab" | "move" => Some(CursorStyle::OpenHand),
+        "grabbing" => Some(CursorStyle::ClosedHand),
+        "not-allowed" => Some(CursorStyle::OperationNotAllowed),
+        "col-resize" => Some(CursorStyle::ResizeColumn),
+        "row-resize" => Some(CursorStyle::ResizeRow),
+        "ew-resize" => Some(CursorStyle::ResizeLeftRight),
+        "ns-resize" => Some(CursorStyle::ResizeUpDown),
+        "nesw-resize" => Some(CursorStyle::ResizeUpLeftDownRight),
+        "nwse-resize" => Some(CursorStyle::ResizeUpRightDownLeft),
+        "none" => Some(CursorStyle::None),
+        _ => None,
+    }
+}
+
+fn has_interactive_pointer_role(node: &Node) -> bool {
+    matches!(node.role, Some(Role::Button))
+        || matches!(
+            node.dom_role.as_deref(),
+            Some(
+                "button"
+                    | "link"
+                    | "tab"
+                    | "menuitem"
+                    | "menuitemcheckbox"
+                    | "menuitemradio"
+                    | "option"
+                    | "switch"
+                    | "checkbox"
+                    | "radio"
+                    | "treeitem"
+            )
+        )
+}
+
 fn deserialize_arc_children<'de, D>(deserializer: D) -> Result<Vec<Arc<Node>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -155,7 +195,7 @@ pub(super) struct Node {
     inline_flow: bool,
     #[serde(default, rename = "inlineRun")]
     inline_run: bool,
-    title: Option<String>,
+    pub(super) title: Option<String>,
     #[serde(rename = "domRole")]
     pub(super) dom_role: Option<String>,
     #[cfg(any(test, feature = "render-probe"))]
@@ -241,6 +281,60 @@ pub(super) enum RowDragKind {
     Workspace,
     Session,
     Group,
+}
+
+pub(super) fn decode_data_image(source: &str) -> Option<ImageSource> {
+    use base64::Engine as _;
+    use std::collections::{HashMap, VecDeque};
+    use std::sync::{LazyLock, Mutex};
+
+    const LIMIT: usize = 128;
+    struct Cache {
+        map: HashMap<u64, Arc<gpui::RenderImage>>,
+        order: VecDeque<u64>,
+    }
+    static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(|| {
+        Mutex::new(Cache {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+        })
+    });
+
+    let encoded = source.strip_prefix("data:image/png;base64,")?;
+    let key = {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        source.hash(&mut h);
+        h.finish()
+    };
+    if let Ok(mut cache) = CACHE.lock()
+        && let Some(hit) = cache.map.get(&key).cloned()
+    {
+        if cache.order.back().copied() != Some(key) {
+            cache.order.retain(|k| *k != key);
+            cache.order.push_back(key);
+        }
+        return Some(hit.into());
+    }
+    let clean: String = encoded.chars().filter(|c| !c.is_ascii_whitespace()).collect();
+    let bytes = base64::engine::general_purpose::STANDARD.decode(clean).ok()?;
+    let decoded = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).ok()?;
+    let mut rgba = decoded.into_rgba8();
+    for pixel in rgba.pixels_mut() {
+        // GPUI RenderImage expects BGRA byte order.
+        pixel.0.swap(0, 2);
+    }
+    let rendered = Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]));
+    if let Ok(mut cache) = CACHE.lock() {
+        if cache.map.len() >= LIMIT
+            && let Some(evicted) = cache.order.pop_front()
+        {
+            cache.map.remove(&evicted);
+        }
+        cache.order.push_back(key);
+        cache.map.insert(key, Arc::clone(&rendered));
+    }
+    Some(rendered.into())
 }
 
 pub(super) struct HostedRowDrag {
@@ -366,6 +460,7 @@ pub(super) struct Style {
     #[serde(default)]
     clip: bool,
     position: Option<String>,
+    cursor: Option<String>,
     #[serde(default)]
     fill: bool,
     top: Option<f32>,
@@ -1057,6 +1152,9 @@ impl Node {
         }
         if style.clip {
             element = element.overflow_hidden();
+        }
+        if let Some(cursor) = style.cursor.as_deref().and_then(parse_cursor_style) {
+            element = element.cursor(cursor);
         }
         let anchored_portal = self.portal && style.position_anchor.is_some();
         match style.position.as_deref() {
@@ -3007,22 +3105,25 @@ struct ScrollContainerCache {
     scroll_root_ptr: usize,
     viewport_width_q: u32,
     items: HashMap<u32, MeasuredFlowBox>,
+    last_used: u64,
 }
 
 struct ScrollCullCacheMap {
     entries: HashMap<ScrollCullKey, ScrollContainerCache>,
-    order: VecDeque<ScrollCullKey>,
+    clock: u64,
 }
 
 impl ScrollCullCacheMap {
     fn new() -> Self {
         Self {
             entries: HashMap::new(),
-            order: VecDeque::new(),
+            clock: 0,
         }
     }
 
     fn sync(&mut self, key: ScrollCullKey, scroll_root_ptr: usize, viewport_width_q: u32) {
+        self.clock = self.clock.wrapping_add(1);
+        let stamp = self.clock;
         if let Some(entry) = self.entries.get_mut(&key) {
             if entry.scroll_root_ptr != scroll_root_ptr
                 || entry.viewport_width_q != viewport_width_q
@@ -3031,24 +3132,29 @@ impl ScrollCullCacheMap {
                 entry.viewport_width_q = viewport_width_q;
                 entry.items.clear();
             }
-            if self.order.back().copied() != Some(key) {
-                self.order.retain(|k| *k != key);
-                self.order.push_back(key);
-            }
+            entry.last_used = stamp;
             return;
         }
-        if self.entries.len() >= SCROLL_CULL_CACHE_LIMIT
-            && let Some(evicted) = self.order.pop_front()
-        {
-            self.entries.remove(&evicted);
+        if self.entries.len() >= SCROLL_CULL_CACHE_LIMIT {
+            let evict_count = (SCROLL_CULL_CACHE_LIMIT / 8).max(1);
+            let mut stamps: Vec<(u64, ScrollCullKey)> = self
+                .entries
+                .iter()
+                .map(|(&k, entry)| (entry.last_used, k))
+                .collect();
+            let nth = evict_count.min(stamps.len()).saturating_sub(1);
+            stamps.select_nth_unstable_by_key(nth, |&(used, _)| used);
+            for &(_, victim) in &stamps[..evict_count.min(stamps.len())] {
+                self.entries.remove(&victim);
+            }
         }
-        self.order.push_back(key);
         self.entries.insert(
             key,
             ScrollContainerCache {
                 scroll_root_ptr,
                 viewport_width_q,
                 items: HashMap::new(),
+                last_used: stamp,
             },
         );
     }
@@ -3099,7 +3205,7 @@ fn clear_scroll_cull_cache() {
     SCROLL_CULL_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         cache.entries.clear();
-        cache.order.clear();
+        cache.clock = 0;
     });
     ACTIVE_SCROLL_CULL.with(|stack| stack.borrow_mut().clear());
     SCROLL_CULLED_ITEMS.with(|c| c.set(0));
@@ -3426,7 +3532,10 @@ impl Surface<'_> {
         let click = node.handles("click");
         if !node.disabled && (click || double_click) {
             let send = self.on_event.clone();
-            element = element.cursor_pointer().on_click(hosted_listener(
+            if node.style.cursor.is_none() && has_interactive_pointer_role(node) {
+                element = element.cursor_pointer();
+            }
+            element = element.on_click(hosted_listener(
                 owner,
                 move |this, event: &gpui::ClickEvent, window, cx| {
                     // Key-down activation belongs to the Client. GPUI's key-up click
@@ -3446,7 +3555,10 @@ impl Surface<'_> {
         if !node.disabled && node.handles("mouseDown") {
             let send = self.on_event.clone();
             let bubble = presentation.bubble_mouse_down;
-            element = element.cursor_pointer().on_mouse_down(
+            if node.style.cursor.is_none() && has_interactive_pointer_role(node) {
+                element = element.cursor_pointer();
+            }
+            element = element.on_mouse_down(
                 MouseButton::Left,
                 hosted_listener(
                     owner,
@@ -3945,7 +4057,7 @@ impl Surface<'_> {
                     let vh = f32::from(scroll_bounds.size.height);
                     let visible_top = -f32::from(scroll_offset.y);
                     let visible_bottom = visible_top + vh;
-                    let overscan = vh.clamp(240.0, 600.0);
+                    let overscan = (vh * 0.35).clamp(120.0, 240.0);
                     (visible_top - overscan, visible_bottom + overscan)
                 } else {
                     (f32::NEG_INFINITY, f32::INFINITY)
@@ -5097,5 +5209,202 @@ fn scroll_culling_preserves_geometry_and_skips_offscreen_subtrees() {
         (resized_w - f32::from(c0_init.size.width) + 220.0).abs() <= 2.0,
         "expected card width to shrink by ~220px on resize: {:?} -> {resized_w}",
         c0_init.size.width
+    );
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a hidden GPUI window"]
+fn settings_form_one_column_grid_keeps_label_single_line_without_overlap() {
+    use gpui::{AnyWindowHandle, WindowBounds, WindowOptions};
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&workspace).unwrap();
+
+    struct ProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+    }
+    impl Render for ProbeView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let owner = self.host.clone();
+            let tree = &self.tree;
+            let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+            let present = |_: &Node| Presentation::default();
+            div().w(px(800.)).h(px(400.)).flex().flex_col().child({
+                let host_cx: &App = cx;
+                Surface {
+                    namespace: "react-workspace",
+                    show_portals: false,
+                    inline_text: false,
+                    omit_native_slot: None,
+                    markdown: None,
+                    present: &present,
+                    on_event,
+                }
+                .render_on(tree, &owner, host_cx)
+            })
+        }
+    }
+
+    let (send, received) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::new(point(px(0.), px(0.)), size(px(800.), px(400.)));
+            let tree: Node = serde_json::from_value(json!({
+                "id": 1, "tag": "div", "events": [],
+                "style": {
+                    "flexDirection": "column",
+                    "fullWidth": true,
+                    "alignItems": "start",
+                    "cssLayout": {
+                        "display": "grid",
+                        "gridTemplateColumns": "minmax(0, 1fr)",
+                        "gapRow": { "kind": "px", "value": 16.0 },
+                        "width": { "kind": "percent", "value": 1.0 }
+                    }
+                },
+                "children": [
+                    {
+                        "id": 2, "tag": "div", "events": [],
+                        "style": { "flexDirection": "column", "fullWidth": true, "gap": 6.0 },
+                        "children": [
+                            {
+                                "id": 3, "tag": "div", "events": [],
+                                "style": { "flexDirection": "row", "alignItems": "center", "gap": 8.0, "fullWidth": true },
+                                "children": [
+                                    {
+                                        "id": 4, "tag": "div", "events": [],
+                                        "style": { "flexDirection": "row", "alignItems": "center", "flexGrow": true, "minWidth": 0.0, "gap": 4.0 },
+                                        "children": [
+                                            {
+                                                "id": 5, "tag": "label", "text": "命令超时（毫秒）", "events": [],
+                                                "style": { "flexGrow": true, "minWidth": 0.0, "fontSize": 13.0, "lineHeight": 20.0 },
+                                                "children": []
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "id": 6, "tag": "div", "events": [],
+                                        "style": { "flexDirection": "row", "alignItems": "center", "gap": 8.0, "flexNone": true },
+                                        "children": [
+                                            { "id": 7, "tag": "span", "text": "已覆盖", "style": { "noWrap": true, "fontSize": 12.0 }, "children": [], "events": [] },
+                                            { "id": 8, "role": "button", "label": "恢复默认", "text": "恢复默认", "style": { "noWrap": true, "flexNone": true, "height": 28.0 }, "children": [], "events": ["click"] }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "id": 9, "tag": "input", "events": ["change"],
+                                "input": { "value": "120000", "placeholder": "" },
+                                "style": { "fullWidth": true, "height": 34.0 },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }))
+            .unwrap();
+            let host = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |_, cx| cx.new(|_| ProbeView { host: host.clone(), tree }),
+                )
+                .expect("open hidden window");
+            let handle: AnyWindowHandle = window.into();
+            super::bbox_probe::begin_capture();
+            handle.update(app, |_, window, cx| { window.draw(cx).clear(); }).unwrap();
+            let snap = super::bbox_probe::finish_capture("settings-form-1col-grid", size(px(800.), px(400.)), 1.0);
+            let _ = send.send(snap);
+            app.quit();
+        });
+    let snap = received.recv().unwrap();
+    let by_id = |id: u32| {
+        snap.boxes
+            .iter()
+            .find(|b| b.source.node_id == Some(id))
+            .unwrap_or_else(|| panic!("missing box for node_id={id}: {:?}", snap.boxes))
+    };
+    let label = by_id(4);
+    let input = by_id(9);
+    assert!(
+        label.rect.width > 200.0,
+        "expected wide label in 800px 1-column grid, got {:?}",
+        label.rect
+    );
+    assert!(
+        label.rect.height <= 32.0,
+        "expected single-line label height (~20px), got {:?}",
+        label.rect
+    );
+    assert!(
+        input.rect.y >= label.rect.y + label.rect.height - 0.5,
+        "expected input below label with no overlap: label={:?}, input={:?}",
+        label.rect,
+        input.rect
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn cursor_style_respects_css_and_interactive_roles() {
+    let parse = |value| serde_json::from_value::<Node>(value).unwrap();
+    let plain_click = parse(serde_json::json!({
+        "id": 1, "style": {}, "children": [], "events": ["click"]
+    }));
+    assert!(!has_interactive_pointer_role(&plain_click));
+    assert_eq!(plain_click.element_box("test", true).style().mouse_cursor, None);
+
+    let button_click = parse(serde_json::json!({
+        "id": 2, "role": "button", "style": {}, "children": [], "events": ["click"]
+    }));
+    assert!(has_interactive_pointer_role(&button_click));
+
+    let dom_tab = parse(serde_json::json!({
+        "id": 3, "domRole": "tab", "style": {}, "children": [], "events": ["click"]
+    }));
+    assert!(has_interactive_pointer_role(&dom_tab));
+
+    let explicit_pointer = parse(serde_json::json!({
+        "id": 4, "style": { "cursor": "pointer" }, "children": [], "events": ["click"]
+    }));
+    assert_eq!(
+        explicit_pointer.element_box("test", true).style().mouse_cursor,
+        Some(CursorStyle::PointingHand)
+    );
+
+    let explicit_text = parse(serde_json::json!({
+        "id": 5, "style": { "cursor": "text" }, "children": [], "events": []
+    }));
+    assert_eq!(
+        explicit_text.element_box("test", true).style().mouse_cursor,
+        Some(CursorStyle::IBeam)
+    );
+
+    let explicit_col_resize = parse(serde_json::json!({
+        "id": 6, "style": { "cursor": "col-resize" }, "children": [], "events": []
+    }));
+    assert_eq!(
+        explicit_col_resize.element_box("test", true).style().mouse_cursor,
+        Some(CursorStyle::ResizeColumn)
+    );
+
+    let explicit_default = parse(serde_json::json!({
+        "id": 7, "role": "button", "style": { "cursor": "default" }, "children": [], "events": ["click"]
+    }));
+    assert_eq!(
+        explicit_default.element_box("test", true).style().mouse_cursor,
+        Some(CursorStyle::Arrow)
     );
 }

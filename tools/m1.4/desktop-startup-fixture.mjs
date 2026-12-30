@@ -44,7 +44,7 @@ if (desktopResources === '--quit') {
 const turns = Number(requestedTurns);
 assert.ok(Number.isSafeInteger(turns) && turns > 0);
 const archive = join(resolve(desktopResources), 'app.asar');
-const index03 = JSON.parse(await readFile(new URL('../../crates/desktop/compat/desktop-index-0.3.json', import.meta.url), 'utf8'));
+const index03 = JSON.parse(await readFile(new URL('../../crates/desktop/compat/desktop-index-0.4.json', import.meta.url), 'utf8'));
 const registry03 = JSON.parse(await readFile(new URL('../uc/registry.json', import.meta.url), 'utf8'));
 function readRelease() {
   const previous = process.noAsar;

@@ -532,14 +532,18 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
           return { mode, workspaceRoot: settings.workspace, sessionId: session.id };
         },
       });
-      // 0.3 defaults to a persistent REPL. Rust authorizes one fresh runtime per call.
+      // 0.4 converges dsh-ptc-runtime-node on scoped-repl and rejects executionMode: 'per-call'.
       const runtime = settings['ptc-runtime'];
-      if (runtime?.executionMode != null && runtime.executionMode !== 'per-call') {
-        throw Error('Program tools require per-call execution');
+      if (runtime?.executionMode != null && runtime.executionMode !== 'persistent-in-memory') {
+        throw Error('Unsupported PTC executionMode: ' + runtime.executionMode);
       }
+      if (runtime?.scriptPersistence === true) {
+        throw Error('Program tools do not allow scriptPersistence');
+      }
+      const { executionMode: _execMode, scriptPersistence: _persist, replScoped: _replScoped, ...runtimeConfig } = runtime ?? {};
       mounts.push(['dsh-subprocess-local', settings.desktopShell ? settings.desktopShell.subprocess : settings.subprocess],
         ['dsh-sandbox-local', settings.desktopShell ? settings.desktopShell.sandbox : settings.sandbox],
-        ['dsh-ptc-runtime-node', { ...runtime, executionMode: 'per-call' }]);
+        ['dsh-ptc-runtime-node', runtimeConfig]);
     }
     if (settings.desktopShell) {
       if (!isolatedProgram) throw Error('Desktop PowerShell requires an isolated program');

@@ -156,9 +156,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   }
 
   const clients = host.load({
-    sidebar: '8828308da47be80a827c81fae82aba3aa480ade55f9112d656293f3bed2497dd',
-    'plugin-manager': 'b4a3d1f97ec1fc0b7a13ed8ab77d896388617bd885acf3ce89d08c754713bc8e',
-    'entry-customization': '380686c768c7e7150443eb19a495ed6e59d862c23aca213eb409678b8397ca5d',
+    sidebar: '063bbf10cf01fd8bf3fde6ba5adbd6cebd2b3d8163e3e8fc82ae74351b98ab1a',
+    'plugin-manager': '01fd3ab4efacefa2b5ee26cb81bcf930d5dfeb818414395327611114177fe3bf',
+    'entry-customization': '1d57371b633e66b61e82b0222781368603203b8c7b139bbd5e7b42860d989906',
   }, {
     globals: { document },
     services: {
@@ -321,7 +321,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         dispose() { lifetime.abort(); context.dispose(); }, props: { ...actions, ...bindClientHooks(hooks),
         // GPUI lays out the header directly. No cloned DOM measurement tree.
         createHeaderRef: () => null,
-        useDocumentPortal: () => React.Fragment, useMobile: () => false,
+        useDocumentPortal: () => React.Fragment, useMobile: () => false, useMediaQuery: () => false,
+        useTheme: select => select({ active: { colorScheme: 'light' } }),
         ...createSlotRenderer(jsx, slots, { locale, bind: ({ descriptor }) => {
           const { hooks, ...props } = descriptor.inject?.() ?? {};
           return { ...props, ...bindClientHooks(hooks) };

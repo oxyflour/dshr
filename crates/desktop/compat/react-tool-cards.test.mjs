@@ -319,51 +319,16 @@ test('stock Goal command input uses the durable arguments and decorates only the
   await close();
 });
 
-test('stock workflow card follows committed members, opens the active child, and restores disclosures', { timeout: 12000 }, async t => {
-  const { send, next, nodes, has, event, close } = startTranscriptWorker(t);
+test('workflow run card retires cleanly because dsh-client-ui-workflow-run was removed in 0.4.0', { timeout: 12000 }, async t => {
+  const { send, next, has, close } = startTranscriptWorker(t);
   const key = 'workflow-run:2';
   const log = (seq, type, data) => ({ seq, type: `tool-workflow/${type}`, data: { runId: 'run-a', ...data } });
   const start = log(2, 'run-start', { name: 'Workflow fixture' });
-  const prepare = log(3, 'agent-start', { seq: 1, phase: 'Prepare', label: 'Reader', childId: 'reader' });
-  const check = log(4, 'agent-start', { seq: 2, phase: 'Check', label: 'Verifier', childId: 'verifier' });
-  const finish = log(5, 'agent-end', { seq: 1, outcome: 'completed' });
-  const cancel = log(6, 'agent-end', { seq: 2, outcome: 'cancelled' });
-  const end = log(7, 'run-end', { stopReason: 'cancelled' });
-  const put = (events, activeMembers = [], serial = 1, abandoned = false) => send({ kind: 'upsert', serial,
-    card: { key, workflowRun: { events, view: { activeMembers, abandoned } } } });
-  const button = (frame, label) => nodes(frame).find(node => node.tag === 'button' && node.label === label);
   send({ kind: 'show', session: 'owner', workspace: 'C:/workspace' });
-  put([start]);
-  await next(frame => frame.key === key && has(frame, '没有启动成员'));
-  put([start, prepare, check], [{ id: 'reader', mode: 'one-shot' }]);
-  let frame = await next(frame => frame.key === key && button(frame, '打开 Reader') && has(frame, 'Verifier'));
-  const liveReader = button(frame, '打开 Reader');
-  assert(button(frame, 'Prepare') && button(frame, 'Check'));
-  assert.equal(button(frame, '打开 Verifier'), undefined);
-  event(liveReader, 'key', { key: 'Enter' });
-  assert.deepEqual(await next(frame => frame.kind === 'workflowMember'),
-    { kind: 'workflowMember', serial: 1, card: key, child: 'reader' });
-  put([start, prepare, check, finish, cancel, end]);
-  frame = await next(frame => frame.key === key && has(frame, '已取消') && !button(frame, '打开 Reader'));
-  const completed = button(frame, 'Prepare');
-  assert(completed);
-  send({ kind: 'outside' });
-  await next(frame => frame.key === key && has(frame, '已完成 1') && has(frame, '已取消 1') && !has(frame, 'Reader'));
-
-  send({ kind: 'show', serial: 2, session: 'owner' });
-  put([start, prepare, check, finish, cancel, end], [], 2);
-  frame = await next(frame => frame.serial === 2 && has(frame, '已完成 1') && has(frame, '已取消 1'));
-  assert(!has(frame, 'Reader') && has(frame, 'Verifier'));
-  event(button(frame, 'Prepare'), 'click', { serial: 2 });
-  frame = await next(frame => frame.serial === 2 && has(frame, 'Reader'));
-  assert.equal(button(frame, '打开 Reader'), undefined);
-  send({ kind: 'show', serial: 3, session: 'different' });
-  event(liveReader, 'click', { serial: 1 });
-  put([start, prepare, check, finish], [], 3, true);
-  await next(frame => {
-    assert.notEqual(frame.kind, 'workflowMember');
-    return frame.serial === 3 && has(frame, '已中断 1');
-  });
+  send({ kind: 'upsert', serial: 1, card: { key, workflowRun: { events: [start], view: { activeMembers: [], abandoned: false } } } });
+  send({ kind: 'upsert', serial: 1, card: { key: 'neighbor', content: [{ type: 'text', text: '正常卡片' }] } });
+  const frame = await next(f => f.key === 'neighbor' && f.serial === 1);
+  assert.equal(has(frame, '没有启动成员'), false);
   await close();
 });
 
@@ -540,7 +505,8 @@ test('stock statistics and reply usage retain anchored disclosure across live up
   assert.equal(nodes(first).filter(node => node.svg).length, 2);
   event(buttons(first)[0], 'key', { key: 'Enter' });
   const activity = await next(frame => portal(frame));
-  assert.equal(portal(activity).style.width, 300);
+  assert.equal(portal(activity).style.viewportMinWidth ?? portal(activity).style.minWidth, 300);
+  assert.equal(portal(activity).style.maxWidth, 440);
   assert(nodes(activity).some(node => node.style.anchorName === portal(activity).style.positionAnchor));
   assert(nodes(activity).some(node => node.style?.gridColumns === 2));
   stats(1, 3);
@@ -1090,7 +1056,7 @@ test('stock Cordis run card displays an isolated Client business view in its own
   const { event, has, next, nodes, send, reply, close } = startTranscriptWorker(t);
   const half = { agentId: 'owner', pluginId: 'fixture', packageId: 'v1', pluginRunId: 'run42', name: 'Fixture', code: `
     styles.insert('.fixture { color: var(--fixture-accent); }');
-    return { inject: ['slots', 'timer', 'theme'], apply(ctx) {
+    return { inject: ['slots', 'std:timer', 'theme'], apply(ctx) {
       ctx.theme.overrideTokens('fixture', { '--fixture-accent': { light: '#238000', dark: '#983000' } });
       ctx.slots.inject('tool.view.cordis', () => ctx.slots.register({ name: 'tool.view.cordis', key: 'self',
         inject: owner => ({ injectedOwner: owner }) }, function BusinessView({ pluginRunId, sessionId, injectedOwner, useSession, useSessionStatus }) {
@@ -1108,7 +1074,7 @@ test('stock Cordis run card displays an isolated Client business view in its own
         React.useEffect(() => ctx.on('theme/change', setTheme), []);
         const increment = React.createElement('button', { className: 'fixture', 'aria-label': 'Fixture command',
           onClick: async () => {
-            await ctx.timeout(18);
+            await ctx.std.timer.timeout(18);
             setCount(await host.call('fixture-increment', { count }));
           } }, pluginRunId + ' / ' + count + ' / ' + (pending ? pending.sessionId + ':' + pending.kind + ':' + pending.key
             : session.awaitingFirstTurn && session.promptAttempted ? 'starting' : session.running ? 'busy' : 'idle'));
@@ -1329,7 +1295,7 @@ test('stock presented file controls use committed coordinates to list applicatio
     body: [{ id: 'editor', name: 'Fixture Editor', default: true, icon }] } });
   const control = (frame, label) => nodes(frame).find(node => node.tag === 'button' && node.label === label);
   const ready = await next(frame => control(frame, '用 Fixture Editor 打开'));
-  assert(nodes(ready).some(node => node.image?.source === icon));
+  assert(nodes(ready).some(node => node.svg?.includes('<rect width="14" height="14"/>')));
   event(control(ready, '更多打开方式'), 'click');
   const menu = await next(frame => nodes(frame).some(node => node.portal) && has(frame, '显示文件位置'));
   const reveal = nodes(menu).find(node => node.domRole === 'menuitemradio' && has({ tree: node }, '显示文件位置'));
@@ -1364,7 +1330,7 @@ test('stock transcript file menu obtains file bytes and submits native Save As f
   assert(preview);
   event(preview, 'contextMenu');
   assert.deepEqual(await next(frame => frame.kind === 'fileMenuTarget'), {
-    kind: 'fileMenuTarget', serial: 1, card, path: file.path,
+    kind: 'fileMenuTarget', serial: 1, card, path: 'C:/fixture/' + file.path,
   });
 
   send({ kind: 'showFileMenu', menu: 9, file });
@@ -1688,7 +1654,7 @@ test('stock user text renders references and quotes with session-local credentia
   send(settings);
   upsert(card);
   const probe = await next(frame => frame.kind === 'referenceStat');
-  assert.equal(probe.path, 'notes/read me.md');
+  assert.equal(probe.path, 'C:/fixture/notes/read me.md');
   send({ kind: 'reply', request: probe.request, result: { ok: true } });
   const hidden = await next(frame => frame.key === key && control(frame, 'read me.md'));
   assert(nodes(hidden).some(node => node.inlineFlow));

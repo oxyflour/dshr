@@ -1470,7 +1470,7 @@ fn conversation_browser_navigate_invalid_and_local_url_e2e() {
     use std::time::{Duration, Instant};
 
     let dsh_exe = crate::compatibility_host::desktop_installation()
-        .expect("DSHR_DESKTOP_DSH or installed DSH 0.3.0-rc.5 required for live browser E2E");
+        .expect("DSHR_DESKTOP_DSH or installed DSH 0.4.0-rc.2 required for live browser E2E");
     assert!(
         dsh_exe.is_file(),
         "DSH executable does not exist: {}",

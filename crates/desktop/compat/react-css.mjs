@@ -1,4 +1,5 @@
 import {
+  GRID_AUTO_FULL_WIDTH,
   createLayoutNormalizer,
   parseGridTemplateShorthand,
   parseLinearLengthSpec,
@@ -450,7 +451,7 @@ const SUPPORTED_PSEUDOS = new Set([
 function parseCompound(raw) {
   const compound = {
     tag: null, id: null, classes: [], attrs: [], pseudos: [],
-    nots: [], anyOf: [], unsupported: false, specificity: 0,
+    nots: [], anyOf: [], has: [], unsupported: false, specificity: 0,
   };
   let i = 0;
   const n = raw.length;
@@ -544,6 +545,17 @@ function parseCompound(raw) {
             compound.anyOf.push({ zeroSpecificity: name === 'where', selectors: parsedList });
             if (name === 'is') compound.specificity += maxSpec;
           }
+        } else if (name === 'has') {
+          const parsedList = splitTopLevel(arg, ',').map(item => {
+            const trimmed = item.trim();
+            if (!trimmed || trimmed.startsWith('+') || trimmed.startsWith('~')) return null;
+            const direct = trimmed.startsWith('>');
+            const sel = parseSelector(direct ? trimmed.slice(1).trim() : trimmed);
+            return sel ? { direct, sel } : null;
+          }).filter(Boolean);
+          if (!parsedList.length) { compound.unsupported = true; continue; }
+          compound.has.push({ selectors: parsedList });
+          compound.specificity += Math.max(...parsedList.map(item => item.sel.specificity));
         } else {
           compound.unsupported = true;
         }
@@ -683,6 +695,59 @@ function matchCompound(compound, el, ctx, ignoreSubjectPseudos = false) {
       ? matchCompound(sel.parts[0].compound, el, ctx, ignoreSubjectPseudos)
       : matchSelectorChain(sel.parts, el, ctx.ancestors, ctx.siblings, ctx.index, ctx.count, ignoreSubjectPseudos));
     if (!matched) return false;
+  }
+  if (compound.has.length) {
+    const getKids = node => (typeof node.getChildren === 'function' ? node.getChildren() : (node.children ?? []));
+    const kids = getKids(el);
+    if (!kids.length) return false;
+    const matchFrom = (parts, partIdx, node, anc, sibs, idx, cnt) => {
+      if (!matchCompound(parts[partIdx].compound, node, { index: idx, count: cnt, ancestors: anc, siblings: sibs }, false)) return false;
+      if (partIdx === parts.length - 1) return true;
+      const nextComb = parts[partIdx + 1].combinator;
+      const nextKids = getKids(node);
+      const nextAnc = anc.concat([node]);
+      if (nextComb === '>') {
+        for (let i = 0; i < nextKids.length; i++) {
+          if (matchFrom(parts, partIdx + 1, nextKids[i], nextAnc, nextKids, i, nextKids.length)) return true;
+        }
+        return false;
+      }
+      if (nextComb === ' ') {
+        return matchSubtree(parts, partIdx + 1, nextKids, nextAnc);
+      }
+      if (nextComb === '+') {
+        return idx + 1 < sibs.length && matchFrom(parts, partIdx + 1, sibs[idx + 1], anc, sibs, idx + 1, sibs.length);
+      }
+      if (nextComb === '~') {
+        for (let s = idx + 1; s < sibs.length; s++) {
+          if (matchFrom(parts, partIdx + 1, sibs[s], anc, sibs, s, sibs.length)) return true;
+        }
+        return false;
+      }
+      return false;
+    };
+    const matchSubtree = (parts, partIdx, nodes, anc) => {
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        if (matchFrom(parts, partIdx, node, anc, nodes, i, nodes.length)) return true;
+        const sub = getKids(node);
+        if (sub.length && matchSubtree(parts, partIdx, sub, anc.concat([node]))) return true;
+      }
+      return false;
+    };
+    const baseAnc = ctx.ancestors.concat([el]);
+    for (const group of compound.has) {
+      const matched = group.selectors.some(entry => {
+        if (entry.direct) {
+          for (let i = 0; i < kids.length; i++) {
+            if (matchFrom(entry.sel.parts, 0, kids[i], baseAnc, kids, i, kids.length)) return true;
+          }
+          return false;
+        }
+        return matchSubtree(entry.sel.parts, 0, kids, baseAnc);
+      });
+      if (!matched) return false;
+    }
   }
   return true;
 }
@@ -964,6 +1029,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       }
     }
 
+    const selectorUsesHas = sel => Boolean(sel?.parts?.some(part => {
+      const c = part.compound;
+      return c.has.length > 0
+        || c.nots.some(selectorUsesHas)
+        || c.anyOf.some(group => group.selectors.some(selectorUsesHas));
+    }));
     const entry = {
       parsed,
       specificity: parsed.specificity,
@@ -971,8 +1042,9 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       layer,
       enabled,
       hasSubjectHover,
+      hasRelationalHas: selectorUsesHas(parsed),
       isSimpleLegacy: parsed.parts.length === 1 && !tail.attrs.length && !tail.nots.length &&
-        !tail.anyOf.length && !tail.tag && !tail.id && tail.classes.length >= 1 &&
+        !tail.anyOf.length && !tail.has.length && !tail.tag && !tail.id && tail.classes.length >= 1 &&
         tail.pseudos.every(p => p === 'hover' || p === 'disabled' || p === 'first-child'),
     };
 
@@ -1101,6 +1173,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       const layer = block.layer;
       for (const raw of block.rawSelectors) {
         indexCompiled(raw, layer, enabled);
+        if (!enabled && /^\s*(?::root|body)(?:\.(?:dark|light)|\[[^\]]*\])*\s*$/.test(raw) && !/darwin|\[data-menu-material\]/.test(raw)) {
+          const targetTokens = /dark/.test(raw) ? sheetDarkTokens : sheetLightTokens;
+          for (const [prop, val] of Object.entries(layer)) {
+            if (prop.startsWith('--')) targetTokens[prop] = val;
+          }
+        }
         const selector = raw.trim()
           .replace(/\\([0-9a-fA-F]{1,6})[ \t]?/g, (_, hex) => {
             const code = parseInt(hex, 16);
@@ -1182,9 +1260,15 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
   }
 
   const { lightTokens, darkTokens } = getBaseThemeTokens(themeSheets);
+  const sheetLightTokens = {};
+  const sheetDarkTokens = {};
 
   function token(key, limit = 8, overrides) {
-    const value = overrides?.[key] ?? ((context()?.dark && darkTokens[key]) || lightTokens[key]);
+    const dark = context()?.dark;
+    const value = overrides?.[key]
+      ?? (dark ? (sheetDarkTokens[key] ?? darkTokens[key]) : undefined)
+      ?? sheetLightTokens[key]
+      ?? lightTokens[key];
     if (!value || !limit) return undefined;
     // DSH-ADAPT[menu-fill] 当前宿主未绘制背景模糊。使用这两个变量的所有菜单均去掉透明度，防止正文透出。
     if (key === '--dsw-menu-surface-fill' || key === '--dsw-specific-menu') {
@@ -1310,6 +1394,19 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
 
     let resolvedTextColor = overrides?.$currentColor;
     let hasMaxWidth100 = false;
+    let explicitWidth = false;
+    const inferGridFullWidth = () => {
+      if (!explicitWidth) {
+        style.fullWidth = true;
+        style[GRID_AUTO_FULL_WIDTH] = true;
+      }
+    };
+    const clearAutoGridFullWidth = () => {
+      if (style[GRID_AUTO_FULL_WIDTH]) {
+        delete style.fullWidth;
+        delete style[GRID_AUTO_FULL_WIDTH];
+      }
+    };
     const parentFontSize = Number.isFinite(overrides?.$fontSize) && overrides.$fontSize > 0
       ? overrides.$fontSize
       : (context()?.fontSize ?? 14);
@@ -1362,7 +1459,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               style.displayMode = 'grid';
               // Without tracks, CSS places each item in a new implicit row.
               // Keep intrinsic row heights instead of dividing the space evenly.
-              style.flexDirection = custom['grid-template-columns'] || custom['grid-auto-flow'] === 'column'
+              const colsRaw = custom['grid-template-columns'];
+              const repeat = colsRaw && /^repeat\((\d+|auto-(?:fit|fill)),/i.exec(colsRaw);
+              const cols = repeat
+                ? (repeat[1].toLowerCase().startsWith('auto') ? 2 : Number(repeat[1]))
+                : (colsRaw ? splitTopLevel(colsRaw, ' ').length : 0);
+              style.flexDirection = cols >= 2 || custom['grid-auto-flow'] === 'column'
                 ? 'row' : 'column';
             } else if (value === 'flex' || value === 'inline-flex') {
               style.displayMode = 'flex';
@@ -1485,39 +1587,50 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               const available = Math.min(620, Math.max(280, (context()?.viewportWidth ?? 960) - 260));
               style.gridColumns = Math.max(1, Math.floor(available / Math.max(1, Number(autoRepeat[2]))));
               style.gridTemplateColumnsRaw = value;
-              style.fullWidth = true;
+              inferGridFullWidth();
             } else if (/^repeat\((?:auto-fill|auto-fit)\b/i.test(value)) {
               delete style.gridColumns;
               style.gridTemplateColumnsRaw = value;
-              style.fullWidth = true;
+              inferGridFullWidth();
             } else if (columns) {
               style.gridColumns = Number(columns[1]);
               delete style.gridTemplateColumnsRaw;
-              style.fullWidth = true;
+              inferGridFullWidth();
             } else {
               const tracks = splitTopLevel(value, ' ');
               if (tracks.length === 1 && /^minmax\(0,\s*(?:1fr|100%)\)$/.test(tracks[0])) {
                 delete style.gridColumns;
-                delete style.gridTemplateColumnsRaw;
-                style.fullWidth = true;
+                style.gridTemplateColumnsRaw = value;
+                style.flexDirection = 'column';
+                inferGridFullWidth();
               } else if (tracks.length === 1 && /^minmax\(max-content,\s*(?:1fr|100%)\)$/.test(tracks[0])) {
                 delete style.gridColumns;
                 style.gridTemplateColumnsRaw = value;
-                style.fullWidth = true;
+                style.flexDirection = 'column';
+                inferGridFullWidth();
+              } else if (tracks.length === 1 && /^(?:1fr|100%)$/.test(tracks[0])) {
+                delete style.gridColumns;
+                style.gridTemplateColumnsRaw = value;
+                style.flexDirection = 'column';
+                inferGridFullWidth();
               } else if (tracks.length >= 2 && tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track))) {
                 style.gridColumns = tracks.length;
                 delete style.gridTemplateColumnsRaw;
+                clearAutoGridFullWidth();
               } else if (tracks.length >= 2 && tracks.some(track => /fr\)?$/.test(track))) {
                 delete style.gridColumns;
                 style.gridTemplateColumnsRaw = value;
-                style.fullWidth = true;
+                inferGridFullWidth();
               } else if (value && value !== 'none') {
                 style.gridTemplateColumnsRaw = value;
+                clearAutoGridFullWidth();
               }
             }
             break;
           }
           case 'width': {
+            explicitWidth = true;
+            delete style[GRID_AUTO_FULL_WIDTH];
             const cap = /^min\(([\d.]+)px,\s*100(?:%|cqw)\)$|^min\(100(?:%|cqw),\s*([\d.]+)px\)$/.exec(value);
             const clampRange = /^clamp\(([\d.]+)px,\s*([\d.]+)%,\s*([\d.]+)px\)$/.exec(value);
             if (value === 'auto' || value === 'max-content' || value === 'fit-content' || value === 'min-content') {
@@ -1538,7 +1651,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               delete style.widthCalc;
               style.fullWidth = true;
               style.maxWidth = Number.parseFloat(cap[1] ?? cap[2]);
-            } else if (value === '100%' || value === '100cqw' || /^calc\(100%\s*\+/.test(value) || value === '100vw' || /^calc\(100vw\s*\+/.test(value)) {
+            } else if (value === '100%' || value === '100cqw' || /^calc\((?:100%|100vw|100cqw)\s*\+/.test(value) || value === '100vw') {
               delete style.widthCalc;
               style.fullWidth = true;
             } else if (evalDimensionWithCalc(key, raw, value, style, 'width', 'widthFraction', 'widthCalc', effectiveFontSize)) {
@@ -1591,13 +1704,13 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               delete style.maxWidthFraction;
               delete style.maxWidthCalc;
             }
-            const fraction = /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(raw)
-              ?? /^min\(calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\),\s*([\d.]+)%\)$/.exec(value);
+            const fraction = /^min\((?:calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\)|var\(--dsh-chat-bubble-max-width,\s*calc\([\d.]+px\s*\*\s*([\d.]+)\)\)),\s*([\d.]+)%\)$/.exec(raw)
+              ?? /^min\((?:calc\(var\(--dsh-chat-content-width,\s*[\d.]+px\)\s*\*\s*([\d.]+)\)|var\(--dsh-chat-bubble-max-width,\s*calc\([\d.]+px\s*\*\s*([\d.]+)\)\)),\s*([\d.]+)%\)$/.exec(value);
             if (fraction) {
               hasMaxWidth100 = false;
               delete style.maxWidth;
               delete style.maxWidthCalc;
-              style.maxWidthFraction = Math.min(Number(fraction[1]), Number(fraction[2]) / 100);
+              style.maxWidthFraction = Math.min(Number(fraction[1] ?? fraction[2]), Number(fraction[3]) / 100);
             }
             break;
           }
@@ -1758,6 +1871,21 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
               delete style.textCenter;
             }
             break;
+          case 'cursor': {
+            const keyword = String(value ?? '').replace(/\s*!important\s*$/i, '').trim().toLowerCase();
+            if (keyword === 'auto') {
+              delete style.cursor;
+            } else if (
+              keyword === 'default' || keyword === 'pointer' || keyword === 'text'
+              || keyword === 'crosshair' || keyword === 'grab' || keyword === 'grabbing'
+              || keyword === 'not-allowed' || keyword === 'col-resize' || keyword === 'row-resize'
+              || keyword === 'ew-resize' || keyword === 'ns-resize' || keyword === 'nesw-resize'
+              || keyword === 'nwse-resize' || keyword === 'move' || keyword === 'none'
+            ) {
+              style.cursor = keyword;
+            }
+            break;
+          }
           case 'white-space':
             if (value === 'nowrap' || value === 'pre') style.noWrap = true;
             else if (value === 'normal' || value === 'pre-wrap' || value === 'pre-line') style.noWrap = false;
@@ -2350,12 +2478,18 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
       for (const entry of compiledByTag.get(element.tag) ?? []) candidates.add(entry);
     }
     for (const entry of compiledUniversal) candidates.add(entry);
-    if (!candidates.size) return { style: {}, customVars: {} };
+    if (!candidates.size) return { style: {}, customVars: {}, usedHas: false };
 
+    const hasTreeKids = typeof element.getChildren === 'function' || element.children !== undefined;
+    let usedHas = false;
     const normal = [];
     const hover = [];
     for (const entry of candidates) {
       if (entry.enabled && !entry.enabled()) continue;
+      if (entry.hasRelationalHas) {
+        usedHas = true;
+        if (!hasTreeKids) continue;
+      }
       if (entry.hasSubjectHover) {
         if (matchSelectorChain(entry.parsed.parts, element, ancestors, siblings, index, count, 'hover')) {
           hover.push(entry);
@@ -2389,7 +2523,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     }
     const cached = cacheMap.get(orderKey);
     if (cached) {
-      return { style: { ...cached.style }, customVars: cached.customVars };
+      return { style: { ...cached.style }, customVars: cached.customVars, usedHas };
     }
 
     const { style, custom } = evaluateLayers(normal.map(e => e.layer), overrides);
@@ -2410,7 +2544,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({}), { audi
     }
     if (cacheMap.size >= 2048) cacheMap.clear();
     cacheMap.set(orderKey, { style, customVars });
-    return { style: { ...style }, customVars };
+    return { style: { ...style }, customVars, usedHas };
   }
 
   function matchRules(element, ancestors = [], siblings = [], index = 0, count = 1, overrides) {

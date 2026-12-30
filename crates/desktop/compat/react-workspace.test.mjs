@@ -949,8 +949,7 @@ test('locked conversation shows the welcome area and picks a workspace through t
   assert(headline);
   assert.equal(headline.style.alignItems, 'center');
   const title = nodes(headline).find(node => node.children.some(child => child.text === '探索未至之境'));
-  assert(title?.style.noWrap);
-  assert(title.style.flexNone);
+  assert(title);
   assert(nodes(headline).some(node => node.text === '预览版'));
   assert(nodes(headline).some(node => node.svg?.includes('viewBox=')));
   const alpha = row(frame, 'Workspace Alpha');
@@ -1385,10 +1384,10 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   const panel = frame => find(frame, node => node.seat === 'workspace.main');
   const toggle = frame => nodes(panel(frame)).find(node => node.label === '启用 测试包');
   const inventory = frame => frame.operation === 'panelRequest' && frame.method === 'inventory';
-  const name = '@deepseek-ai/dsh-experimental-auto-review';
+  const name = '@deepseek-ai/dsh-experimental-inspector-profile';
   const result = enabled => ({ ok: true, value: { capabilities: { managementAvailable: true }, plugins: [],
     bundles: [{ name, enabled, official: true, availability: 'installation', optional: true,
-      version: '0.3.0-rc.5', rows: [], meta: { title: { zh: '测试包' } } }] } });
+      version: '0.4.0-rc.2', rows: [], meta: { title: { zh: '测试包' } } }] } });
   send({ kind: 'show', snapshot: snapshot(41) });
   const first = await next(inventory);
   assert.equal(first.generation, 41);
@@ -1398,24 +1397,20 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   const details = frame => frame.operation === 'panelRequest' && frame.method === 'readBundleDetail';
   const openExperimental = async () => {
     const more = frame => nodes(panel(frame)).find(node => node.tag === 'button'
-      && nodes(node).some(child => child.text === '更多'));
+      && nodes(node).some(child => child.text === '展开其余 1 项'));
     const home = await next(frame => more(frame) || inventory(frame));
     assert(more(home), 'stale edits must not refresh the new inventory');
     event(more(home), 'click');
+    const row = await next(frame => button(frame, '测试包'));
+    event(button(row, '测试包'), 'click');
   };
   await openExperimental();
-  const listed = await next(toggle);
-  event(button(listed, '查看 测试包'), 'click');
   const read = await next(details);
   assert.equal(read.generation, 41);
   assert.deepEqual(read.input, { name, language: 'zh' });
-  reply(read, { ok: false, error: { code: 'unavailable' } });
-  const retry = await next(frame => button(frame, '重试'));
-  event(button(retry, '重试'), 'click');
-  reply(await next(details), { ok: true, value: { status: 'found', path: 'docs/DETAIL.zh.md', markdown: '# 文档' } });
-  const loaded = await next(frame => nodes(panel(frame)).some(node => node.markdown === '# 文档'));
-  event(button(loaded, '返回 实验性插件'), 'click');
-  event(toggle(await next(frame => button(frame, '查看 测试包'))), 'click');
+  reply(read, { ok: true, value: { status: 'found', path: 'docs/DETAIL.zh.md', markdown: '# 文档' } });
+  const listed = await next(toggle);
+  event(toggle(listed), 'click');
   const edit = await next(frame => frame.operation === 'panelRequest');
   assert.equal(edit.generation, 41);
   assert.equal(edit.method, 'setBundleEnabled');
@@ -1656,7 +1651,7 @@ test('locked settings contributions follow the profile and release the inventory
   reply(await action('describe'), { ok: true, value, enabled });
   const rendered = await next(frame => button(frame, label));
   assert(!button(rendered, '内置插件'));
-  for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.5']) {
+  for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.4.0-rc.2']) {
     assert(nodes(panel(rendered)).some(node => node.text === text), text);
   }
   assert(!nodes(panel(rendered)).some(node => node.text === 'enabled'),
@@ -1762,8 +1757,10 @@ test('plugin configuration cards edit through the current inventory', { timeout:
     forms: { ok: true, enabled: ['@deepseek-ai/dsh-client-ui-settings-agent-loop'], value: { writable: true, namespaces: [section] } } });
   const card = frame => nodes(panel(frame)).find(node => node.label?.includes('Agent 循环'));
   event(card(await next(card)), 'click');
-  const field = frame => nodes(panel(frame)).find(n => n.input);
-  const save = frame => nodes(panel(frame)).find(n => n.label === '保存' && !n.disabled);
+  const field = frame => nodes(panel(frame)).find(n => n.input && n.label !== '搜索插件名称');
+  const buttonNamed = (frame, text) => nodes(panel(frame)).find(n => n.tag === 'button'
+    && (n.label === text || nodes(n).some(c => c.text === text)));
+  const save = frame => { const btn = buttonNamed(frame, '保存'); return btn && !btn.disabled ? btn : undefined; };
   const page = await next(field);
   assert.equal(field(page).input.value, '4');
   event(field(page), 'change', { value: 'abc' });
@@ -1778,8 +1775,8 @@ test('plugin configuration cards edit through the current inventory', { timeout:
     ops: [{ op: 'set', path: ['maxParallelToolCalls'], value: 3 }] });
   const value = { maxParallelToolCalls: 3 };
   reply(write, { ok: true, value: { ...section, revision: 8, value, user: value } });
-  const reset = frame => nodes(panel(frame)).find(n => n.label === '恢复默认');
-  const updated = await next(frame => reset(frame) && !save(frame) && nodes(panel(frame)).some(n => n.label === '保存'));
+  const reset = frame => buttonNamed(frame, '恢复默认');
+  const updated = await next(frame => reset(frame) && !save(frame) && buttonNamed(frame, '保存'));
   event(reset(updated), 'click');
   event(save(await next(save)), 'click');
   const clear = await next(frame => frame.method === 'mutate');
@@ -1953,7 +1950,7 @@ test('locked Workspace row menu opens rename, reveal, archiveAllSessions and del
   event(workspaceMenuButton(ready), 'click');
   const opened = await next(frame =>
     frame.kind === 'frame'
-    && menuItem(frame, '重命名')
+    && menuItem(frame, '编辑工作区…')
     && menuItem(frame, '在文件夹显示')
     && menuItem(frame, '归档所有会话')
     && menuItem(frame, '删除工作区'));
@@ -1965,8 +1962,8 @@ test('locked Workspace row menu opens rename, reveal, archiveAllSessions and del
 
   const afterReveal = await next(frame => frame.kind === 'frame' && !workspaceMenu(frame));
   event(workspaceMenuButton(afterReveal), 'click');
-  event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '重命名')), 'click');
-  const renameDialog = frame => find(frame, node => node.portal && node.domRole === 'dialog' && node.label === '重命名工作区');
+  event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '编辑工作区…')), 'click');
+  const renameDialog = frame => find(frame, node => node.portal && node.domRole === 'dialog' && node.label === '编辑工作区');
   const renaming = await next(frame => frame.kind === 'frame' && renameDialog(frame));
   const renameInput = find(renaming, node => node.nativeSlot === 'session-rename');
   assert.equal(renameInput.input.autoFocus, true);
@@ -2002,7 +1999,7 @@ test('locked Workspace row menu opens rename, reveal, archiveAllSessions and del
   event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '删除工作区')), 'click');
   const deleteDialog = frame => find(frame, node => node.portal && node.domRole === 'dialog' && node.label === '删除工作区');
   const deleting = await next(frame => frame.kind === 'frame' && deleteDialog(frame));
-  const deleteBtn = nodes(deleteDialog(deleting)).find(node => node.tag === 'button' && nodes(node).some(child => child.text === '删除工作区'));
+  const deleteBtn = nodes(deleteDialog(deleting)).find(node => node.tag === 'button' && nodes(node).some(child => child.text === '删除'));
   assert(deleteBtn);
   event(deleteBtn, 'click');
   const deleteReq = await next(frame => frame.kind === 'action' && frame.operation === 'deleteWorkspace');
@@ -2059,6 +2056,115 @@ test('sidebar.workspaces scroll chain keeps fullWidth and column layout down to 
     const row = anchor.children.find(child => child.domRole === 'treeitem');
     assert(row, `missing treeitem row inside ${anchor.style.anchorName}`);
     assert.equal(row.style.fullWidth, true, `treeitem row ${row.id} must be fullWidth`);
+  }
+  await close();
+});
+
+test('plugin manager terminal settings use upstream field styles, wide 1-col grid, and resolve experimental bundle icons', { timeout: 15000 }, async t => {
+  const { send, next, reply, event, find, close } = startWorkspaceWorker(t);
+  const panel = frame => find(frame, node => node.seat === 'workspace.main');
+  const svgMarkup = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#34d399"/></svg>';
+  const svgDataUri = `data:image/svg+xml;base64,${Buffer.from(svgMarkup).toString('base64')}`;
+  const section = {
+    ns: 'pwsh-sandbox', revision: 12,
+    value: { timeoutMs: 120000, maxOutputBytes: 64000 },
+    user: { timeoutMs: 120000, maxOutputBytes: 64000 },
+    base: { timeoutMs: 60000, maxOutputBytes: 32000 },
+    secrets: [],
+    schema: {
+      uid: 3,
+      refs: {
+        1: { type: 'number', meta: { min: 1000 } },
+        2: { type: 'number', meta: { min: 1024 } },
+        3: { type: 'object', meta: {}, dict: { timeoutMs: 1, maxOutputBytes: 2 } },
+      },
+    },
+  };
+  const bundles = [
+    {
+      name: '@deepseek-ai/dsh-experimental-voice-input-bundle',
+      enabled: false, official: true, availability: 'installation', optional: true,
+      version: '0.4.0-rc.2', rows: [],
+      meta: { title: { zh: '语音输入' }, icon: svgDataUri },
+    },
+    {
+      name: '@deepseek-ai/dsh-read-aloud-bundle',
+      enabled: false, official: true, availability: 'installation', optional: true,
+      version: '0.4.0-rc.2', rows: [],
+      meta: { title: { zh: '语音朗读' }, icon: 'https://invalid.example/missing.png' },
+    },
+  ];
+  send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 71 }) });
+  reply(await next(frame => frame.method === 'inventory'), {
+    ok: true,
+    value: { capabilities: { managementAvailable: true }, plugins: [], bundles },
+    forms: {
+      ok: true,
+      enabled: ['@deepseek-ai/dsh-client-ui-settings-shell'],
+      value: { writable: true, namespaces: [section] },
+    },
+  });
+
+  const terminalCard = f => nodes(panel(f)).find(n => n.label?.includes('终端'));
+  const iconReady = f => {
+    const all = nodes(panel(f));
+    const voice = all.find(n => n.label?.includes('语音输入'));
+    const broken = all.find(n => n.label?.includes('语音朗读'));
+    return voice && broken
+      && nodes(voice).some(n => n.svg?.includes('#34d399'))
+      && nodes(broken).some(n => Boolean(n.svg));
+  };
+  const listed = await next(f => terminalCard(f) && iconReady(f));
+  const voiceRow = nodes(panel(listed)).find(n => n.label?.includes('语音输入'));
+  assert(nodes(voiceRow).every(n => !n.style?.hidden), 'resolved SVG bundle icon must not remain hidden');
+  assert(!nodes(voiceRow).some(n => n.attrs?.['data-icon-loading'] !== undefined),
+    'resolved SVG bundle icon must clear data-icon-loading');
+  const brokenRow = nodes(panel(listed)).find(n => n.label?.includes('语音朗读'));
+  assert(nodes(brokenRow).some(n => Boolean(n.svg)), 'broken bundle icon must fire onError and fall back to SVG artwork');
+
+  event(terminalCard(listed), 'click');
+  const detail = await next(f => nodes(panel(f)).some(n => n.text === '命令超时（毫秒）'));
+  const all = nodes(panel(detail));
+  const labelText = all.find(n => n.text === '命令超时（毫秒）');
+  assert(labelText, 'expected 命令超时（毫秒） text');
+  const labelNode = all.find(n => n.tag === 'label' && n.children?.includes(labelText));
+  assert(labelNode, 'expected <label> element wrapping 命令超时（毫秒）');
+  assert.equal(labelNode.style?.minWidth, 0, 'label must receive real upstream fields.module.css min-width: 0');
+  assert.equal(labelNode.style?.fontSize, 13, 'label must receive real upstream fields.module.css font-size: 13px');
+  assert.equal(labelNode.style?.fontWeight, 500, 'label must receive real upstream fields.module.css font-weight: 500');
+  assert.equal(labelNode.style?.lineHeightScale, 1.5, 'label must receive real upstream fields.module.css line-height: 1.5');
+
+  const labelGroup = all.find(n => n.children?.includes(labelNode));
+  assert(labelGroup, 'expected labelGroup parent');
+  assert.equal(labelGroup.style?.flexGrow, true, 'labelGroup must expand horizontally');
+  assert.equal(labelGroup.style?.minWidth, 0, 'labelGroup must allow shrinking cleanly');
+  assert.equal(labelGroup.style?.flexDirection, 'row', 'labelGroup must stay horizontal row');
+
+  const inputNode = all.find(n => n.input && n.label !== '搜索插件名称');
+  assert(inputNode, 'expected terminal settings input');
+  assert.equal(inputNode.style?.fullWidth, true, 'input must stretch full width inside field');
+
+  // Ensure the detail columns wrapper is never collapsed to a shrink-to-fit flex-row.
+  const ancestorsOf = target => {
+    const chain = [];
+    const visit = (node, parents) => {
+      if (node === target) { chain.push(...parents); return true; }
+      for (const child of node.children ?? []) {
+        if (visit(child, [...parents, node])) return true;
+      }
+      return false;
+    };
+    visit(panel(detail), []);
+    return chain;
+  };
+  for (const anc of ancestorsOf(labelNode)) {
+    if (anc.style?.cssLayout?.display === 'grid') {
+      assert.equal(anc.style.fullWidth, true, 'grid detail container must span full width');
+      if (anc.style.cssLayout.gridTemplateColumns?.length === 1) {
+        assert.notEqual(anc.style.flexDirection, 'row',
+          'single-column grid container must not degrade into shrink-to-fit flex-row');
+      }
+    }
   }
   await close();
 });

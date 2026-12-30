@@ -1,8 +1,4 @@
-use std::{
-    cell::RefCell,
-    collections::{HashMap, VecDeque},
-    rc::Rc,
-};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use dshr_css_layout::{
     AvailableLimit, ComputedRect, CssLayoutStyle, DEFAULT_FONT_SIZE, DisplayMode, LayoutNodeInput,
@@ -100,56 +96,55 @@ struct CachedCssContainer {
     child_ids: Vec<u32>,
     intrinsics: Vec<IntrinsicMeasure>,
     last_live: Option<(u32, u32, Vec<(usize, ComputedRect)>)>,
+    last_used: u64,
 }
 
 struct CssLayoutCache {
     entries: HashMap<usize, CachedCssContainer>,
-    order: VecDeque<usize>,
+    clock: u64,
 }
 
 impl CssLayoutCache {
     fn new() -> Self {
         Self {
             entries: HashMap::new(),
-            order: VecDeque::new(),
+            clock: 0,
         }
     }
 
     fn get(&mut self, key: usize) -> Option<&CachedCssContainer> {
-        if self.entries.contains_key(&key) {
-            if self.order.back().copied() != Some(key) {
-                self.order.retain(|k| *k != key);
-                self.order.push_back(key);
-            }
-            return self.entries.get(&key);
-        }
-        None
+        self.clock = self.clock.wrapping_add(1);
+        let stamp = self.clock;
+        let entry = self.entries.get_mut(&key)?;
+        entry.last_used = stamp;
+        Some(entry)
     }
 
-    fn insert(&mut self, key: usize, value: CachedCssContainer) {
-        if !self.entries.contains_key(&key) {
-            if self.entries.len() >= CSS_LAYOUT_CACHE_LIMIT
-                && let Some(evicted) = self.order.pop_front()
-            {
-                self.entries.remove(&evicted);
+    fn insert(&mut self, key: usize, mut value: CachedCssContainer) {
+        self.clock = self.clock.wrapping_add(1);
+        value.last_used = self.clock;
+        if !self.entries.contains_key(&key) && self.entries.len() >= CSS_LAYOUT_CACHE_LIMIT {
+            let evict_count = (CSS_LAYOUT_CACHE_LIMIT / 8).max(1);
+            let mut stamps: Vec<(u64, usize)> = self
+                .entries
+                .iter()
+                .map(|(&k, entry)| (entry.last_used, k))
+                .collect();
+            let nth = evict_count.min(stamps.len()).saturating_sub(1);
+            stamps.select_nth_unstable_by_key(nth, |&(used, _)| used);
+            for &(_, victim) in &stamps[..evict_count.min(stamps.len())] {
+                self.entries.remove(&victim);
             }
-            self.order.push_back(key);
-        } else if self.order.back().copied() != Some(key) {
-            self.order.retain(|k| *k != key);
-            self.order.push_back(key);
         }
         self.entries.insert(key, value);
     }
 
     fn get_mut(&mut self, key: usize) -> Option<&mut CachedCssContainer> {
-        if self.entries.contains_key(&key) {
-            if self.order.back().copied() != Some(key) {
-                self.order.retain(|k| *k != key);
-                self.order.push_back(key);
-            }
-            return self.entries.get_mut(&key);
-        }
-        None
+        self.clock = self.clock.wrapping_add(1);
+        let stamp = self.clock;
+        let entry = self.entries.get_mut(&key)?;
+        entry.last_used = stamp;
+        Some(entry)
     }
 }
 
@@ -166,7 +161,7 @@ fn clear_css_layout_cache() {
     CSS_LAYOUT_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         cache.entries.clear();
-        cache.order.clear();
+        cache.clock = 0;
     });
     CSS_LAYOUT_INTRINSIC_HITS.with(|c| c.set(0));
     CSS_LAYOUT_LIVE_HITS.with(|c| c.set(0));
@@ -516,6 +511,7 @@ impl Element for CssLayoutElement {
                                 child_ids,
                                 intrinsics: measured.clone(),
                                 last_live,
+                                last_used: 0,
                             },
                         );
                     });
@@ -1453,5 +1449,163 @@ mod tests {
             warm.0 >= 600 && warm.1 >= 600,
             "600-row FileDiff second frame must hit cache without LRU thrashing: {warm:?}"
         );
+    }
+
+    #[test]
+    fn flex_row_grid_collapse_button_preserves_full_icon_without_clipping() {
+        let grid_span = |id: u32, tracks: &str, children: Vec<serde_json::Value>| {
+            json!({
+                "id": id,
+                "tag": "span",
+                "events": [],
+                "style": {
+                    "displayMode": "grid",
+                    "gridTemplateColumnsRaw": tracks,
+                    "flexDirection": "column",
+                    "clip": true,
+                    "cssLayout": {
+                        "tag": "span",
+                        "display": "grid",
+                        "overflowX": "hidden",
+                        "overflowY": "hidden",
+                        "flexDirection": "column",
+                        "gridTemplateColumns": tracks
+                    }
+                },
+                "children": children
+            })
+        };
+        let glyph_inner = json!({
+            "id": 12,
+            "tag": "span",
+            "events": [],
+            "style": {
+                "displayMode": "flex",
+                "flexDirection": "row",
+                "alignItems": "center",
+                "minWidth": 0.0,
+                "paddingLeft": 6.0,
+                "paddingRight": 6.0,
+                "cssLayout": {
+                    "tag": "span",
+                    "display": "flex",
+                    "flexDirection": "row",
+                    "alignItems": "center",
+                    "minWidth": { "kind": "px", "value": 0.0 },
+                    "padding": {
+                        "top": { "kind": "px", "value": 0.0 },
+                        "right": { "kind": "px", "value": 6.0 },
+                        "bottom": { "kind": "px", "value": 0.0 },
+                        "left": { "kind": "px", "value": 6.0 }
+                    }
+                }
+            },
+            "children": [{
+                "id": 13,
+                "tag": "div",
+                "events": [],
+                "style": { "flexNone": true, "width": 16.0, "height": 16.0 },
+                "children": []
+            }]
+        });
+        let flex_inner = |id: u32, child_id: u32, width: f32| {
+            json!({
+                "id": id,
+                "tag": "span",
+                "events": [],
+                "style": {
+                    "displayMode": "flex",
+                    "flexDirection": "row",
+                    "minWidth": 0.0,
+                    "cssLayout": {
+                        "tag": "span",
+                        "display": "flex",
+                        "flexDirection": "row",
+                        "minWidth": { "kind": "px", "value": 0.0 }
+                    }
+                },
+                "children": [{
+                    "id": child_id,
+                    "tag": "div",
+                    "events": [],
+                    "style": { "flexNone": true, "width": width, "height": 16.0 },
+                    "children": []
+                }]
+            })
+        };
+        let button_style = json!({
+            "flexDirection": "row",
+            "flexNone": true,
+            "alignItems": "center",
+            "justifyContent": "center",
+            "height": 28.0,
+            "padding": [0.0]
+        });
+        let button_a = json!({
+            "id": 10,
+            "tag": "button",
+            "events": [],
+            "style": button_style,
+            "children": [
+                grid_span(11, "1fr", vec![glyph_inner]),
+                grid_span(14, "0fr", vec![]),
+                grid_span(15, "0fr", vec![flex_inner(16, 17, 32.0)])
+            ]
+        });
+        let button_b = json!({
+            "id": 20,
+            "tag": "button",
+            "events": [],
+            "style": button_style,
+            "children": [
+                grid_span(21, "0fr", vec![flex_inner(22, 23, 16.0)]),
+                grid_span(24, "1fr", vec![{
+                    json!({
+                        "id": 25,
+                        "tag": "div",
+                        "events": [],
+                        "style": { "flexNone": true, "width": 48.0, "height": 16.0 },
+                        "children": []
+                    })
+                }])
+            ]
+        });
+        let tree: Node = serde_json::from_value(json!({
+            "id": 1,
+            "tag": "div",
+            "events": [],
+            "style": {
+                "flexDirection": "row",
+                "fullWidth": true,
+                "alignItems": "center",
+                "justifyContent": "flex-start"
+            },
+            "children": [button_a, button_b]
+        }))
+        .unwrap();
+
+        run_in_hidden_window(tree, 400.0, 100.0, &[10, 11, 13, 14, 15, 20, 21, 24], |m| {
+            // Case A: 1fr glyph visible + empty and non-empty 0fr collapsed siblings
+            assert_close(m[&10].size.width, 28.0, "buttonA.width");
+            assert_close(m[&11].size.width, 28.0, "glyphA.width");
+            assert_close(m[&14].size.width, 0.0, "emptyCollapsedA.width");
+            assert_close(m[&15].size.width, 0.0, "nonEmptyCollapsedA.width");
+            assert_close(m[&13].size.width, 16.0, "iconA.width");
+            assert_close(
+                m[&13].origin.x,
+                f32::from(m[&10].origin.x) + 6.0,
+                "iconA.origin.x",
+            );
+            assert!(
+                m[&13].right() <= m[&11].right() + px(0.5),
+                "iconA ({:?}) must not be clipped by glyphA ({:?})",
+                m[&13],
+                m[&11]
+            );
+            // Case B: flipped collapse (0fr glyph + 1fr 48px visible sibling)
+            assert_close(m[&21].size.width, 0.0, "glyphB.width");
+            assert_close(m[&24].size.width, 48.0, "visibleB.width");
+            assert_close(m[&20].size.width, 48.0, "buttonB.width");
+        });
     }
 }

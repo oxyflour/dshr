@@ -21,7 +21,7 @@ export function registerSessionHeaderMenu(host, locale, triggerLabel, workspaceI
   const libraries = host.load({
     'context-menu': '0e2fbd7c43cd78f0af520c5f06f576b57ee1b2a8f9fd2f082035f38ee6ebbd1b',
     export: { name: '@deepseek-ai/dsh-session-log-export',
-      digest: 'ad038923eaf42394344c4db02c24c63a9fd51ef22bdfd1c248993449d11a2698' },
+      digest: 'db7e0be0b8e1318e43353c55248c5d2b242a6f60c52abaf3ca5034061a12df5e' },
   }, {
     services: { '@deepseek-ai/dsh-client-store': {
       createSnapshotStore,

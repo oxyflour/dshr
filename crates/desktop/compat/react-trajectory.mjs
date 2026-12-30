@@ -124,7 +124,7 @@ export function createTrajectoryClient(host, archive) {
       toolbarLabels: { codeLabel: label }, wrap: stringWrapping?.getDefault() });
   }
   const plugin = host.load({
-    trajectory: 'ca8767597bcb3ea627ff39b9e733f16c02d19a90fc3dfd27dbb23e20e1ca2219',
+    trajectory: 'bb1250a111a6e4acfe605c234c58c5da2c839bd917b6c4387ea312625113038d',
   }, { services: {
     'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
     '@tanstack/react-virtual': { useVirtualizer: virtualizerFromFrontend(host) },

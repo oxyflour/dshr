@@ -1,4 +1,4 @@
-import directory from './client-registry-0.3.json' with { type: 'json' };
+import directory from './client-registry-0.4.json' with { type: 'json' };
 
 const ui = '@deepseek-ai/dsh-client-ui-';
 const byName = new Map(directory.map(row => [row.name, row]));
@@ -35,6 +35,8 @@ export function workspaceClients(snapshot) {
 export function inputClients(allowed, rows = directory) {
   const active = allowed && new Set(allowed);
   return rows.filter(row => (!active || active.has(row.name)) &&
-    (row.services.includes('inputTriggers') ||
+    (row.name === '@deepseek-ai/dsh-client-input-trigger' ||
+      row.name === '@deepseek-ai/dsh-client-commands' ||
+      row.services.includes('inputTriggers') ||
       row.slots.some(slot => /^conversation\.(input\.(overlay|model(\.options|\.pane)?|permission)|hero\.agentPreset)$/.test(slot))));
 }

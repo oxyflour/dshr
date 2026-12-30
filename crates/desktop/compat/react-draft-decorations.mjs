@@ -1,6 +1,6 @@
 const noop = () => {};
 
-export function draftDecorations(host, input, view) {
+export function draftDecorations(host, input, view, chipClasses = {}) {
   const { jsx } = host;
   const ctx = {
     effect(callback) {
@@ -51,7 +51,20 @@ export function draftDecorations(host, input, view) {
       .map((node, index) => {
         const id = items[index].id;
         const input = { dispatchCommand: () => host.invoke(view, 'composer', 'removeDraftQuote', { id }) };
-        return jsx('div', { 'data-dshr-seat': 'draft-reference-' + id, children: node.decorate(input) }, id);
+        const raw = node.decorate(input);
+        const content = raw && typeof raw === 'object' && !('$$typeof' in raw) && 'reference' in raw
+          ? jsx('span', {
+            className: [chipClasses.chip, raw.invalid && chipClasses.invalid].filter(Boolean).join(' ') || undefined,
+            title: raw.label,
+            children: [
+              raw.appearance === undefined
+                ? jsx('span', { className: chipClasses.marker, 'aria-hidden': true, children: '@' }, 'marker')
+                : jsx(host.primitives.ReferenceIconRegular, { kind: raw.appearance, size: 14, className: chipClasses.icon }, 'icon'),
+              jsx('span', { className: chipClasses.label, children: raw.label }, 'label'),
+            ],
+          })
+          : raw;
+        return jsx('div', { 'data-dshr-seat': 'draft-reference-' + id, children: content }, id);
       }));
     return decorations;
   };

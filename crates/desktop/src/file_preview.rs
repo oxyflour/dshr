@@ -48,6 +48,12 @@ impl FilePreview {
             .find(|format| ext.eq_ignore_ascii_case(format))
     }
 
+    pub(super) fn is_markdown(&self) -> bool {
+        self.path
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"))
+    }
+
     pub(super) fn session_resource(address: &str, session_id: &str) -> Option<Self> {
         let (owner, path) = address
             .strip_prefix("dsh-resource://file/session/")?

@@ -18,7 +18,7 @@ export function registerSubmittedPlans(host, locale) {
     }
     return jsx(tag, props, key);
   }
-  host.load({ plan: 'a3b7d149f8f2cfe2fe7a8325295353315d5f1c63e42e64466980fcb5b06b1ef8' }, {
+  host.load({ plan: '3ce4e55b08258dd83833b74b060c247d70b3884ea69665733fbaa142202e50cd' }, {
     services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render } },
   }).get('plan').apply({
     slots, locale, remote: {},

@@ -18,12 +18,12 @@ const commands = 16;
 export function createUserTextClient(host, archive, goal) {
   const { jsx } = host;
   const packages = host.load({
-    reference: 'f708a14cb6fb5b6d857fe6a8012e385b36d25f186ac221a92f7892565b3563b9',
-    'secret-mask': '42fc164f2a4bc93cfbe1ae57d5f48d57350845e7f2c6b79d579a663c6edef95a',
+    reference: '2555309cc7cbdca84b760694edbbe06033799f023d1a6347510e73971d539690',
+    'secret-mask': '60ec6a36e368b2e6728b050501549b75a7a6467c4a500be590a6fcbae55a6487',
     skill: skillClientDigest,
     quotes: {
       name: '@deepseek-ai/dsh-message-quotes',
-      digest: '5b6371351989a579bba2095b39ef34ccc4cdb8519c9e8e08a64c9e4ac8f8df12',
+      digest: '1f6f40c0a1573d92467995649e7cf64430103c494ecfe1d5834ae5b5ba0bb8af',
     },
   });
   const registries = new Map();
@@ -34,7 +34,12 @@ export function createUserTextClient(host, archive, goal) {
     const slots = createSlots([textNodes]);
     const { ctx, locale } = registerConversationClient(host, slots, archive);
     // No live JS projection is retained. The Client falls back to the Rust session list.
-    ctx.sessions.binding = () => undefined;
+    ctx.sessions.binding = () => ({
+      session: {
+        projections: { faceOf: () => ({ getSnapshot: () => undefined }) },
+        executionWorkingDirectory: () => view.workspace,
+      },
+    });
     ctx.sessions.list = { getSnapshot() {
       const view = host.current;
       return { projectionsBySession: {}, byId: view ? { [view.session]: { cwd: view.workspace } } : {} };
@@ -46,7 +51,8 @@ export function createUserTextClient(host, archive, goal) {
     ctx.inputTriggers = { registerSource: noop };
     if (flags & references) {
       ctx.remote = { workspaceFiles: {
-        async stat(session, path, signal) {
+        async stat(session, location, signal) {
+          const path = typeof location === 'string' ? location : location?.path;
           const missing = { ok: false, error: { code: 'workspace-file/not-found' } };
           if (session !== view.session || host.current !== view) return missing;
           return await host.invokeRequest(view, 'tools', 'referenceStat', { path }, { signal }) ?? missing;

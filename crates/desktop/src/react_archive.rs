@@ -66,7 +66,7 @@ impl Archive<'static> {
         let size = file.metadata()?.len();
         static CURRENT: OnceLock<Index> = OnceLock::new();
         let index = CURRENT.get_or_init(|| {
-            serde_json::from_str(include_str!("../compat/desktop-index-0.3.json"))
+            serde_json::from_str(include_str!("../compat/desktop-index-0.4.json"))
                 .expect("verified 0.3 Desktop index")
         });
         if size != index.size {
@@ -126,14 +126,14 @@ mod tests {
     #[test]
     fn current_index_covers_client_entries_without_web_frontend() {
         let current: Index =
-            serde_json::from_str(include_str!("../compat/desktop-index-0.3.json")).unwrap();
+            serde_json::from_str(include_str!("../compat/desktop-index-0.4.json")).unwrap();
         assert_eq!(
             current
                 .files
                 .keys()
                 .filter(|p| p.ends_with("/lib/client.js"))
                 .count(),
-            111
+            114
         );
         assert!(
             !current
@@ -144,10 +144,10 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the staged 0.3 Windows Desktop"]
+    #[ignore = "requires the staged 0.4 Windows Desktop"]
     fn installed_renderer_verifies_every_entry_from_one_archive() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/debug/dsh-0.3.0-rc.5/resources/app.asar");
+            .join("../../target/debug/dsh-0.4.0-rc.2/resources/app.asar");
         let mut archive = Archive::open(&path).unwrap();
         let files = &archive.index.files;
         assert_eq!(

@@ -28,8 +28,8 @@ export function registerSubagentCatalog(host, locale, notify, sessionPanel) {
     isTrigger: props => props['aria-haspopup'] === 'dialog' && props['aria-expanded'] !== undefined, useTriggerDisabled: () => !React.useContext(canOpen) });
 
   const packages = host.load({
-    subagent: 'da851bb2079f5a107c4c60f16d0c35e5fbde890cdef6290c8325f8e3b9c26417',
-    'agent-team': '39a42b1f7fe2b9174b66b1f53875001787ccfdb8f79e7a30cf05a976ceefeb3f',
+    subagent: 'd45ae180d851c707a376b202b01f0978059c4e1316c2157acbbf105c97c7f14f',
+    'agent-team': 'aee0794c46c122a95911db539cb1869c9726eab0346a0896eac82c30f9407ee3',
   }, { services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: menu.render, jsxs: menu.render } },
     components: { MenuSurface: menu.MenuSurface } });
   for (const original of packages.values()) context.plugin(original);

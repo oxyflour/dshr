@@ -165,7 +165,7 @@ const wrongDir = join(scratch, 'wrong-install');
 manifest(join(wrongDir, 'node_modules/@deepseek-ai/dsh'), { name: '@deepseek-ai/dsh', version: '0.0.1' });
 const wrongResult = call('rust', 'headless', [], wrongDir);
 assert.notEqual(wrongResult.status, 0);
-assert.match(wrongResult.stderr, /0\.0\.1, expected locked version 0\.3\.0-rc\.5/);
+assert.match(wrongResult.stderr, /0\.0\.1, expected locked version 0\.4\.0-rc\.2/);
 
 const runtimeDir = profile('runtime', [base, headless]);
 write(join(runtimeDir, 'runtime.yml'), `

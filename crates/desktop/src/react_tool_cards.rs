@@ -564,6 +564,7 @@ struct DocumentPreview {
     absolute: PathBuf,
     cancel: Cancellation,
     card: Option<Card>,
+    native_markdown: Option<Entity<super::native_markdown_view::NativeMarkdownView>>,
     images: Vec<PreviewImage>,
     pages: document_pages::Cache,
     panel: FloatingPanel,
@@ -603,7 +604,7 @@ impl ImageDragSource {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DocumentGeometry {
     id: u32,
@@ -615,6 +616,38 @@ struct DocumentGeometry {
     top: f32,
     height: f32,
     viewport_height: f32,
+}
+
+fn should_send_document_geometry(
+    prev: Option<DocumentGeometry>,
+    next: DocumentGeometry,
+    zoom_scroll: bool,
+) -> bool {
+    let Some(prev) = prev else {
+        return true;
+    };
+    if prev == next {
+        return false;
+    }
+    if zoom_scroll
+        || prev.id != next.id
+        || (next.x - prev.x).abs() > 0.5
+        || (next.y - prev.y).abs() > 0.5
+        || (next.width - prev.width).abs() > 0.5
+        || (next.height - prev.height).abs() > 0.5
+        || (next.viewport - prev.viewport).abs() > 0.5
+        || (next.viewport_height - prev.viewport_height).abs() > 0.5
+    {
+        return true;
+    }
+    let dx = (next.left - prev.left).abs();
+    let dy = (next.top - prev.top).abs();
+    if dx >= 64.0 || dy >= 64.0 {
+        return true;
+    }
+    let near_edge =
+        next.top <= 400.0 || (next.height - (next.top + next.viewport_height)) <= 600.0;
+    near_edge && dy >= 24.0
 }
 
 impl Drop for DocumentPreview {
@@ -1476,7 +1509,11 @@ impl Conversation {
                 || latest_position.is_some()
                 || client.feedback_pending.is_some()
                 || client.dock.pending.is_some()
-                || client.dock.file.is_some()
+                || client
+                    .dock
+                    .file
+                    .as_ref()
+                    .is_some_and(|preview| preview.native_markdown.is_none())
                 || client.dock.deferred_preview.is_some()
                 || client.review.is_some());
         if client.scope.is_some()
@@ -3226,7 +3263,8 @@ impl Conversation {
             return;
         };
         file.line = line;
-        if docked {
+        let is_native_md = docked && file.is_markdown();
+        if docked && !is_native_md {
             // Finalize client.scope and client.client.serial before storing dock.pending
             // so blank/cold sessions do not increment serial and wipe pending immediately.
             self.sync_tool_cards(cx);
@@ -3257,7 +3295,12 @@ impl Conversation {
         if let Some((_, previous)) = pending.replace((ticket, cancel)) {
             previous.cancel();
         }
-        self.sync_tool_cards(cx);
+        if is_native_md {
+            cx.notify();
+        } else {
+            self.sync_tool_cards(cx);
+            cx.notify();
+        }
         cx.spawn(async move |owner, cx| {
             let result = task.await;
             let _ = owner.update(cx, |this, cx| {
@@ -3331,6 +3374,55 @@ impl Conversation {
         if file.line != line || (target != scope.0.join(&file.path) && target != absolute) {
             return false;
         }
+        if docked
+            && file.is_markdown()
+            && let Ok(home) = self.data_home.as_ref().cloned()
+        {
+            let cancel = Cancellation::default();
+            let resources = Some(SessionResourceTarget::from_scope(
+                cx.weak_entity(),
+                scope.clone(),
+            ));
+            let font_size = f32::from(self.ui_preferences.conversation_font_size);
+            let view = cx.new(|cx| {
+                super::native_markdown_view::NativeMarkdownView::new(
+                    home,
+                    scope.clone(),
+                    file.clone(),
+                    absolute.clone(),
+                    version,
+                    resources,
+                    font_size,
+                    cancel.clone(),
+                    cx,
+                )
+            });
+            self.hide_docked_file();
+            self.child_panel = None;
+            self.embedded_sidebar.update(cx, |view, _| view.hide(false));
+            let client = &mut self.react_tool_cards;
+            client.dock.tabs.retain(|tab| tab.path != file.path);
+            client.dock.tabs.push(file.clone());
+            client.dock.file = Some(DocumentPreview {
+                id,
+                file,
+                absolute,
+                cancel,
+                focus: cx.focus_handle(),
+                focus_pending: Rc::new(Cell::new(true)),
+                card: None,
+                native_markdown: Some(view),
+                images: Vec::new(),
+                pages: Default::default(),
+                panel: FloatingPanel::default(),
+                scroll: ScrollHandle::new(),
+                scroll_geometry: Rc::default(),
+                line_bounds: PopupAnchor::default(),
+                line_located: Rc::default(),
+            });
+            cx.notify();
+            return true;
+        }
         let client = &mut self.react_tool_cards;
         if client.client.worker.is_none() {
             client.dock.deferred_preview = Some(review::DeferredPreview {
@@ -3371,6 +3463,7 @@ impl Conversation {
             focus: cx.focus_handle(),
             focus_pending: Rc::new(Cell::new(true)),
             card: None,
+            native_markdown: None,
             images: Vec::new(),
             pages: Default::default(),
             panel: FloatingPanel::default(),
@@ -3892,6 +3985,7 @@ impl Conversation {
             let serial = self.react_tool_cards.client.serial;
             let geometry = preview.scroll_geometry.clone();
             let id = body.id;
+            let is_zoom_scroll = body.zoom_scroll;
             panel.child(
                 canvas(
                     |_, _, _| (),
@@ -3913,7 +4007,7 @@ impl Conversation {
                             viewport: viewport.size.width.into(),
                             viewport_height: viewport.size.height.into(),
                         };
-                        if geometry.get() != Some(measured)
+                        if should_send_document_geometry(geometry.get(), measured, is_zoom_scroll)
                             && let Some(worker) = &worker
                         {
                             let mut message = json!(measured);
@@ -5542,4 +5636,82 @@ fn render_node_with_live(
         }),
     };
     surface.render_on(node, owner, cx)
+}
+
+#[cfg(test)]
+mod document_geometry_tests {
+    use super::*;
+
+    fn geom(top: f32, height: f32, viewport_height: f32) -> DocumentGeometry {
+        DocumentGeometry {
+            id: 13,
+            x: 700.0,
+            y: 80.0,
+            left: 0.0,
+            width: 520.0,
+            viewport: 520.0,
+            top,
+            height,
+            viewport_height,
+        }
+    }
+
+    #[test]
+    fn should_send_document_geometry_coalesces_mid_document_scroll() {
+        let initial = geom(800.0, 4000.0, 700.0);
+        assert!(should_send_document_geometry(None, initial, false));
+        assert!(!should_send_document_geometry(Some(initial), initial, false));
+        // Small mid-document scroll is coalesced.
+        assert!(!should_send_document_geometry(
+            Some(initial),
+            geom(832.0, 4000.0, 700.0),
+            false
+        ));
+        // Large mid-document scroll (>= 64px) sends.
+        assert!(should_send_document_geometry(
+            Some(initial),
+            geom(864.0, 4000.0, 700.0),
+            false
+        ));
+        // Zoom scroll always sends even for tiny deltas.
+        assert!(should_send_document_geometry(
+            Some(initial),
+            geom(802.0, 4000.0, 700.0),
+            true
+        ));
+        // Viewport resize or extent change always sends.
+        assert!(should_send_document_geometry(
+            Some(initial),
+            geom(800.0, 4002.0, 700.0),
+            false
+        ));
+        assert!(should_send_document_geometry(
+            Some(initial),
+            geom(800.0, 4000.0, 702.0),
+            false
+        ));
+        // Near pagination edge sends on >= 24px delta, coalesces < 24px.
+        let top_edge = geom(100.0, 4000.0, 700.0);
+        assert!(!should_send_document_geometry(
+            Some(top_edge),
+            geom(120.0, 4000.0, 700.0),
+            false
+        ));
+        assert!(should_send_document_geometry(
+            Some(top_edge),
+            geom(124.0, 4000.0, 700.0),
+            false
+        ));
+        let bottom_edge = geom(2900.0, 4000.0, 700.0);
+        assert!(!should_send_document_geometry(
+            Some(bottom_edge),
+            geom(2920.0, 4000.0, 700.0),
+            false
+        ));
+        assert!(should_send_document_geometry(
+            Some(bottom_edge),
+            geom(2924.0, 4000.0, 700.0),
+            false
+        ));
+    }
 }

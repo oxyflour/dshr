@@ -339,7 +339,8 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     reset() { active = null; resetObservers(); },
     windowActivation(active) {
       if (!active && current()) delete current().pointerCapture;
-      for (const listener of [...(listeners.get(active ? 'focus' : 'blur') ?? [])]) listener();
+      const event = { target: document, currentTarget: document };
+      for (const listener of [...(listeners.get(active ? 'focus' : 'blur') ?? [])]) listener(event);
     },
     outside() {
       const view = current();

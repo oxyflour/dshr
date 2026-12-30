@@ -69,11 +69,13 @@ export function createFileMenu(host, slots) {
   } } } };
   const remote = {
     workspaceFiles: {
-      stat(sessionId, path) {
+      stat(sessionId, location) {
+        const path = typeof location === 'string' ? location : location?.path;
         if (sessionId !== host.current?.session || path !== active?.target.path) return Promise.resolve(failed);
         return active.stat ??= current('stat');
       },
-      async readBytes(sessionId, path) {
+      async readBytes(sessionId, location) {
+        const path = typeof location === 'string' ? location : location?.path;
         if (sessionId !== host.current?.session || path !== active?.target.path) return failed;
         const result = await current(copyWorkspaceImage() ? 'readClipboardImage' : 'read');
         return result.ok ? { ok: true, value: { data: Buffer.from(result.value, 'base64') } } : result;
@@ -158,7 +160,7 @@ export function createFileMenu(host, slots) {
   return {
     contextMenus, globals, remote, sidebarRight, Portal, show, clear, dismiss,
     install(ctx) {
-      host.load({ 'file-actions': 'eca54b3f63b556c8bfdeafa4c55ff5fffb4f3e440cc127759311be4fffda1e12' },
+      host.load({ 'file-actions': '59ec1602168a17d05a7c10c5716e19700a353298dc847f0a84bac49746fb9c69' },
         { globals, windowGlobals }).get('file-actions').apply(ctx);
     },
     useFor(view, card) {

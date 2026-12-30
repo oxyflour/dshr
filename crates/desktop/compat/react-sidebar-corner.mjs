@@ -18,7 +18,7 @@ export function registerSidebarCorner(host, archive, locale) {
   }
 
   const libraries = host.load({
-    'sidebar-right': 'f048022e197f6b8e4193dc6876547bc45fb9afadb06dbbdaacb34853661d97cc',
+    'sidebar-right': '1e1ae80578cf6ebd83818ae4213bde1fbd943546aeb99c9b0c7118cd5d1f8a69',
   }, {
     components: {
       Button,

@@ -22,7 +22,7 @@ const debugDir = resolve(root, 'target/debug');
 const dshrExeSrc = resolve(debugDir, 'dshr.exe');
 const dshResSrc = process.env.DSHR_DESKTOP_DSH
   ? resolve(dirname(process.env.DSHR_DESKTOP_DSH), 'resources')
-  : 'C:/Projects/dshr-codex/target/debug/dsh-0.3.0-rc.5/resources';
+  : 'C:/Projects/dshr-codex/target/debug/dsh-0.4.0-rc.2/resources';
 
 assert.ok(existsSync(dshrExeSrc), `Missing ${dshrExeSrc}`);
 assert.ok(existsSync(resolve(debugDir, 'libnode.dll')), 'Missing libnode.dll');

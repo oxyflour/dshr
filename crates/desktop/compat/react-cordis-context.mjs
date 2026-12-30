@@ -13,7 +13,11 @@ export class Context {
     this.#events = events;
   }
 
-  get(name) { return this.#services.get(name); }
+  get(name) {
+    if (this.#services.has(name)) return this.#services.get(name);
+    if (name === 'timer') return this.#services.get('std:timer');
+    if (name === 'std:timer') return this.#services.get('timer');
+  }
 
   inject(names, ready) {
     return injectServices(this, names, ready);
@@ -37,9 +41,17 @@ export class Context {
 
   provide(name, service) {
     if (this.#services.has(name)) throw new Error(`Cordis service ${name} already exists`);
+    const isStdTimer = name === 'std:timer';
+    if (isStdTimer) this.std = { ...(this.std ?? {}), timer: service };
     return this.effect(() => {
       this.#services.set(name, service);
-      return () => this.#services.delete(name);
+      return () => {
+        this.#services.delete(name);
+        if (isStdTimer && this.std?.timer === service) {
+          const { timer: _removed, ...rest } = this.std;
+          this.std = rest;
+        }
+      };
     });
   }
 

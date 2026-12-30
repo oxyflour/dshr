@@ -44,7 +44,7 @@ function relativeTime(time, now) {
 
 export function createWorkspaceClient(host, archive) {
   const { jsx } = host;
-  const locale = createLocale({ fallback: { close: '关闭', cancel: '取消' } });
+  const locale = createLocale({ fallback: { close: '关闭', cancel: '取消', delete: '删除' } });
   const shortcutReference = registerShortcutReference(host, locale);
   const slots = createSlots([sidebarSeat, rowActions, 'contextMenu.icon', 'sidebar.right.tab.files.actions', overlay, toastSlot,
     composerWorkspaceSeat, `${composerWorkspaceSeat}.directoryFlow`, 'sidebar.workspaces.directoryFlow', 'workspace.picker.directoryFlow']);
@@ -56,11 +56,17 @@ export function createWorkspaceClient(host, archive) {
     const view = host.current;
     if (view) host.invoke(view, 'workspace', 'action', { operation, ...fields });
   };
-  const search = async (query, signal) => {
+  async function* search(params, signal) {
+    const query = typeof params === 'string' ? params : (params?.query ?? '');
     const result = await host.invokeRequest(host.current, 'workspace', 'search', { query }, { signal });
-    if (result?.ok) return { items: result.items, hasMore: result.hasMore };
-    throw new Error(signal.aborted ? 'Workspace search cancelled' : 'Workspace search unavailable');
-  };
+    if (signal?.aborted) return;
+    if (result?.ok) {
+      yield { type: 'matches', items: result.items ?? [] };
+      yield { type: 'done', available: true, complete: true, hasMore: Boolean(result.hasMore) };
+      return;
+    }
+    yield { type: 'done', available: false, complete: true, hasMore: false };
+  }
   const permits = (id, action) => {
     const view = host.current?.state.getSnapshot();
     if (!view?.canNavigate) return false;
@@ -85,6 +91,9 @@ export function createWorkspaceClient(host, archive) {
   };
   const workspacesService = {
     list: workspaces,
+    environments: createSnapshotStore([]),
+    unavailableDirectories: createSnapshotStore(new Set()),
+    checkResources: noop,
     create: async ({ path }) => workspaces.getSnapshot().items.find(item => item.path === path) ?? { workspaceId: path },
     rename: async (id, title) => workspaceMutation('renameWorkspace', { id, title }),
     delete: async id => workspaceMutation('deleteWorkspace', { id }),
@@ -164,7 +173,7 @@ export function createWorkspaceClient(host, archive) {
     return jsx(tag, props, key);
   }
   const libraries = host.load({
-    workspace: 'b8a77e44b833d2d5893201fdef8ffb3b210eb227032f72b946c3fd86eb466227',
+    workspace: 'c249ec61f269e4434ff8c8c07ac42847eee9713354525cba2b11409e927ccbc9',
   }, {
     globals: { Error },
     services: {
@@ -243,6 +252,8 @@ export function createWorkspaceClient(host, archive) {
   const t = locale.bind(entry.descriptor.locale);
   const renameForm = slots.get(overlay, 'workspace.session-rename');
   const archiveForm = slots.get(overlay, 'workspace.session-archive');
+  const editProjectForm = slots.get(overlay, 'workspace.edit-project');
+  const editProjectInjected = editProjectForm?.descriptor.inject();
   const rowToast = slots.get(overlay, 'workspace.row-toast');
   const rowToastService = rowToast.descriptor.inject();
   const quota = registerQuotaNotice(host, locale);
@@ -425,6 +436,9 @@ export function createWorkspaceClient(host, archive) {
         useSessionStatus: select => select(statuses),
         useStore: viewStore.useStore, actions: view.actions,
         useSessionAccess, useWorkspaceAccess, useHostInfo: select => select(hostInfo),
+        useHeaderActionCount: select => select(0),
+        useSearchRetryMs: select => select(undefined),
+        useSearchRetryMaxMs: select => select(undefined),
         useWorkspaceActionRequest: select => selectStore(services.hooks.workspaceActionRequest, select),
         useWorkspaceShortcuts: select => selectStore(services.hooks.workspaceShortcuts, select),
         useShortcuts: select => selectStore(shortcutReference.catalog, select), useDirectoryFlow: select => select(snapshot.canNavigate),
@@ -497,6 +511,14 @@ export function createWorkspaceClient(host, archive) {
       !hasHeader && schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
       activeNotice && jsx(WorkspaceNotice, { view, notice: activeNotice, native: Boolean(notice) }, noticeKey), jsx(quota.QuotaNotice, {}, 'quota-notice'),
       !snapshot.hideShortcuts && guard('shortcut.reference', snapshot.selected, shortcutReference.render()),
+      editProjectForm && editProjectInjected && jsx(editProjectForm.component, {
+        ...editProjectInjected,
+        ...bindClientHooks(editProjectInjected.hooks),
+        useWorkspaces: select => selectStore(workspaces, select),
+        useRemoteAccess: () => false,
+        renderSlot: () => null,
+        t,
+      }, 'edit-project'),
       dialog && guard('workspace.dialog', dialog.ticket, jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`))] });
   }
 

@@ -1914,7 +1914,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     let exe = crate::compatibility_host::desktop_installation()?;
                     let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
                     let manifest_json: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
-                    assert_eq!(manifest_json["version"], "0.3.0-rc.5");
+                    assert_eq!(manifest_json["version"], "0.4.0-rc.2");
                     let control = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
                         node.handles("click") && !node.disabled && node.label.as_deref() == Some(label))
                         .map(|node| (node.id, node.selected));
@@ -1984,7 +1984,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         }
                         window.update(cx, |this, _, _| {
                             let panel = seat(this, SEAT).unwrap();
-                            for expected in ["0.3.0-rc.5", "版本与更新", "数据管理", "会话偏好"] {
+                            for expected in ["0.4.0-rc.2", "版本与更新", "数据管理", "会话偏好"] {
                                 assert!(panel.find(|node| node.text.as_deref().is_some_and(|text| text.contains(expected))).is_some(), "{expected}");
                             }
                             assert!(find_group(this, "内置插件").is_none());
@@ -2385,4 +2385,253 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
         }).detach();
     });
     outcome.recv().map_err(io::Error::other)?
+}
+
+#[test]
+#[ignore = "uses a locked Desktop installation and hidden GPUI window"]
+fn installed_session_panel_toggle_hides_and_shows_visible_panel() -> io::Result<()> {
+    use dshr_session_log::{Encoding, V4SessionWriter};
+
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    fs::create_dir_all(&workspace)?;
+    let store = InteractiveSessions::open(&home.join("sessions"))?;
+    let id = "session-panel-toggle";
+    let header = json!({
+        "type": "session", "version": 4, "id": id, "cwd": workspace,
+        "createdAt": 1, "isSeeded": false, "delegationDepth": 0
+    });
+    drop(V4SessionWriter::create(
+        &home.join("sessions"),
+        Encoding::Zstandard,
+        &header,
+        &[
+            json!({"seq":0,"time":1,"type":"turn/start","data":{"turn":1}}),
+            json!({"seq":1,"time":2,"type":"step/start","data":{"turn":1,"step":1}}),
+            json!({"seq":2,"time":3,"type":"assistant/message","surfaceOp":"append","data":{"turn":1,"step":1,"stream":[],
+            "message":{"role":"assistant","id":"reply","source":{"kind":"model","provider":"scripted","model":"fixture"},
+            "content":[{"type":"text","text":"Ready"}]}}}),
+            json!({"seq":3,"time":4,"type":"step/end","data":{"turn":1,"step":1}}),
+            json!({"seq":4,"time":5,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+        ],
+    )?);
+    let history = store.history(&workspace, id)?;
+    let sessions = store.list()?;
+    let (send, result) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            CodeHighlights::install(app);
+            let bounds = Bounds::new(point(px(24.), px(24.)), size(px(1600.), px(900.)));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |window, app| {
+                        app.new(|cx| {
+                            let mut view =
+                                Conversation::with_location(Ok(home), Ok(workspace.clone()), cx);
+                            view.main_window = Some(window.window_handle());
+                            view.sessions = sessions;
+                            view.restore(workspace, id.into(), history, cx);
+                            view
+                        })
+                    },
+                )
+                .unwrap();
+            let resize = window
+                .update(app, |_, window, _| hidden_window_size(window, bounds.size))
+                .unwrap();
+            let handle: AnyWindowHandle = window.into();
+            app.spawn(async move |cx| {
+                let checked = async {
+                    resize()?;
+                    let vp_w = window
+                        .update(cx, |_, window, _| window.viewport_size().width)
+                        .unwrap();
+                    fn find_toggle(this: &Conversation) -> Option<&Node> {
+                        seat(this, "conversation.session.header")?.find(|node| {
+                            node.handles("click")
+                                && node
+                                    .title
+                                    .as_deref()
+                                    .is_some_and(|t| t.contains("会话面板"))
+                        })
+                    }
+                    wait_for_main_window(window, cx, "session panel toggle ready", |this, _| {
+                        find_toggle(this).is_some()
+                    })
+                    .await?;
+
+                    // Overlay mode (default window size with left sidebar open keeps main width < 1092 at 125% DPI).
+                    let started_overlay = window
+                        .update(cx, |this, _, _| {
+                            find_toggle(this)
+                                .is_some_and(|node| node.title.as_deref() == Some("显示会话面板"))
+                                && seat(this, "session.panel").is_none()
+                        })
+                        .unwrap();
+                    if started_overlay {
+                        let toggle_probe = window
+                            .update(cx, |this, _, cx| {
+                                let toggle_id = find_toggle(this).unwrap().id;
+                                let probe = this
+                                    .react_workspace
+                                    .layout_probes
+                                    .entry(toggle_id)
+                                    .or_default()
+                                    .clone();
+                                cx.notify();
+                                probe
+                            })
+                            .unwrap();
+                        wait_for_main_window(window, cx, "overlay toggle bounds measured", |_, _| {
+                            toggle_probe.get().is_some()
+                        })
+                        .await?;
+                        let toggle_bounds = toggle_probe.get().unwrap();
+                        click(handle, cx, toggle_bounds.center())?;
+                        wait_for_main_window(window, cx, "overlay session.panel shown after click", |this, _| {
+                            seat(this, "session.panel").is_some()
+                                && find_toggle(this)
+                                    .is_some_and(|node| node.title.as_deref() == Some("隐藏会话面板"))
+                        })
+                        .await?;
+                        let panel_probe = window
+                            .update(cx, |this, _, cx| {
+                                let panel_id = seat(this, "session.panel").unwrap().id;
+                                let probe = this
+                                    .react_workspace
+                                    .layout_probes
+                                    .entry(panel_id)
+                                    .or_default()
+                                    .clone();
+                                cx.notify();
+                                probe
+                            })
+                            .unwrap();
+                        wait_for_main_window(window, cx, "overlay session.panel bounds measured", |_, _| {
+                            panel_probe.get().is_some()
+                        })
+                        .await?;
+                        let panel_bounds = panel_probe.get().unwrap();
+                        assert!(
+                            panel_bounds.size.width >= px(260.)
+                                && panel_bounds.size.height > px(20.)
+                                && panel_bounds.left() >= px(0.)
+                                && panel_bounds.right() <= vp_w,
+                            "overlay session.panel must be visibly positioned inside window (vp_w={vp_w:?}): {panel_bounds:?}"
+                        );
+                        click(handle, cx, toggle_bounds.center())?;
+                        wait_for_main_window(window, cx, "overlay session.panel hidden after second click", |this, _| {
+                            seat(this, "session.panel").is_none()
+                                && find_toggle(this)
+                                    .is_some_and(|node| node.title.as_deref() == Some("显示会话面板"))
+                        })
+                        .await?;
+                    }
+
+                    // Docked mode (collapse left sidebar so main width >= 1092).
+                    window
+                        .update(cx, |this, _, cx| {
+                            if !this.left_sidebar_collapsed() {
+                                this.set_left_sidebar_collapsed(true, cx);
+                            }
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "docked session.panel and toggle ready", |this, _| {
+                        seat(this, "session.panel").is_some()
+                            && find_toggle(this)
+                                .is_some_and(|node| node.title.as_deref() == Some("隐藏会话面板"))
+                    })
+                    .await?;
+                    let (panel_probe, toggle_probe) = window
+                        .update(cx, |this, _, cx| {
+                            let panel_id = seat(this, "session.panel").unwrap().id;
+                            let toggle_id = find_toggle(this).unwrap().id;
+                            let panel_probe = this
+                                .react_workspace
+                                .layout_probes
+                                .entry(panel_id)
+                                .or_default()
+                                .clone();
+                            panel_probe.set(None);
+                            let toggle_probe = this
+                                .react_workspace
+                                .layout_probes
+                                .entry(toggle_id)
+                                .or_default()
+                                .clone();
+                            toggle_probe.set(None);
+                            cx.notify();
+                            (panel_probe, toggle_probe)
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "docked session.panel and toggle bounds measured", |_, _| {
+                        panel_probe.get().is_some() && toggle_probe.get().is_some()
+                    })
+                    .await?;
+                    let panel_bounds = panel_probe.get().unwrap();
+                    let toggle_bounds = toggle_probe.get().unwrap();
+                    assert!(
+                        panel_bounds.size.width >= px(280.)
+                            && panel_bounds.size.height > px(20.)
+                            && panel_bounds.left() >= px(0.)
+                            && panel_bounds.right() <= vp_w,
+                        "docked session.panel must be visibly positioned inside window (vp_w={vp_w:?}): {panel_bounds:?}"
+                    );
+                    click(handle, cx, toggle_bounds.center())?;
+                    wait_for_main_window(window, cx, "docked session.panel hidden after click", |this, _| {
+                        seat(this, "session.panel").is_none()
+                            && find_toggle(this)
+                                .is_some_and(|node| node.title.as_deref() == Some("显示会话面板"))
+                    })
+                    .await?;
+                    click(handle, cx, toggle_bounds.center())?;
+                    wait_for_main_window(window, cx, "docked session.panel shown again after second click", |this, _| {
+                        seat(this, "session.panel").is_some()
+                            && find_toggle(this)
+                                .is_some_and(|node| node.title.as_deref() == Some("隐藏会话面板"))
+                    })
+                    .await?;
+                    let reopened_probe = window
+                        .update(cx, |this, _, cx| {
+                            let panel_id = seat(this, "session.panel").unwrap().id;
+                            let probe = this
+                                .react_workspace
+                                .layout_probes
+                                .entry(panel_id)
+                                .or_default()
+                                .clone();
+                            cx.notify();
+                            probe
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "reopened docked session.panel bounds measured", |_, _| {
+                        reopened_probe.get().is_some()
+                    })
+                    .await?;
+                    let reopened_bounds = reopened_probe.get().unwrap();
+                    assert!(
+                        reopened_bounds.size.width >= px(280.)
+                            && reopened_bounds.size.height > px(20.)
+                            && reopened_bounds.left() >= px(0.)
+                            && reopened_bounds.right() <= vp_w,
+                        "reopened docked session.panel must be visible (vp_w={vp_w:?}): {reopened_bounds:?}"
+                    );
+                    Ok::<_, io::Error>(())
+                }
+                .await;
+                let _ = send.send(checked);
+                cx.update(|app| app.quit()).unwrap();
+            })
+            .detach();
+        });
+    result.recv().map_err(io::Error::other)?
 }

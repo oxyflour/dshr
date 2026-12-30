@@ -9,7 +9,7 @@ const unavailable = { ok: false, error: { code: 'gateway/service-unavailable' } 
 
 export function createFeedbackClient(host) {
   const { jsx } = host;
-  const plugin = host.load({ 'message-feedback': 'ddf94aa006e9ff7a123c58a818a74736355fe1b79a54b0db910ecdc5bad765d1' })
+  const plugin = host.load({ 'message-feedback': '4707084d965e85066640cdda056ce429d6f176b9829be67a311bf27988ae1ec7' })
     .get('message-feedback');
 
   function mount(view) {

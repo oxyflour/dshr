@@ -15,8 +15,8 @@ const install = resolve(installation);
 const cli = resolve(executable);
 const require = createRequire(resolve(install, 'package.json'));
 const release = require('@deepseek-ai/dsh/package.json').version;
-assert.ok(['0.2.2-rc.5', '0.3.0-rc.5'].includes(release));
-assert.equal(require('@deepseek-ai/cordis/package.json').version, release === '0.3.0-rc.5' ? '4.2.1' : '4.1.0');
+assert.ok(['0.2.2-rc.5', '0.4.0-rc.2'].includes(release));
+assert.equal(require('@deepseek-ai/cordis/package.json').version, release === '0.4.0-rc.2' ? '4.3.0' : '4.1.0');
 
 const host = spawn(cli, ['plugins', install], { stdio: ['pipe', 'pipe', 'inherit'], timeout: 45000 });
 const done = once(host, 'close');
@@ -163,7 +163,7 @@ const [{ Context }, { default: SessionStore, SessionId }, persistence] = await P
 ]);
 const runtime = new Context();
 try {
-  await runtime.plugin(release === '0.3.0-rc.5' ? (await load('dsh-session-store')).default : SessionStore);
+  await runtime.plugin(release === '0.4.0-rc.2' ? (await load('dsh-session-store')).default : SessionStore);
   await runtime.plugin(persistence, { root, compression: 'zstd' });
   const handle = await runtime.sessionPersistence.open(SessionId('rename-试用'), 'read');
   try { assert.deepEqual((await handle.read()).events, afterRefresh.events); } finally { await handle.close(); }

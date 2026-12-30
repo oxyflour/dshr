@@ -3,7 +3,7 @@ import { createClientContext, Service } from './react-client-context.mjs';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 
 export const responsiveClientDigest = '0390afae053ee227f599026eb8ba4c5c70d724a569bfa5fcf2f9460e74d35208';
-export const layoutClientDigest = '900783adc3ae52722e185dc9cdf9bbbc5fca4607091e995f4870f467db28ae8c';
+export const layoutClientDigest = '5a618bfcdc0a8273f9095c1865c6793035a4e8581c63d2751cdb27797cba817f';
 
 function createMemoryStorage() {
   const data = new Map();

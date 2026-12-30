@@ -1,5 +1,5 @@
 fn main() {
-    let path = "compat/client-registry-0.3.json";
+    let path = "compat/client-registry-0.4.json";
     println!("cargo:rerun-if-changed={path}");
     let registry: Vec<serde_json::Value> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

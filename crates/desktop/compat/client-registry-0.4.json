@@ -2,18 +2,18 @@
   {
     "id": "product-analytics",
     "name": "@deepseek-ai/dsh-client-product-analytics",
-    "digest": "62e8706437381c745a184d04fbb130c3beac62535b764427bfb5cc8c6d170024",
+    "digest": "85d1c1593020b2c4d52d523dfa526bfd9ee1befd917d6530ee910afe36881d93",
     "slots": [],
     "services": [
       "remote",
-      "remote.productAnalytics"
+      "remote:productAnalytics"
     ],
     "grants": []
   },
   {
     "id": "ui-file-actions",
     "name": "@deepseek-ai/dsh-client-ui-file-actions",
-    "digest": "eca54b3f63b556c8bfdeafa4c55ff5fffb4f3e440cc127759311be4fffda1e12",
+    "digest": "59ec1602168a17d05a7c10c5716e19700a353298dc847f0a84bac49746fb9c69",
     "slots": [
       "contextMenu.icon"
     ],
@@ -38,7 +38,7 @@
   {
     "id": "ui-open-in-app",
     "name": "@deepseek-ai/dsh-client-ui-open-in-app",
-    "digest": "e3c23896dc9d71ef42c1585fcb51f0c2be400858e0a80ec1d1adddd48b8a3883",
+    "digest": "98ccb3fd90470513e724a8980eaf21ccf72ad00156fa9d63f0363f63e1d362cf",
     "slots": [
       "contextMenu.icon",
       "shell.overlay",
@@ -56,8 +56,8 @@
       "slots",
       "locale",
       "remote",
-      "remote.desktopFiles",
-      "remote.workspaceFiles",
+      "remote:desktopFiles",
+      "remote:workspaceFiles",
       "shortcuts",
       "layout"
     ],
@@ -66,11 +66,12 @@
   {
     "id": "ui-settings-account",
     "name": "@deepseek-ai/dsh-client-ui-settings-account",
-    "digest": "4ccce7579f158c6aebd20c856858794b53ab86904e239b28fd76fd4a96029eb7",
+    "digest": "b51307398e9d8383a318c8a89751237ac42c633dd886ca39ed44de9230337f53",
     "slots": [
       "shell.overlay",
       "settings.models.sign-in",
       "shell.quota-notice",
+      "conversation.hero.headline",
       "settings.launcher",
       "settings.notice",
       "settings.section"
@@ -79,8 +80,8 @@
       "slots",
       "locale",
       "remote",
-      "remote.account",
-      "remote.models",
+      "remote:account",
+      "remote:models",
       "theme",
       "configForms",
       "remoteAccess",
@@ -100,7 +101,7 @@
   {
     "id": "ui-account-notifications",
     "name": "@deepseek-ai/dsh-client-ui-account-notifications",
-    "digest": "6971884d587ec5d9d7560d3c24816e3a7b0f38a1cb7ed490f80344bdb453f6a1",
+    "digest": "e12e3590c5872de2c6adcde8eb69ebb1ec4262ddfec7b0ea2eb01f5548acdb60",
     "slots": [
       "settings.launcher.notifications"
     ],
@@ -108,7 +109,7 @@
       "slots",
       "locale",
       "remote",
-      "remote.account",
+      "remote:account",
       "accountUi"
     ],
     "grants": []
@@ -116,7 +117,7 @@
   {
     "id": "client-hmr",
     "name": "@deepseek-ai/dsh-client-hmr",
-    "digest": "0741b5aec946af1d06dc8069252a198a92a167ed33ec9e405aef8e25560e2fa4",
+    "digest": "94e9431e71534364c55ae8b1c87164991f48f6516a10dbef539660bce57762a1",
     "slots": [],
     "services": [
       "modules",
@@ -166,7 +167,7 @@
   {
     "id": "ui-theme",
     "name": "@deepseek-ai/dsh-client-ui-theme",
-    "digest": "af8d2242a50b78f50a02e6b2601b178c40e85e8ca2f65ae6e1b7f6bc18042617",
+    "digest": "b9cfc9104429db79a671dc1adbf0766a2c41771e022d1cd9626c339c182e83e2",
     "slots": [
       "settings.general.item"
     ],
@@ -186,7 +187,7 @@
   {
     "id": "locale",
     "name": "@deepseek-ai/dsh-client-locale",
-    "digest": "54d910d5549a59a0c76e8c5ab5d2b944e8e52d3f1c9d797cfd074b41039b67c0",
+    "digest": "4c06535fe09e1bed73bceff6ec2b27c37544387cdafbd5d9debd0881652a7398",
     "slots": [
       "settings.general.item"
     ],
@@ -213,7 +214,7 @@
   {
     "id": "ui-shortcuts",
     "name": "@deepseek-ai/dsh-client-ui-shortcuts",
-    "digest": "92a1c9d9d8780389f734451de16704a04eae887ce251810b88843917e0b3e5ae",
+    "digest": "9d6d728cdbcc5108a5a4d132b7e77a7db67389b1c06e4205a9b8dc65d7a1cab2",
     "slots": [
       "settings.general.group.interaction.item",
       "shell.overlay"
@@ -228,7 +229,7 @@
   {
     "id": "ui-layout",
     "name": "@deepseek-ai/dsh-client-ui-layout",
-    "digest": "900783adc3ae52722e185dc9cdf9bbbc5fca4607091e995f4870f467db28ae8c",
+    "digest": "5a618bfcdc0a8273f9095c1865c6793035a4e8581c63d2751cdb27797cba817f",
     "slots": [
       "root"
     ],
@@ -267,7 +268,7 @@
   {
     "id": "ui-primitives",
     "name": "@deepseek-ai/dsh-client-ui-primitives",
-    "digest": "79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b",
+    "digest": "59ca580a8eee40c762f8c68e515f16ecbd3a451b860481681fcf59057ac4d8df",
     "slots": [],
     "services": [],
     "grants": []
@@ -275,7 +276,7 @@
   {
     "id": "ui-dockkit",
     "name": "@deepseek-ai/dsh-client-ui-dockkit",
-    "digest": "7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8",
+    "digest": "ce20b4de122875df5006011ae79e38589503ffc9ae457dd2f2c596e00a4d3b9a",
     "slots": [],
     "services": [],
     "grants": []
@@ -305,11 +306,11 @@
   {
     "id": "ui-session-status",
     "name": "@deepseek-ai/dsh-client-ui-session-status",
-    "digest": "3eef2d2bd793e92e8cbc7e15686b86f8a0a78d36d5f1d295a6af9f8e6a05f120",
+    "digest": "fd145b9d883a12865487ecf8c0250a7d8155c2bccb5388d4cd690800a340c64a",
     "slots": [],
     "services": [
       "remote",
-      "remote.sessionStatus",
+      "remote:sessionStatus",
       "remoteAccess",
       "sessions",
       "slots",
@@ -330,7 +331,7 @@
   {
     "id": "ui-sidebar",
     "name": "@deepseek-ai/dsh-client-ui-sidebar",
-    "digest": "8828308da47be80a827c81fae82aba3aa480ade55f9112d656293f3bed2497dd",
+    "digest": "063bbf10cf01fd8bf3fde6ba5adbd6cebd2b3d8163e3e8fc82ae74351b98ab1a",
     "slots": [
       "sidebar",
       "sidebar.panel.icon",
@@ -349,7 +350,7 @@
   {
     "id": "ui-sidebar-right",
     "name": "@deepseek-ai/dsh-client-ui-sidebar-right",
-    "digest": "f048022e197f6b8e4193dc6876547bc45fb9afadb06dbbdaacb34853661d97cc",
+    "digest": "1e1ae80578cf6ebd83818ae4213bde1fbd943546aeb99c9b0c7118cd5d1f8a69",
     "slots": [
       "contextMenu.icon",
       "contextMenu.content",
@@ -373,14 +374,27 @@
     "grants": []
   },
   {
+    "id": "ui-code-viewer",
+    "name": "@deepseek-ai/dsh-client-ui-code-viewer",
+    "digest": "369611b987fb2ddce15755d18a26c7bb400e702aa1e8d52c814b34abc8056dc7",
+    "slots": [
+      "code.viewer"
+    ],
+    "services": [
+      "slots",
+      "locale"
+    ],
+    "grants": []
+  },
+  {
     "id": "ui-sidebar-documentpreview",
     "name": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
-    "digest": "dcf3d10477c8a5128b7a4538c01a3e0dd75a540da0bb5b4e2bb1c38a57a067c9",
+    "digest": "14803e1b3b27f104c9f9175a5bfdf2163bdb16d8ca84436f8b84cd44a0c0064c",
     "slots": [
       "sidebar.right.tab.document",
-      "settings.general.group.display.item",
       "sidebar.right.tab.document.action",
       "sidebar.right.tab.document.office.pdf",
+      "sidebar.right.tab.document.office.pdf.action",
       "sidebar.right.tab.document.office.spreadsheet",
       "sidebar.right.pane.tab",
       "sidebar.right.pane.tab.title"
@@ -390,22 +404,17 @@
       "locale",
       "sidebarRightTabs",
       "remote",
-      "remote.workspaceFiles",
+      "remote:workspaceFiles",
       "configForms",
       "resources",
       "fileDrag"
     ],
-    "grants": [
-      [
-        "ui-sidebar-documentpreview",
-        "@deepseek-ai/dsh-client-ui-sidebar-documentpreview"
-      ]
-    ]
+    "grants": []
   },
   {
     "id": "ui-sidebar-browser",
     "name": "@deepseek-ai/dsh-client-ui-sidebar-browser",
-    "digest": "baad28f323fe33373d2f98c3d66de030f3528cde0763c6661c55a7f39cb5d711",
+    "digest": "613100f4ec4802af9883d419e653b89c93a707edeed0548ec4b6885171601ff7",
     "slots": [
       "sidebar.right.pane.tab",
       "sidebar.right.pane.tab.title"
@@ -421,7 +430,7 @@
   {
     "id": "ui-sidebar-terminal",
     "name": "@deepseek-ai/dsh-client-ui-sidebar-terminal",
-    "digest": "93657ef690f87213a4c912a2ec2055346e591f38e99d5ca28a9838012cf982ce",
+    "digest": "0f2b1be92d8fca3ac164ebff570726a8b16a214dba8ff8b059d204a7437d98b2",
     "slots": [
       "sidebar.right.tab.guide.entry",
       "sidebar.right.pane.tab",
@@ -442,7 +451,7 @@
   {
     "id": "ui-sidebar-files",
     "name": "@deepseek-ai/dsh-client-ui-sidebar-files",
-    "digest": "ffc95f160bc4a8b1f4a8b435559eac566318862ae4583b8d5d6e81b77cee52e9",
+    "digest": "cec6110cb6f5aa626e7e559b739b07e85cc6ae06f6e619a2273a311f3d6ddd11",
     "slots": [
       "sidebar.files.tree",
       "sidebar.files.navigator",
@@ -456,25 +465,25 @@
       "sidebarRightTabs",
       "sidebarRight",
       "remote",
-      "remote.workspaceFiles"
+      "remote:workspaceFiles"
     ],
     "grants": []
   },
   {
     "id": "ui-settings",
     "name": "@deepseek-ai/dsh-client-ui-settings",
-    "digest": "ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6",
+    "digest": "2fd0248b91df73239f2d094330f7e401860e4095556069917181da1ff8218611",
     "slots": [],
     "services": [
       "remote",
-      "remote.settings"
+      "remote:settings"
     ],
     "grants": []
   },
   {
     "id": "ui-settings-general",
     "name": "@deepseek-ai/dsh-client-ui-settings-general",
-    "digest": "7881236256d3af79432c84d69cb96b93182325d05ab9a98ff0193553aa7362e0",
+    "digest": "2eefc721bfb3404ccbdc93d9611aa419640897673eb42714cbb0248a5fe98ce9",
     "slots": [
       "settings.general.group.display.item",
       "settings.general.group.updates.item",
@@ -494,7 +503,7 @@
       "locale",
       "connection",
       "remote",
-      "remote.settings",
+      "remote:settings",
       "configForms",
       "shortcuts",
       "modules",
@@ -518,7 +527,7 @@
   {
     "id": "remote-connection",
     "name": "@deepseek-ai/dsh-client-remote-connection",
-    "digest": "d913bd005526b987cf500497e4ba92b77385ad17c575380a9f845c4a90633e28",
+    "digest": "408d880785120badfe4d006ad80460611aee49e7fc2b7dc7063132c63c3d6e2f",
     "slots": [
       "settings.remoteConnection.extensions",
       "shell.overlay",
@@ -538,8 +547,10 @@
   {
     "id": "ui-settings-models",
     "name": "@deepseek-ai/dsh-client-ui-settings-models",
-    "digest": "8af5087ea0e12ea51361dc3835447dd8184ba452901b9801865f7e9d179a0ac6",
+    "digest": "000f616488d9061591aab82c7bd91856c9fbe16219fe6b3d73dc9a91b347193c",
     "slots": [
+      "plugins.bundle.settings",
+      "plugins.item",
       "settings.section",
       "settings.onboarding"
     ],
@@ -547,10 +558,10 @@
       "slots",
       "locale",
       "remote",
-      "remote.credentials",
-      "remote.llm",
-      "remote.settings",
-      "remote.models",
+      "remote:credentials",
+      "remote:llm",
+      "remote:settings",
+      "remote:models",
       "configForms",
       "settingsSchema"
     ],
@@ -564,9 +575,12 @@
   {
     "id": "ui-plugin-manager",
     "name": "@deepseek-ai/dsh-client-ui-plugin-manager",
-    "digest": "b4a3d1f97ec1fc0b7a13ed8ab77d896388617bd885acf3ce89d08c754713bc8e",
+    "digest": "01fd3ab4efacefa2b5ee26cb81bcf930d5dfeb818414395327611114177fe3bf",
     "slots": [
       "conversation.user.text.node",
+      "plugins.detail.shell",
+      "plugins.detail.toggle",
+      "plugins.detail.preview",
       "shell.overlay",
       "main",
       "sidebar.panellist"
@@ -574,21 +588,23 @@
     "services": [
       "slots",
       "locale",
+      "theme",
       "remote",
-      "remote.pluginManager",
-      "remote.pluginInventory",
-      "remote.pluginRegistryProbe",
+      "remote:pluginManager",
+      "remote:pluginInventory",
+      "remote:pluginRegistryProbe",
       "configForms",
       "layout",
       "remoteAccess",
-      "modules"
+      "modules",
+      "uiResponsive"
     ],
     "grants": []
   },
   {
     "id": "ui-connector-account",
     "name": "@deepseek-ai/dsh-client-ui-connector-account",
-    "digest": "bf8c25f7b2247bcdfb2a393cea7f0c49f37e442ba51214a0ae6cecd48ab5c94c",
+    "digest": "6b7e22cf7bfd42f4ed01aa7519467c5783a37a4bd08e6890dbd91d96d5e359b9",
     "slots": [
       "plugins.bundle.config",
       "plugins.bundle.activation",
@@ -598,7 +614,7 @@
     ],
     "services": [
       "remote",
-      "remote.connectorAccounts",
+      "remote:connectorAccounts",
       "slots",
       "locale"
     ],
@@ -607,7 +623,7 @@
   {
     "id": "ui-conversation",
     "name": "@deepseek-ai/dsh-client-ui-conversation",
-    "digest": "d1d427a7d8012fca7f5f6757a1ecaa0d3547576217cbbf8903b2f7010591481b",
+    "digest": "965805a514bf69db6c4bc0bae56fc46155af268d9afb72807e578aac6ec1cc29",
     "slots": [
       "conversation.input.dock",
       "conversation.user.text",
@@ -626,7 +642,7 @@
       "sessions",
       "fileUpload",
       "uiSession",
-      "uiSession.sessionStatus",
+      "uiSession:sessionStatus",
       "uiWorkspace",
       "locale",
       "configForms",
@@ -642,7 +658,7 @@
   {
     "id": "ui-approval",
     "name": "@deepseek-ai/dsh-client-ui-approval",
-    "digest": "d4aa778b0e978b63d38feb233764e690323358c50da9d0ffceb85590310d6b0e",
+    "digest": "aeda39cd46d0626f30fc920dcb9ecce65dff359b1314a771468c91389cfd7012",
     "slots": [
       "conversation.approval.card",
       "conversation.composer"
@@ -659,7 +675,7 @@
   {
     "id": "ui-chat",
     "name": "@deepseek-ai/dsh-client-ui-chat",
-    "digest": "53c73560432b4f0ba854239e4ce0056199e5d73d7484e1cc9a6d5c4358951273",
+    "digest": "4cab599d029b0fdad8b391085a0f9b3fef901b2a6de03d0d172729e4eb40ea6e",
     "slots": [
       "conversation.chat.reasoning.content",
       "conversation.chat.reasoning.body",
@@ -684,7 +700,7 @@
       "configForms",
       "connection",
       "remote",
-      "remote.session",
+      "remote:session",
       "sidebarRight",
       "fileDrag"
     ],
@@ -744,7 +760,7 @@
   {
     "id": "ui-tool",
     "name": "@deepseek-ai/dsh-client-ui-tool",
-    "digest": "fb0a9c3a3a8ed55aade5e86c3562d5082390ba4efa76e91a45a8369317ca3337",
+    "digest": "2ed947d7a881f868bf93be59befe624e5752f338c9192d1351ac755d4fe2dd3e",
     "slots": [
       "tool.call.toolview",
       "conversation.chat.node"
@@ -759,7 +775,7 @@
   {
     "id": "ui-cordis",
     "name": "@deepseek-ai/dsh-client-ui-cordis",
-    "digest": "eea0d623bd9d892f1b8f935fbfaf317a32cd942e86cdd3daa9fd913f8ecf4ef3",
+    "digest": "7cc464bd030eb6723a91d2d5e8b23abaeec76f9e725580b5275d54d91c927244",
     "slots": [
       "sidebar.footer.action",
       "tool.call.toolview"
@@ -768,7 +784,7 @@
       "slots",
       "locale",
       "remote",
-      "remote.dynamicCordisRunner",
+      "remote:dynamicCordisRunner",
       "dynamicCordisRunner"
     ],
     "grants": []
@@ -776,7 +792,7 @@
   {
     "id": "ui-deliverables",
     "name": "@deepseek-ai/dsh-client-ui-deliverables",
-    "digest": "02a980960e67a82417206a318a8e80d9c81add8922ec0b12ba8b6d3e98dfcfea",
+    "digest": "362020858d4239d079babc9975d2ca3540b257035550cdd3b0e5c83fb77700ef",
     "slots": [
       "conversation.chat.turnTail",
       "tool.call.toolview",
@@ -787,7 +803,7 @@
       "locale",
       "uiConversation",
       "remote",
-      "remote.session",
+      "remote:session",
       "sidebarRightTabs",
       "sidebarRight",
       "configForms"
@@ -797,7 +813,7 @@
   {
     "id": "client-ui-action-cards",
     "name": "@deepseek-ai/dsh-client-ui-action-cards",
-    "digest": "24bc0ebfdebc07170da8c8c4bab8500b78793212fc8fa0072542491be4c96f7b",
+    "digest": "dedce1bc8cf4f3d49c3b82c151947d134ee6285134f9150e92d2028cf0a9bdc8",
     "slots": [
       "conversation.chat.turnTail",
       "conversation.chat.markdown.fence",
@@ -807,7 +823,7 @@
       "slots",
       "locale",
       "remote",
-      "remote.actionCards",
+      "remote:actionCards",
       "configForms"
     ],
     "grants": [
@@ -820,7 +836,7 @@
   {
     "id": "client-ui-creation-recommendations",
     "name": "@deepseek-ai/dsh-client-ui-creation-recommendations",
-    "digest": "679fdfafbaa233b912a2af4021214d9641b48c567f403e3f34dd8ab85a84f08e",
+    "digest": "60dca6d6f0cd0a8098af78c507801fe11f61b6828ca12b1ac03edb30a06e59ef",
     "slots": [],
     "services": [
       "locale",
@@ -831,12 +847,16 @@
   {
     "id": "client-ui-plugin-recommendations",
     "name": "@deepseek-ai/dsh-client-ui-plugin-recommendations",
-    "digest": "e1e3129bc244dff079a1ecfb25afe6eaaf37cde688ba3020eea6143214b9ece9",
-    "slots": [],
+    "digest": "86469aa27564b672674fc5a84bdf1376d18195314146986c7a0a047e902537d5",
+    "slots": [
+      "shell.overlay"
+    ],
     "services": [
+      "slots",
       "locale",
+      "connection",
       "remote",
-      "remote.pluginRecommendations",
+      "remote:pluginRecommendations",
       "actionCards"
     ],
     "grants": []
@@ -844,7 +864,7 @@
   {
     "id": "ui-workspace",
     "name": "@deepseek-ai/dsh-client-ui-workspace",
-    "digest": "b8a77e44b833d2d5893201fdef8ffb3b210eb227032f72b946c3fd86eb466227",
+    "digest": "c249ec61f269e4434ff8c8c07ac42847eee9713354525cba2b11409e927ccbc9",
     "slots": [
       "workspace.toast.content",
       "workspace.toast",
@@ -863,19 +883,19 @@
       "workspaces",
       "locale",
       "remote",
-      "remote.directoryPicker",
+      "remote:directoryPicker",
       "layout",
       "shortcuts",
       "remoteAccess",
       "uiSession",
-      "uiSession.sessionStatus"
+      "uiSession:sessionStatus"
     ],
     "grants": []
   },
   {
     "id": "ui-directory-picker-browse",
     "name": "@deepseek-ai/dsh-client-ui-directory-picker-browse",
-    "digest": "c2365c72b919fa067ff45c03ed097c6f1fec35a729303360183f1343f07b8007",
+    "digest": "a3249bf21403e16bf4bffd01a6fcbb53744a8e1e5c4708a7c65a42533e2f9855",
     "slots": [
       "directory.browser.web",
       "directory.browser.dialog"
@@ -902,26 +922,20 @@
     "grants": []
   },
   {
-    "id": "ui-workflow-run",
-    "name": "@deepseek-ai/dsh-client-ui-workflow-run",
-    "digest": "f5b6f241143ff82954ba47c087fd9779bb34289c93e1542827147e73bd9e6f3c",
-    "slots": [
-      "conversation.chat.node"
-    ],
+    "id": "input-trigger",
+    "name": "@deepseek-ai/dsh-client-input-trigger",
+    "digest": "1619811efebaa562e2928136fa917ac2b342f3d1e3c712359b28124619c4774f",
+    "slots": [],
     "services": [
-      "uiConversation",
-      "uiWorkspace",
-      "slots",
       "sessions",
-      "locale",
-      "uiSession.sessionStatus"
+      "locale"
     ],
     "grants": []
   },
   {
     "id": "ui-input-trigger",
     "name": "@deepseek-ai/dsh-client-ui-input-trigger",
-    "digest": "b045fa7871c394613c9b62bb2726ea04c65b6b68a0360ce89014060cbc68e208",
+    "digest": "63e0a84552065b369aa25d40c97edaed89ee37db85a50c6e5a36164dec94fd66",
     "slots": [
       "conversation.input.overlay"
     ],
@@ -932,9 +946,17 @@
     "grants": []
   },
   {
+    "id": "client-commands",
+    "name": "@deepseek-ai/dsh-client-commands",
+    "digest": "b7e865b356c1315ca65d0bed8f651b36fe326d5c96014bbbe6585499509daff0",
+    "slots": [],
+    "services": [],
+    "grants": []
+  },
+  {
     "id": "ui-commands",
     "name": "@deepseek-ai/dsh-client-ui-commands",
-    "digest": "827a2b3efa4c3f6671580a689a7cd1406998b2b7c394c1ba09b3699ea697bc42",
+    "digest": "1e9b9ac7a0e0af943747267318b3243a997e6ce27343d342f7b1456ab02659b0",
     "slots": [
       "conversation.input.overlay"
     ],
@@ -942,7 +964,7 @@
       "inputTriggers",
       "sessions",
       "remote",
-      "remote.commands",
+      "remote:commands",
       "locale"
     ],
     "grants": []
@@ -950,7 +972,7 @@
   {
     "id": "ui-skill",
     "name": "@deepseek-ai/dsh-client-ui-skill",
-    "digest": "5ec857f0536e36c07ce16c212e0ce41ce3afce0a13f8ba113893d1681ebb1965",
+    "digest": "dd504da0660e0a2ada35267e2f57b52b3cde8a765fac92ff11b579bc557d1bca",
     "slots": [
       "tool.call.toolview",
       "conversation.user.text.node"
@@ -961,7 +983,7 @@
       "slots",
       "locale",
       "remote",
-      "remote.skills",
+      "remote:skills",
       "sidebarRight",
       "uiConversation"
     ],
@@ -970,10 +992,11 @@
   {
     "id": "ui-agent-team",
     "name": "@deepseek-ai/dsh-client-ui-agent-team",
-    "digest": "39a42b1f7fe2b9174b66b1f53875001787ccfdb8f79e7a30cf05a976ceefeb3f",
+    "digest": "aee0794c46c122a95911db539cb1869c9726eab0346a0896eac82c30f9407ee3",
     "slots": [
       "conversation.chat.commandview",
       "shell.overlay",
+      "conversation.input.model.teamIcon",
       "conversation.input.model.options",
       "conversation.input.model.pane",
       "conversation.session.panel.activity.item.content"
@@ -987,7 +1010,7 @@
   {
     "id": "ui-subagent",
     "name": "@deepseek-ai/dsh-client-ui-subagent",
-    "digest": "da851bb2079f5a107c4c60f16d0c35e5fbde890cdef6290c8325f8e3b9c26417",
+    "digest": "d45ae180d851c707a376b202b01f0978059c4e1316c2157acbbf105c97c7f14f",
     "slots": [
       "sidebar.right.pane.tab",
       "sidebar.chat.conversation",
@@ -1004,14 +1027,14 @@
       "locale",
       "sidebarRight",
       "uiSession",
-      "uiSession.sessionStatus"
+      "uiSession:sessionStatus"
     ],
     "grants": []
   },
   {
     "id": "ui-reference",
     "name": "@deepseek-ai/dsh-client-ui-reference",
-    "digest": "f708a14cb6fb5b6d857fe6a8012e385b36d25f186ac221a92f7892565b3563b9",
+    "digest": "2555309cc7cbdca84b760694edbbe06033799f023d1a6347510e73971d539690",
     "slots": [
       "contextMenu.icon",
       "conversation.input.overlay",
@@ -1023,9 +1046,9 @@
       "locale",
       "sessions",
       "remote",
-      "remote.fileReferences",
-      "remote.sessionReferenceResolver",
-      "remote.workspaceFiles",
+      "remote:fileReferences",
+      "remote:sessionReferenceResolver",
+      "remote:workspaceFiles",
       "sidebarRight",
       "slots",
       "uiConversation"
@@ -1035,7 +1058,7 @@
   {
     "id": "ui-secret-mask",
     "name": "@deepseek-ai/dsh-client-ui-secret-mask",
-    "digest": "42fc164f2a4bc93cfbe1ae57d5f48d57350845e7f2c6b79d579a663c6edef95a",
+    "digest": "60ec6a36e368b2e6728b050501549b75a7a6467c4a500be590a6fcbae55a6487",
     "slots": [
       "conversation.user.text.node"
     ],
@@ -1049,7 +1072,7 @@
   {
     "id": "ui-jobs",
     "name": "@deepseek-ai/dsh-client-ui-jobs",
-    "digest": "f2b6b1af957b757fd1ff61b0f50dddf5202322d42ae5f865c5eab1aec2dc5a30",
+    "digest": "79f836df004a2843f5f86d265cce4d429172808a1ad5e040ec6873d2c8b66b2b",
     "slots": [
       "conversation.session.panel.activity.icon",
       "conversation.session.panel.activity.item.details",
@@ -1065,7 +1088,7 @@
   {
     "id": "ui-schedule",
     "name": "@deepseek-ai/dsh-client-ui-schedule",
-    "digest": "6dbf8def0b985f33d585e10411bbc32024e8319b9669dd137acf7bfb075a38b7",
+    "digest": "c2e46a730108302f50dabf216370b5c3c8991faeb86a62210f0f945dbc966dea",
     "slots": [
       "shell.overlay",
       "sidebar.right.pane.tab",
@@ -1081,7 +1104,7 @@
       "slots",
       "locale",
       "remote",
-      "remote.schedule",
+      "remote:schedule",
       "conversation",
       "uiConversation",
       "uiWorkspace",
@@ -1096,7 +1119,7 @@
   {
     "id": "ui-session-panel",
     "name": "@deepseek-ai/dsh-client-ui-session-panel",
-    "digest": "799f431647de5a15b5dd8f04ec02d527c42985c4037bd88b53cb8bfb000a3b9d",
+    "digest": "01f6e78898bfe6984f2171ffb72a91bb2870d5ff434e832adbf4eb7fccff78d0",
     "slots": [
       "conversation.session.panel.fold",
       "conversation.session.panel.details",
@@ -1116,7 +1139,7 @@
   {
     "id": "ui-goal",
     "name": "@deepseek-ai/dsh-client-ui-goal",
-    "digest": "9e5a666378d68f1dc4330f175e5974b8a615cd9540559141ca18584150b9c6ca",
+    "digest": "9fb805f9cabaa48493928d536b4ea125656992ba404a3d417cdee9f29fc36d4f",
     "slots": [
       "conversation.user.text.node",
       "conversation.chat.node",
@@ -1126,7 +1149,7 @@
       "slots",
       "sessions",
       "remote",
-      "remote.goals",
+      "remote:goals",
       "locale",
       "uiConversation"
     ],
@@ -1135,7 +1158,7 @@
   {
     "id": "ui-message-feedback",
     "name": "@deepseek-ai/dsh-client-ui-message-feedback",
-    "digest": "ddf94aa006e9ff7a123c58a818a74736355fe1b79a54b0db910ecdc5bad765d1",
+    "digest": "4707084d965e85066640cdda056ce429d6f176b9829be67a311bf27988ae1ec7",
     "slots": [
       "conversation.chat.assistant-actions",
       "conversation.input.overlay"
@@ -1144,8 +1167,8 @@
       "slots",
       "sessions",
       "remote",
-      "remote.messageFeedback",
-      "remote.sessionFeedback",
+      "remote:messageFeedback",
+      "remote:sessionFeedback",
       "locale"
     ],
     "grants": []
@@ -1153,7 +1176,7 @@
   {
     "id": "ui-model-selection",
     "name": "@deepseek-ai/dsh-client-ui-model-selection",
-    "digest": "b3e2d7acd1255f644720a0f330bf054f07f2a19f08329d9e42d85d2deff420b9",
+    "digest": "d218636acc56e81a8f1062cc0bcf46611970138640949adf6878adeb52adc363",
     "slots": [
       "conversation.input.model"
     ],
@@ -1163,9 +1186,9 @@
       "sessions",
       "slots",
       "remote",
-      "remote.session",
-      "remote.models",
-      "remote.subagents",
+      "remote:session",
+      "remote:models",
+      "remote:subagents",
       "uiResponsive"
     ],
     "grants": []
@@ -1173,7 +1196,7 @@
   {
     "id": "ui-permission",
     "name": "@deepseek-ai/dsh-client-ui-permission-presets",
-    "digest": "794dda3df2e36361eb961fac12ed02f0a1805ac16c2bff81661a08f1a8962233",
+    "digest": "fdf6b1f718b0a83bf26ef4abf3bbf019968bd62a2552993aa2f4323c68a2cd60",
     "slots": [
       "settings.general.group.display.item",
       "conversation.input.permission"
@@ -1185,8 +1208,8 @@
       "slots",
       "locale",
       "remote",
-      "remote.permissionPresets",
-      "remote.settings",
+      "remote:permissionPresets",
+      "remote:settings",
       "configForms",
       "settingsSchema"
     ],
@@ -1195,7 +1218,7 @@
   {
     "id": "ui-agent-preset",
     "name": "@deepseek-ai/dsh-client-ui-agent-preset",
-    "digest": "4f5cec8df380ad798b32613a4984593f0e5238f8f6ede054dd466fbf5b454c44",
+    "digest": "d6c36e51d2344b2ef18f12e875b6eb61179243805077632dd7bccc3849f85f82",
     "slots": [
       "conversation.hero.agentPreset",
       "conversation.input.left",
@@ -1208,8 +1231,8 @@
       "sessions",
       "locale",
       "remote",
-      "remote.agentPresets",
-      "remote.settings",
+      "remote:agentPresets",
+      "remote:settings",
       "configForms",
       "uiResponsive"
     ],
@@ -1227,7 +1250,7 @@
   {
     "id": "entry-customization",
     "name": "@deepseek-ai/dsh-client-ui-entry-customization",
-    "digest": "380686c768c7e7150443eb19a495ed6e59d862c23aca213eb409678b8397ca5d",
+    "digest": "1d57371b633e66b61e82b0222781368603203b8c7b139bbd5e7b42860d989906",
     "slots": [
       "sidebar.panellist.actions",
       "conversation.session.header.views.actions",
@@ -1243,7 +1266,7 @@
   {
     "id": "ui-settings-session-log",
     "name": "@deepseek-ai/dsh-client-ui-settings-session-log",
-    "digest": "8d6ce08af51127ba5d03dec66f6f32d893aad8d3c1d777f1f095ee8fec2be344",
+    "digest": "5f8bd497a4bc2218dfc99f857d74bc8aa28789bdc7d024f0bd4dfada35e847f1",
     "slots": [
       "settings.general.group.data.item",
       "shell.overlay"
@@ -1263,7 +1286,7 @@
   {
     "id": "ui-settings-shell",
     "name": "@deepseek-ai/dsh-client-ui-settings-shell",
-    "digest": "0eaca76066ddb98bcef399e1fa1f8829cee1d60ae0d714d11af1a54ede433e8b",
+    "digest": "eb924ab1ffe51262777153d764fb3d08a9565e204d3792d63435ee09c3dd47a0",
     "slots": [
       "plugins.item"
     ],
@@ -1286,7 +1309,7 @@
   {
     "id": "ui-settings-agent-loop",
     "name": "@deepseek-ai/dsh-client-ui-settings-agent-loop",
-    "digest": "8d476a28722167ebfd3f1bbe04a9938bc0da3e9ff51b9754e76bedbacda94781",
+    "digest": "a2d4ac8e2dacbfb06fe8059f39fe634cb41c568ebb58a1cfa9337305d4b0af48",
     "slots": [
       "plugins.item"
     ],
@@ -1305,7 +1328,7 @@
   {
     "id": "ui-settings-subagent",
     "name": "@deepseek-ai/dsh-client-ui-settings-subagent",
-    "digest": "2041894ec3d669edcda1063393ea7b4d9df18ff234c32fd5036d8bd4776aa9ab",
+    "digest": "edad7cbb824cd19c639333922ce04037ce307f4d3da2a335050a1a0a40e7b6f0",
     "slots": [
       "plugins.item"
     ],
@@ -1313,7 +1336,7 @@
       "slots",
       "locale",
       "remote",
-      "remote.models",
+      "remote:models",
       "configForms"
     ],
     "grants": [
@@ -1326,7 +1349,7 @@
   {
     "id": "ui-settings-web-search",
     "name": "@deepseek-ai/dsh-client-ui-settings-web-search",
-    "digest": "5d385fd0b381efa36aca30907f3ebdee737b9b6f8a6589241e163993512e0fb3",
+    "digest": "a7aa4505b2f002f4419b11ed2542b20e8fdce66fecfbfea8bc7eaf6cc409fe2b",
     "slots": [
       "plugins.item"
     ],
@@ -1334,8 +1357,8 @@
       "slots",
       "locale",
       "remote",
-      "remote.credentials",
-      "remote.web",
+      "remote:credentials",
+      "remote:web",
       "configForms"
     ],
     "grants": [
@@ -1356,7 +1379,7 @@
   {
     "id": "ui-plan",
     "name": "@deepseek-ai/dsh-client-ui-plan",
-    "digest": "a3b7d149f8f2cfe2fe7a8325295353315d5f1c63e42e64466980fcb5b06b1ef8",
+    "digest": "3ce4e55b08258dd83833b74b060c247d70b3884ea69665733fbaa142202e50cd",
     "slots": [
       "conversation.chat.turnTail",
       "conversation.plan-review.actions",
@@ -1367,8 +1390,8 @@
     "services": [
       "slots",
       "remote",
-      "remote.commands",
-      "remote.session",
+      "remote:commands",
+      "remote:session",
       "sessions",
       "locale",
       "uiConversation",
@@ -1381,7 +1404,7 @@
   {
     "id": "ui-user-questions",
     "name": "@deepseek-ai/dsh-client-ui-user-questions",
-    "digest": "ce3fa91007430bd4371017895a1cdd8368188ad2594ff432dd922a9d7cbd20e2",
+    "digest": "2181a8059fa8ee2f8902fe788874380cebae0726dd5ff93993e875c712c5a494",
     "slots": [
       "conversation.composer",
       "conversation.chat.node"
@@ -1389,7 +1412,7 @@
     "services": [
       "sessions",
       "remote",
-      "remote.userQuestions",
+      "remote:userQuestions",
       "uiSession",
       "slots",
       "locale",
@@ -1400,7 +1423,7 @@
   {
     "id": "ui-trajectory",
     "name": "@deepseek-ai/dsh-client-ui-trajectory",
-    "digest": "ca8767597bcb3ea627ff39b9e733f16c02d19a90fc3dfd27dbb23e20e1ca2219",
+    "digest": "bb1250a111a6e4acfe605c234c58c5da2c839bd917b6c4387ea312625113038d",
     "slots": [
       "conversation.view"
     ],
@@ -1411,7 +1434,7 @@
       "uiConversation",
       "locale",
       "remote",
-      "remote.toolResults"
+      "remote:toolResults"
     ],
     "grants": []
   }

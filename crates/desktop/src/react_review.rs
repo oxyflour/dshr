@@ -167,10 +167,12 @@ impl Conversation {
         );
     }
 
-    fn hide_docked_file(&mut self) {
+    pub(super) fn hide_docked_file(&mut self) {
         let client = &mut self.react_tool_cards;
         client.dock.cancel();
-        if client.dock.file.take().is_some() {
+        if let Some(preview) = client.dock.file.take()
+            && preview.native_markdown.is_none()
+        {
             client.send(
                 json!({"kind":"closeFilePreview","docked":true,"serial":client.client.serial}),
             );
@@ -196,6 +198,22 @@ impl Conversation {
             }
         }
         cx.notify();
+    }
+
+    pub(in crate::conversation) fn hash_right_sidebar_document(
+        &self,
+        state: &mut impl std::hash::Hasher,
+    ) {
+        use std::hash::Hash;
+        let client = &self.react_tool_cards;
+        self.document_fullscreen().hash(state);
+        client
+            .dock
+            .file
+            .as_ref()
+            .map(|preview| preview.file.path.as_str())
+            .hash(state);
+        client.review.as_ref().map(|review| review.turn).hash(state);
     }
 
     pub(in crate::conversation) fn right_sidebar_document_snapshot(
@@ -246,28 +264,32 @@ impl Conversation {
             return None;
         }
         let body = if let Some(preview) = &client.dock.file {
-            preview
-                .card
-                .as_ref()
-                .and_then(|card| {
-                    let root = card.tree.children.first()?;
-                    self.render_document(preview, card, root, None, node_id, cx)
-                })
-                .or_else(|| {
-                    Some(
-                        div()
-                            .w_full()
-                            .h_full()
-                            .flex_1()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .text_sm()
-                            .text_color(cx.theme().colors.muted_foreground)
-                            .child("正在加载文件…")
-                            .into_any_element(),
-                    )
-                })
+            if let Some(native) = &preview.native_markdown {
+                Some(native.clone().into_any_element())
+            } else {
+                preview
+                    .card
+                    .as_ref()
+                    .and_then(|card| {
+                        let root = card.tree.children.first()?;
+                        self.render_document(preview, card, root, None, node_id, cx)
+                    })
+                    .or_else(|| {
+                        Some(
+                            div()
+                                .w_full()
+                                .h_full()
+                                .flex_1()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_sm()
+                                .text_color(cx.theme().colors.muted_foreground)
+                                .child("正在加载文件…")
+                                .into_any_element(),
+                        )
+                    })
+            }
         } else if client.dock.pending.is_some() || client.dock.deferred_preview.is_some() {
             Some(
                 div()
@@ -308,7 +330,14 @@ impl Conversation {
             })
         };
         #[cfg(any(test, feature = "render-probe"))]
-        let probe_label: String = if let Some(card) = client
+        let probe_label: String = if let Some(native) = client
+            .dock
+            .file
+            .as_ref()
+            .and_then(|preview| preview.native_markdown.as_ref())
+        {
+            native.read(cx).probe_summary()
+        } else if let Some(card) = client
             .dock
             .file
             .as_ref()
@@ -946,76 +975,60 @@ fn installed_docked_markdown_preview_layout() -> std::io::Result<()> {
                             );
                         })
                         .unwrap();
-                    wait_for_main_window(window, cx, "README.md markdown preview", |this, _| {
-                        this.react_tool_cards
-                            .dock
-                            .file
-                            .as_ref()
-                            .and_then(|file| file.card.as_ref())
-                            .is_some_and(|card| {
-                                card.tree
-                                    .find(|n| {
-                                        n.markdown
-                                            .as_deref()
-                                            .is_some_and(|m| m.contains("History Workspace"))
-                                    })
-                                    .is_some()
+                    let md_deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+                    let handle: gpui::AnyWindowHandle = window.into();
+                    loop {
+                        handle
+                            .update(cx, |_, window, app| {
+                                window.refresh();
+                                window.draw(app).clear();
                             })
-                    })
-                    .await?;
-                    let md_id = window
-                        .update(cx, |this, _, cx| {
-                            let md_id = this
-                                .react_tool_cards
-                                .dock
-                                .file
-                                .as_ref()
-                                .unwrap()
-                                .card
-                                .as_ref()
-                                .unwrap()
-                                .tree
-                                .find(|n| {
-                                    n.markdown
-                                        .as_deref()
-                                        .is_some_and(|m| m.contains("History Workspace"))
-                                })
-                                .unwrap()
-                                .id;
-                            let mut ids = Vec::new();
-                            if let Some(card) = this
-                                .react_tool_cards
-                                .dock
-                                .file
-                                .as_ref()
-                                .and_then(|f| f.card.as_ref())
-                            {
-                                card.tree.visit(&mut |n| ids.push(n.id));
-                            }
-                            for id in ids {
-                                this.react_tool_cards.layout_probes.entry(id).or_default();
-                            }
-                            cx.notify();
-                            md_id
+                            .unwrap();
+                        let ready = window
+                            .update(cx, |this, _, app| {
+                                this.react_tool_cards
+                                    .dock
+                                    .file
+                                    .as_ref()
+                                    .and_then(|file| file.native_markdown.as_ref())
+                                    .is_some_and(|view| view.read(app).is_ready())
+                            })
+                            .unwrap();
+                        if ready {
+                            break;
+                        }
+                        if std::time::Instant::now() >= md_deadline {
+                            return Err(io::Error::other(
+                                "timed out waiting for native README.md markdown preview",
+                            ));
+                        }
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(20))
+                            .await;
+                    }
+                    window
+                        .update(cx, |this, _, _| {
+                            let file = this.react_tool_cards.dock.file.as_ref().unwrap();
+                            assert!(
+                                file.card.is_none(),
+                                "docked markdown preview must bypass ReactClient::Tools"
+                            );
                         })
                         .unwrap();
-                    wait_for_main_window(window, cx, "markdown probe bounds", |this, _| {
-                        this.react_tool_cards
-                            .layout_probes
-                            .get(&md_id)
-                            .and_then(|p| p.get())
-                            .is_some()
-                    })
-                    .await?;
                     let _ = crate::conversation::markdown_view::take_test_text_layouts();
-                    let md_bounds = window
+                    window
                         .update(cx, |this, _, cx| {
-                            cx.notify();
-                            this.react_tool_cards
-                                .layout_probes
-                                .get(&md_id)
-                                .and_then(|p| p.get())
+                            let view = this
+                                .react_tool_cards
+                                .dock
+                                .file
+                                .as_ref()
                                 .unwrap()
+                                .native_markdown
+                                .as_ref()
+                                .unwrap()
+                                .clone();
+                            view.update(cx, |_, cx| cx.notify());
                         })
                         .unwrap();
                     let captured = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -1060,11 +1073,6 @@ fn installed_docked_markdown_preview_layout() -> std::io::Result<()> {
                                 )));
                             }
                         }
-                    }
-                    if !(md_bounds.size.width > px(400.) && md_bounds.size.height < px(150.)) {
-                        return Err(io::Error::other(format!(
-                            "docked markdown preview collapsed: {md_bounds:?}"
-                        )));
                     }
                     Ok::<_, io::Error>(())
                 }

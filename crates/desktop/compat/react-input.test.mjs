@@ -5,9 +5,11 @@ import { test } from 'node:test';
 
 import { nodes as flatten, startHostedWorker } from './react-test-worker.mjs';
 
-const entries = ['input-trigger', 'commands', 'skill', 'reference', 'model-selection', 'permission-presets', 'agent-preset', 'agent-team'].map(name => ({
-  id: '@deepseek-ai/dsh-client-ui-' + name,
-}));
+const entries = [
+  '@deepseek-ai/dsh-client-input-trigger',
+  '@deepseek-ai/dsh-client-commands',
+  ...['input-trigger', 'commands', 'skill', 'reference', 'model-selection', 'permission-presets', 'agent-preset', 'agent-team'].map(name => '@deepseek-ai/dsh-client-ui-' + name),
+].map(id => ({ id }));
 
 test('stock skill completion uses the selected Host catalog and inserts a plain slash token', { timeout: 15000 }, async t => {
   const pending = Promise.withResolvers();

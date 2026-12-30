@@ -223,3 +223,41 @@
     - `flex_row_gap_preserved_with_auto_margin_and_bbox_tags` **PASS**。
   - JS：`bbox-parity.test.mjs` **11/11**、`compat-gap-audit.test.mjs` **2/2**、`runtime-boundary.test.mjs` **34/34**。
   - Windows Sandbox 11 用例实机复核（输出目录 [output](../../.tmp/desktop-parity/03fcf1e88cad4a3a893a556197790b5d/output)，临时 `.tmp/dshr-parity-probe.exe` 已清理，默认 [target/debug/dshr.exe](../../target/debug/dshr.exe) 已恢复为无探针构建）：`exit.txt = 0`、`native-stderr.log = 0 bytes`、`activeAtDrain = 0`（`dshr.exe` ×8、`OpenConsole.exe` ×1、`cmd.exe` ×1，零 `DeepSeek Harness.exe`）、`summary.json` **`native 11/11 PASS`**、`bbox-summary.json`（15 帧）**`totalNativeViolations = 0`**。
+
+## 2026-12-29 · 基线切换至 DSH 0.4.0-rc.2（新分支 `uc/dsh-0.4.0-rc.2`） · done
+
+基于 `uc/dsh-0.3.0-rc.5`（`0110f62`）新建分支 `uc/dsh-0.4.0-rc.2`，按 [S-0003 v1.5](../spec/0003-upstream-compatibility.md) 将活动兼容基线从 `dsh-v0.3.0-rc.5` 切换至 **`dsh-v0.4.0-rc.2`**：
+
+- **锁定版本与摘要**：
+  - Git tag / commit：`dsh-v0.4.0-rc.2` / `29eacede0b60be1d4943f53ab40854d55a207ffd`（`dsh-v0.3.0-rc.5` 移入 `previous`）
+  - CLI npm：`@deepseek-ai/dsh@0.4.0-rc.2`（integrity `sha512-n5YMXGD3N7V6EtogLmrHo7zGZvLMU6NbLnDn5yFBEaZAyGocSGbWIiLa/Yr0mksP9BAbniGJtEMszHIwIQPNyg==`），`node-win-x64@24.22.3`
+  - Windows Desktop stable 安装包：`deepseek-harness-0.4.0-rc.2-win-x64.exe`（SHA-512 `UrTaI7TfAHenK88covf2IoxVvFjFnkfbeoSuFQjeGm+0EDhT75WalmYPaPDjt78afMMyEG87qJ/MZHF+5zbRVA==`），构建提交 `327753d5d26552086d3a6d962d16abc45eea6434`，`exeHash` `fb6a8253a1c83107cb7edcdf51922e9b3b31ba9205848d7fd3be448979f10b0c`，`asarHash` `d2be2659c803b0e228b45b58b3cfd4db1bf015e3885ac298a288ec99a401f5d4`
+  - 锁定依赖入口摘要：`cordis-plugin-timer/lib/index.js` SHA-256 `700b7ad5393c26ec212321b9512a37ad6606a18559e1fc3d92719fc8867a58eb`；`dsh-client-shortcuts/lib/protocol.js` SHA-256 `26983cd4712277d2b79d33f1ad0f2d078920079030298e4a8f2b7d63b6148ef3`（未变）
+  - 运行时与包规模：Host 协议 `5`、session `4`（`origins`: `['subagent', 'side', 'rewind']`）、Cordis `4.3.0`（原 `4.2.1`）、`schemastery` `3.21.0`、`cosmokit` `1.11.0`、Node `24.22.3`、pnpm `11.28.5`；Desktop 含 `383` 个 `dsh-*` 包、CLI 锁文件含 `381` 个 `dsh-*` 包、`114` 个 Client 入口、`60` 个 `ui-primitives` 文件（59 个分块 + `client.js`）
+- **主要适配**：
+  - **索引与版本锁定**：将 `tools/uc/client-registry.mjs` 服务键正则扩展为 `[\w.:-]+`（适配 Cordis `4.3.0` `:` 服务名）；将 `client-registry-0.3.json` / `desktop-index-0.3.json` 迁移为 `client-registry-0.4.json` / `desktop-index-0.4.json` 并删除旧索引及已移除的 `react-workflow-run.mjs`；更新 `desktop_profile.rs` 静态 `disabled: !!js` 白名单、`desktop-settings.mjs`（`schemastery 3.21.0` / `cosmokit 1.11.0`）、`react_archive.rs`（`111 → 114`）、`builtin-schemas.mjs`、`stage-windows.mjs`、`desktop-index.mjs`、`profile-interop.mjs` 及 55 个变更 Client 入口 SHA-256。
+  - **Cordis 4.3.0 与拆分包**：适配 `std:timer` 与 `normalizeServiceName`（`react-client-context.mjs`、`react-cordis-context.mjs`、`react-cordis-realm.mjs`、`react-cordis.test.mjs`）；适配拆分后的 `@deepseek-ai/dsh-client-input-trigger` 与 `@deepseek-ai/dsh-client-commands`（`react-registry.mjs`、`react-input.mjs`、`react-host.mjs` 自动加载 `dsh-client-commands/client`）。
+  - **PTC 与退役包**：移除 `team.mjs` / `team_cli.rs` 中上游已拒绝的 `executionMode: 'per-call'` 遗留字段；移除 `dsh-client-ui-workflow-run` 挂载（`react-tool-cards.mjs` 退回 `() => null`）。
+  - **桌面托管兼容修复**：
+    - `react-host.mjs`：从 `ui-primitives` 编译 `RetryLabel`、`useRetryNotice`、`FailureNotice`；补充 `document.documentElement.{get,set,remove}Attribute` 与 `component()` 沙箱 `Element`/`Node`/`HTMLElement` 全局定义（修复 `ui-primitives` `blur` 监听器 `ReferenceError: Element is not defined`）。
+    - `react-css.mjs`：泛化 `max-width: min(...)` 解析以支持 `--dsh-chat-bubble-max-width`；保留既有 `viewportMinWidth` / `maxWidth` 解析。
+    - `react-workspace.mjs`、`react-workspace-picker.mjs`、`react-sidebar-settings.mjs`、`react-sidebar-navigation.mjs`、`react-sidebar-right.mjs`、`react-session-panel.mjs`、`react-shortcut-reference.mjs`：适配 `searchSessions` 异步生成器协议、挂载 `workspace.edit-project` 弹层、补齐 `locale` 回退 `delete: '删除'`、透传 `conversation.hero.headline` 插槽（修复 `0.4.0-rc.2` 欢迎标题缺失）、补齐 `reflect` / `useTheme` / `useHeaderActionCount` / `useSearchRetry*` / `useWorkspaceMark` / `formatRegisteredShortcut` / `useEnvironments` / `useUnavailableDirectories`（`Set`）/ `useRemoteAccess` / `checkFolders`。
+    - `react-work-docks.mjs`、`react-composer.mjs`、`react-draft-decorations.mjs`：从校验后的 `dsh-client-ui-conversation` 动态读取 `ReferenceChip_module_css_default` 驱动草稿引用芯片样式（零硬编码哈希类名与像素魔法数）。
+    - `react-file-menu.mjs`、`react-file-preview.mjs`、`react-review.mjs`、`react-user-text.mjs`、`react-skill.mjs`、`react-input.mjs`：适配 `WorkspaceLocation`（`{ path, hostId? }`）、补齐 `useSession` / `useProjection` / `projections.faceOf` / `executionWorkingDirectory`，归一化 `agentTeams.setEnabled` 错误对象为 `Error` 并为 `emptySettings` 提供异步 `set`。
+    - `compat-gap-audit.test.mjs`：仅更新上游 CSS 引入的预算（`subgridCount` 4→6、`droppedLayoutProps` 4→5、`unparsedLayoutValues` 26→32），`hashedOverrideCount` 保持 **`53`**（零新增哈希覆写），`nonSubgridUnparsed` 保持 `[]`。
+  - 未新增用户可配置入口，继续满足 [S-0001 D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) 单一 `dshr.exe` 运行时边界。
+
+|验证命令|结果|
+|---|---|
+|`node tools/uc/stage-windows.mjs` + `git diff --no-index --ignore-cr-at-eol crates/desktop/compat/desktop-index-0.4.json target/uc/desktop-index.json`|通过（0 差异）|
+|`& target/uc/rc402/node_modules/node-win-x64/bin/node.exe tools/uc/builtin-schemas.mjs`|通过|
+|`node --test tools/uc/uc.test.mjs tools/uc/client-registry.test.mjs tools/m1.2/parity/compat-gap-audit.test.mjs`|通过（12/12；`hashedOverrideCount = 53`，零新增哈希覆写）|
+|全部 9 组桌面 JS 兼容套件（`react-approval`、`react-cordis`、`react-layout`、`react-input`、`react-questions`、`react-composer`、`react-tool-cards`、`react-workspace`、`runtime-boundary`，指向 `dsh-0.4.0-rc.2`）|通过（133/133）|
+|`node crates/desktop/compat/check-embedded-react.mjs`（`PATH` 前置 `target/debug`，`DSHR_DESKTOP_DSH` 指向 `dsh-0.4.0-rc.2`）|通过（86/86）|
+|`node tools/m0.5/profile-interop.mjs target/uc/rc402 target/debug/dshr.exe`|通过（Base 109、Headless 111、用户层 113，`nativeAndOriginalHistoryEqual: true`）|
+|`cargo test --offline --locked --workspace --lib`|通过（`agent-core` 36/36 + 1 忽略、`embedded-node` 2/2、`plugin-host` 11/11 + 12 忽略、`session-log` 5/5 + 1 忽略）|
+|`cargo test --offline --locked -p dshr-desktop --bin dshr`|通过（116 passed，0 failed，196 ignored）|
+|7 项真实归档 `--ignored` 桌面集成测试（`installed_account_flow_without_host`、`installed_settings_contributions_without_host`、`installed_settings_window_without_host`、`installed_turn_bindings_without_host`、`installed_preset_declarations_ignore_legacy_grants`、`installed_live_preset_catalog`、`installed_renderer_verifies_every_entry_from_one_archive`）|通过（7/7）|
+|`cargo build --offline --locked -p dshr-desktop --bin dshr`|已更新 [target/debug/dshr.exe](../../target/debug/dshr.exe)，同目录保留 `dsh-0.4.0-rc.2`|
+
+说明：`cargo clippy --offline --locked --no-deps -p dshr-agent-core -p dshr-plugin-host -p dshr-session-log -- -D warnings` 零告警通过；`dshr-desktop` 与 `dshr-css-layout` 仅在未改动文件存在既有 clippy 提示（`markdown_view.rs`、`react_css_layout.rs`、`react_protocol.rs`、`react_questions.rs`、`conversation.rs`、`crates/css-layout/src/normalize.rs:457`）。另：`compat-gap-audit` 日志中出现既有 `shortcut.reference` `Cannot read properties of undefined (reading 'join')` 边界告警，不影响 `react-workspace.test.mjs` 的快捷键速查用例通过，后续可单独排查。

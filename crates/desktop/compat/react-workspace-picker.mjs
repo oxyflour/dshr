@@ -152,6 +152,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
         return welcome ? jsx(brandFrame, { ...owner, children: fallback.children }) : fallback.children;
       }
       if (name === 'conversation.hero.brand.mark') return fallback.fallback;
+      if (name === 'conversation.hero.headline') return fallback.children;
       if (name !== composerWorkspaceSeat) return null;
       return jsx(workspace.component, { ...owner, t, useWorkspaces: selectWorkspaces, createWorkspace,
         useDirectoryFlow: select => selectSnapshot(hooks.directoryFlow, select), renderSlot: renderFlow });
@@ -160,6 +161,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
     return jsx(homeState.Provider, { value: { enabled: picker.enabled, welcome }, children: jsx(content.component, {
       phase: 'empty', hero: true, variant: 'main', sessionId: selected ?? undefined,
       useSession: noSession, useInput: noSession, useComposerBlock: noSession,
+      useWorkspaceMark: select => select(false),
       useSessionStatus: noStatus, useSessions: selectSessions, useWorkspaces: selectWorkspaces,
       renderSlot, renderSlotChain: (_, __, opts) => opts.fallback, useFactorySlot: () => noop,
       selectWorkspace, onWorkspaceSelected: selectWorkspace, t: contentText,

@@ -11,7 +11,6 @@ import { createFilePreview } from './react-file-preview.mjs';
 import { createFileDrag, fileDragSeat } from './react-file-drag.mjs';
 import { createFeedbackClient, feedbackActions, feedbackSeat } from './react-feedback.mjs';
 import { registerScheduleCatalog } from './react-schedule-catalog.mjs';
-import { registerWorkflowRun } from './react-workflow-run.mjs';
 import { registerSubmittedPlans } from './react-submitted-plans.mjs';
 import { skillClientDigest } from './react-skill.mjs';
 import { chatClientDigest } from './react-chat-notice.mjs';
@@ -79,8 +78,8 @@ export function createToolCardClient(host, archive) {
   });
   const packages = host.load({
     chat: chatClientDigest,
-    'agent-team': '39a42b1f7fe2b9174b66b1f53875001787ccfdb8f79e7a30cf05a976ceefeb3f',
-    tool: 'fb0a9c3a3a8ed55aade5e86c3562d5082390ba4efa76e91a45a8369317ca3337',
+    'agent-team': 'aee0794c46c122a95911db539cb1869c9726eab0346a0896eac82c30f9407ee3',
+    tool: '2ed947d7a881f868bf93be59befe624e5752f338c9192d1351ac755d4fe2dd3e',
     skill: skillClientDigest,
     attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
     goal: goalClientDigest,
@@ -136,7 +135,7 @@ export function createToolCardClient(host, archive) {
   const presentedFiles = createPresentedFiles(host, ctx, fileMenu.globals);
   const fileContext = { ...ctx, inject: (_, run) => { run(fileContext); return noop; } };
   fileMenu.install(fileContext);
-  host.load({ deliverables: '02a980960e67a82417206a318a8e80d9c81add8922ec0b12ba8b6d3e98dfcfea' },
+  host.load({ deliverables: '362020858d4239d079babc9975d2ca3540b257035550cdd3b0e5c83fb77700ef' },
     { globals: { fetch: presentedFiles.fetch }, services: groups.services, components: { DiffBlock, diffTotals, ...reviewControls(host) } })
     .get('deliverables').apply(ctx);
   const Review = createReview(host, slots, locale, presentedFiles.render);
@@ -154,7 +153,7 @@ export function createToolCardClient(host, archive) {
   const reasoningFactory = slots.factory(reasoningContent);
   const deliverables = slots.get(turnTail, '@deepseek-ai/dsh-client-ui-deliverables');
   const schedules = registerScheduleCatalog(host, locale, { transcript: true });
-  const WorkflowRun = registerWorkflowRun(host, locale);
+  const WorkflowRun = () => null;
   const SubmittedPlans = registerSubmittedPlans(host, locale);
   const { hooks: presentedHooks, ...presentedActions } = deliverables.descriptor.inject();
   const usePresented = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
@@ -431,6 +430,8 @@ export function createToolCardClient(host, archive) {
       sessionId: view.session, t: locale.bind(deliverables.descriptor.locale),
       useContextMenu: fileMenu.useFor(view, card.key), useShowCodeDiff: select => select(Boolean(card.changes)),
       useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }),
+      useSession: select => select({ subagent: null, cwd: view.workspace }),
+      useProjection: (_key, select) => select ? select(undefined) : undefined,
       usePresentedOpen: select => usePresented(presentedHooks.presentedOpen, select),
       usePresentedHost: select => usePresented(presentedHooks.presentedHost, select),
       useChangesSummary: select => usePresented(presentedHooks.changesSummary, select),

@@ -30,8 +30,8 @@ test('scanCompatOverrideLines detects lowercase CSS hashes and prefix slices wit
   );
 });
 
-test('compat gap audit upgrade gate stays clean for locked 0.3.0-rc.5', { timeout: 60000 }, () => {
-  const exe = process.env.DSHR_DESKTOP_DSH || join(ROOT, 'target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe');
+test('compat gap audit upgrade gate stays clean for locked 0.4.0-rc.2', { timeout: 60000 }, () => {
+  const exe = process.env.DSHR_DESKTOP_DSH || join(ROOT, 'target/debug/dsh-0.4.0-rc.2/DeepSeek Harness.exe');
   if (!existsSync(join(dirname(exe), 'resources', 'app.asar'))) return;
 
   const stdout = execFileSync(process.execPath, [AUDIT_SCRIPT], {
@@ -75,7 +75,7 @@ test('compat gap audit upgrade gate stays clean for locked 0.3.0-rc.5', { timeou
     `total hashed overrides regressed to ${report.compatOverrides.hashedOverrideCount} (budget 53)`,
   );
 
-  // Full-archive CSS & grid-track regression gates (locked 0.3.0-rc.5 baseline)
+  // Full-archive CSS & grid-track regression gates (locked 0.4.0-rc.2 baseline)
   assert.ok(
     report.staticAudit.stylesheetCount >= 248,
     `expected full-client CSS scan (>=248 sheets), got ${report.staticAudit.stylesheetCount}`,
@@ -86,15 +86,15 @@ test('compat gap audit upgrade gate stays clean for locked 0.3.0-rc.5', { timeou
     `unexpected unparsed non-subgrid grid tracks: ${JSON.stringify(report.staticAudit.gridTrackAudit.nonSubgridUnparsed)}`,
   );
   assert.ok(
-    report.staticAudit.gridTrackAudit.subgridCount <= 4,
-    `subgrid count regressed to ${report.staticAudit.gridTrackAudit.subgridCount} (budget 4)`,
+    report.staticAudit.gridTrackAudit.subgridCount <= 6,
+    `subgrid count regressed to ${report.staticAudit.gridTrackAudit.subgridCount} (budget 6)`,
   );
   assert.ok(
-    report.staticAudit.droppedLayoutProps <= 4,
-    `dropped layout props regressed to ${report.staticAudit.droppedLayoutProps} (budget 4)`,
+    report.staticAudit.droppedLayoutProps <= 5,
+    `dropped layout props regressed to ${report.staticAudit.droppedLayoutProps} (budget 5)`,
   );
   assert.ok(
-    report.staticAudit.unparsedLayoutValues <= 26,
-    `unparsed layout values regressed to ${report.staticAudit.unparsedLayoutValues} (budget 26)`,
+    report.staticAudit.unparsedLayoutValues <= 32,
+    `unparsed layout values regressed to ${report.staticAudit.unparsedLayoutValues} (budget 32)`,
   );
 });

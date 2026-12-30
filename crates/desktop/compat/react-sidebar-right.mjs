@@ -7,12 +7,12 @@ import { bindClientHooks } from './react-state.mjs';
 import { requireDesktopDependency } from './react-work-docks.mjs';
 
 export const sidebarRightSeat = 'sidebar.right';
-export const dockkitClientDigest = '7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8';
-export const sidebarRightClientDigest = 'f048022e197f6b8e4193dc6876547bc45fb9afadb06dbbdaacb34853661d97cc';
-export const sidebarFilesClientDigest = 'ffc95f160bc4a8b1f4a8b435559eac566318862ae4583b8d5d6e81b77cee52e9';
-export const sidebarTerminalClientDigest = '93657ef690f87213a4c912a2ec2055346e591f38e99d5ca28a9838012cf982ce';
-export const sidebarBrowserClientDigest = 'baad28f323fe33373d2f98c3d66de030f3528cde0763c6661c55a7f39cb5d711';
-export const deliverablesClientDigest = '02a980960e67a82417206a318a8e80d9c81add8922ec0b12ba8b6d3e98dfcfea';
+export const dockkitClientDigest = 'ce20b4de122875df5006011ae79e38589503ffc9ae457dd2f2c596e00a4d3b9a';
+export const sidebarRightClientDigest = '1e1ae80578cf6ebd83818ae4213bde1fbd943546aeb99c9b0c7118cd5d1f8a69';
+export const sidebarFilesClientDigest = 'cec6110cb6f5aa626e7e559b739b07e85cc6ae06f6e619a2273a311f3d6ddd11';
+export const sidebarTerminalClientDigest = '0f2b1be92d8fca3ac164ebff570726a8b16a214dba8ff8b059d204a7437d98b2';
+export const sidebarBrowserClientDigest = '613100f4ec4802af9883d419e653b89c93a707edeed0548ec4b6885171601ff7';
+export const deliverablesClientDigest = '362020858d4239d079babc9975d2ca3540b257035550cdd3b0e5c83fb77700ef';
 
 const noop = () => {};
 const unsubscribe = () => noop;
@@ -436,9 +436,10 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
   };
 
   const workspaceFiles = {
-    list: async (sessionId, path) => {
+    list: async (sessionId, location) => {
+      const folder = typeof location === 'string' ? location : (location?.path ?? '');
       const res = await host.requestAction(host.current, 'workspaceFiles', {
-        action: 'list', session: sessionId, folder: path ?? '',
+        action: 'list', session: sessionId, folder,
       });
       if (!res?.ok) return { ok: false, error: normalizeRpcError(res?.error, 'Failed to list files') };
       return {
@@ -454,9 +455,11 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
         },
       };
     },
-    search: async (sessionId, request) => {
+    search: async (sessionId, locationOrRequest, maybeRequest) => {
+      const isLoc = maybeRequest !== undefined && typeof locationOrRequest === 'object' && locationOrRequest !== null && 'path' in locationOrRequest;
+      const request = isLoc ? { ...maybeRequest, path: locationOrRequest.path } : (locationOrRequest ?? {});
       const res = await host.requestAction(host.current, 'workspaceFiles', {
-        action: 'search', session: sessionId, ...(request ?? {}),
+        action: 'search', session: sessionId, ...request,
       });
       if (!res?.ok) return { ok: false, error: normalizeRpcError(res?.error, 'Failed to search files') };
       return {
@@ -539,8 +542,8 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
     const presented = presentBinding(binding, shortcutPlatform);
     return {
       id: def.id,
-      keys: presented.keys,
-      aria: presented.aria,
+      keys: Array.isArray(presented?.keys) ? presented.keys : [],
+      aria: presented?.aria ?? '',
       label: typeof def.label === 'function' ? def.label() : def.label,
     };
   };
@@ -548,7 +551,7 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
     const base = baseCatalog.getSnapshot() ?? [];
     const byId = new Map(base.map(item => [item.id, item]));
     for (const def of registeredShortcuts.values()) {
-      if (byId.has(def.id)) continue;
+      if (!def.id || byId.has(def.id)) continue;
       const entry = formatRegisteredShortcut(def);
       if (entry) byId.set(def.id, entry);
     }
@@ -679,6 +682,8 @@ export function registerSidebarRight(host, archive, locale, notify, { layoutHost
       SessionProvider,
       usePanelInfo: select => selectStore(panelInfoStore, select),
       useSessions: select => selectStore(sessions, select),
+      useSession: select => select({ subagent: null, cwd: sessions.getSnapshot().byId[sessionId]?.cwd }),
+      useProjection: (_key, select) => select ? select(undefined) : undefined,
       useContextMenu: noContextMenu,
       useTheme: select => selectStore(themeState, select),
       useMobile: () => false,

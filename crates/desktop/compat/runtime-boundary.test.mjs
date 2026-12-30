@@ -694,11 +694,11 @@ test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async 
   const vm = await import('node:vm');
   const { inspectDesktopArchive } = await import('../../../tools/dsh/desktop-asar.mjs');
 
-  const exe = process.env.DSHR_DESKTOP_DSH || new URL('../../../target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe', import.meta.url);
+  const exe = process.env.DSHR_DESKTOP_DSH || new URL('../../../target/debug/dsh-0.4.0-rc.2/DeepSeek Harness.exe', import.meta.url);
   const asarPath = typeof exe === 'string'
     ? join(dirname(exe), 'resources', 'app.asar')
     : new URL('./resources/app.asar', exe);
-  if (!existsSync(asarPath)) return t.skip('0.3.0-rc.5 app.asar not staged');
+  if (!existsSync(asarPath)) return t.skip('0.4.0-rc.2 app.asar not staged');
 
   const bundle = await readFile(new URL('./react-libnode.bundle.cjs', import.meta.url), 'utf8');
   const asarBytes = path => inspectDesktopArchive(asarPath, archive => archive.readBytes(path));
@@ -786,7 +786,7 @@ test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async 
 
   inspectDesktopArchive(asarPath, asar => {
     const version = asar.readJson('package.json').version;
-    if (version !== '0.3.0-rc.5') return t.skip(`expected 0.3.0-rc.5 archive, got ${version}`);
+    if (version !== '0.4.0-rc.2') return t.skip(`expected 0.4.0-rc.2 archive, got ${version}`);
     const missing = [];
     for (const [id, extra] of mounted) {
       const path = `dsh/node_modules/@deepseek-ai/dsh-client-${id}/lib/client.js`;
@@ -892,7 +892,7 @@ test('0.3 mounted UI clients resolve required DOM Element, document, and window 
   const combined = controls + '\n' + host;
   inspectDesktopArchive(asarPath, asar => {
     const version = asar.readJson('package.json').version;
-    if (version !== '0.3.0-rc.5') return t.skip(`expected 0.3.0-rc.5 archive, got ${version}`);
+    if (version !== '0.4.0-rc.2') return t.skip(`expected 0.4.0-rc.2 archive, got ${version}`);
     const missing = [];
     for (const id of packages) {
       const path = `dsh/node_modules/@deepseek-ai/dsh-client-${id}/lib/client.js`;

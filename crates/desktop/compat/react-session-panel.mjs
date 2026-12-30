@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 import { bindClientHooks } from './react-state.mjs';
 
-export const sessionPanelClientDigest = '799f431647de5a15b5dd8f04ec02d527c42985c4037bd88b53cb8bfb000a3b9d';
+export const sessionPanelClientDigest = '01f6e78898bfe6984f2171ffb72a91bb2870d5ff434e832adbf4eb7fccff78d0';
 export const sessionPanelAsideSeat = 'conversation.chat.aside';
 export const sessionPanelToggleSeat = 'conversation.session.header.utilities';
 const noop = () => {};
@@ -119,6 +119,10 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
   const asideText = locale.bind(asideEntry?.descriptor.locale);
   const noContextMenu = () => ({ getTriggerProps: (_target, props = {}) => props });
 
+  function wrapSlot(name, content) {
+    return jsx('div', { 'data-slot': name, style: { contents: true }, children: content });
+  }
+
   function renderNestedSlot(name, owner = {}, options = {}) {
     const boundRenderSlot = owner.sessionId !== undefined
       ? (childName, childOwner = {}, childOptions = {}) =>
@@ -126,10 +130,10 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
       : renderNestedSlot;
     if (options.only !== undefined) {
       const entry = slots.get(name, options.only);
-      if (!entry) return options.fallback ?? null;
+      if (!entry) return wrapSlot(name, options.fallback ?? null);
       const injected = entry.descriptor.inject?.() ?? {};
       const { hooks, ...rest } = injected;
-      return jsx(entry.component, {
+      return wrapSlot(name, jsx(entry.component, {
         ...rest,
         ...bindClientHooks(hooks),
         ...owner,
@@ -141,27 +145,39 @@ export function registerSessionPanel(host, locale, { sessions, workspaces, useMe
         useWorkspaces: select => selectStore(workspaces, select),
         useProjection: () => selectStore(emptyProjection, value => value),
         useHost: select => selectStore(hostFacts, select),
-      }, entry.descriptor.id);
+        useEnvironments: select => select([]),
+        useUnavailableDirectories: select => select(new Set()),
+        useRemoteAccess: () => false,
+        checkFolders: noop,
+      }, entry.descriptor.id));
     }
     const entries = slots.entriesOfSlot(name);
-    if (!entries.length) return options.fallback ?? null;
-    return entries.map(entry => {
+    if (!entries.length) return wrapSlot(name, options.fallback ?? null);
+    return wrapSlot(name, entries.map(entry => {
       const injected = entry.descriptor.inject?.() ?? {};
       const { hooks, ...rest } = injected;
-      return jsx(entry.component, {
-        ...rest,
-        ...bindClientHooks(hooks),
-        ...owner,
-        t: locale.bind(entry.descriptor.locale),
-        renderSlot: boundRenderSlot,
-        renderFactorySlot: renderNestedFactory,
-        useContextMenu: noContextMenu,
-        useSessions: select => selectStore(sessions, select),
-        useWorkspaces: select => selectStore(workspaces, select),
-        useProjection: () => selectStore(emptyProjection, value => value),
-        useHost: select => selectStore(hostFacts, select),
+      return jsx('div', {
+        'data-slot-item': entry.descriptor.id,
+        style: { contents: true },
+        children: jsx(entry.component, {
+          ...rest,
+          ...bindClientHooks(hooks),
+          ...owner,
+          t: locale.bind(entry.descriptor.locale),
+          renderSlot: boundRenderSlot,
+          renderFactorySlot: renderNestedFactory,
+          useContextMenu: noContextMenu,
+          useSessions: select => selectStore(sessions, select),
+          useWorkspaces: select => selectStore(workspaces, select),
+          useProjection: () => selectStore(emptyProjection, value => value),
+          useHost: select => selectStore(hostFacts, select),
+          useEnvironments: select => select([]),
+          useUnavailableDirectories: select => select(new Set()),
+          useRemoteAccess: () => false,
+          checkFolders: noop,
+        }),
       }, entry.descriptor.id);
-    });
+    }));
   }
 
   function renderNestedFactory(name, owner = {}) {

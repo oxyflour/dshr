@@ -44,9 +44,17 @@ export function createClientContext(services, view) {
 
   function get(name) {
     if (closed || typeof name !== 'string') return;
-    if (name.startsWith('remote.')) {
+    if (name.startsWith('remote.') || name.startsWith('remote:')) {
       const key = name.slice(7);
       if (ctx.remote && Object.hasOwn(ctx.remote, key)) return ctx.remote[key];
+    } else if (name.startsWith('connection.') || name.startsWith('connection:')) {
+      const key = name.slice(11);
+      if (ctx.connection && Object.hasOwn(ctx.connection, key)) return ctx.connection[key];
+    } else if (name.startsWith('uiSession.') || name.startsWith('uiSession:')) {
+      const key = name.slice(10);
+      if (ctx.uiSession && Object.hasOwn(ctx.uiSession, key)) return ctx.uiSession[key];
+    } else if (name === 'std:timer') {
+      return ctx.std?.timer ?? ctx.timer;
     } else if (Object.hasOwn(ctx, name)) return ctx[name];
   }
 
@@ -130,7 +138,8 @@ export function createClientContext(services, view) {
 export function createClientInstaller(ctx, clients, enabled) {
   const installed = new Set();
   return (key, selected = true) => {
-    if (!selected || !enabled.has('@deepseek-ai/dsh-client-ui-' + key)) return false;
+    const id = key.startsWith('@') ? key : '@deepseek-ai/dsh-client-ui-' + key;
+    if (!selected || !enabled.has(id)) return false;
     if (!installed.has(key)) {
       const client = clients.get(key);
       if (!client) throw new Error('Missing verified Desktop Client ' + key);
@@ -188,7 +197,7 @@ export function createClientGroup(owner, pins, load) {
     // Revisit pending dependencies when the surface gains or loses a service.
     // Fresh RPC closures on each describe do not themselves invalidate stores.
     const available = Object.keys(services).filter(key => services[key] !== undefined)
-      .concat(Object.keys(services.remote ?? {}).map(key => 'remote.' + key)).sort().join('\n');
+      .concat(Object.keys(services.remote ?? {}).flatMap(key => ['remote.' + key, 'remote:' + key])).sort().join('\n');
     if (selection && selection.available === available && selection.services.slots === services.slots &&
         next.size === selection.enabled.size && [...next].every(id => selection.enabled.has(id))) return;
     clear();

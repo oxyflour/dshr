@@ -12,7 +12,7 @@ export function declarations(code) {
     if (ns) forms.add(ns);
   }
   const inject = code.match(/\b(?:const|var|let) inject=\[([^\]]*)\]/)?.[1] ?? '';
-  const services = [...inject.matchAll(/[`'"]([\w.-]+)[`'"]/g)].map(m => m[1]);
+  const services = [...inject.matchAll(/[`'"]([\w.:-]+)[`'"]/g)].map(m => m[1]);
   return { slots: [...slots], forms: [...forms], services };
 }
 

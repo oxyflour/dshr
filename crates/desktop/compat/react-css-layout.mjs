@@ -1,9 +1,11 @@
 // Generic, React/DOM-free CSS layout normalization and Taffy LayoutStyle IR builder.
 // Mirrors `crates/css-layout` (`dshr-css-layout`) schema (`S-0004 CL-02 / CL-05`).
 
+export const GRID_AUTO_FULL_WIDTH = Symbol('dshr.gridAutoFullWidth');
+
 const TABLE_CONTAINER_TAGS = new Set(['table', 'thead', 'tbody', 'tfoot']);
 const LIST_TAGS = new Set(['ul', 'ol', 'li']);
-const BLOCK_STRETCH_TAGS = new Set(['div', 'section', 'ul', 'form', 'article', 'main']);
+const BLOCK_STRETCH_TAGS = new Set(['div', 'section', 'ul', 'form', 'article', 'main', 'input']);
 
 function splitTopLevel(value, separator) {
   const parts = [];
@@ -618,8 +620,23 @@ export function createLayoutNormalizer({
 
     // Resolve relationships after reconciliation, including children returned
     // by a separate React component. Do not mutate their cached base style.
+    const isRowFlex = parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns;
+    const isRawGrid = parentStyle?.displayMode === 'grid' && Boolean(parentStyle?.gridTemplateColumnsRaw);
     for (let index = 0; index < children.length; index++) {
       const child = children[index];
+      if (isRowFlex && !child.portal && child.style?.position !== 'absolute' &&
+          child.style?.[GRID_AUTO_FULL_WIDTH] && !child.style.flexGrow) {
+        const nextStyle = { ...child.style };
+        delete nextStyle.fullWidth;
+        delete nextStyle[GRID_AUTO_FULL_WIDTH];
+        if (nextStyle.cssLayout?.width?.kind === 'percent' && nextStyle.cssLayout.width.value === 1) {
+          const nextLayout = { ...nextStyle.cssLayout };
+          delete nextLayout.width;
+          nextStyle.cssLayout = nextLayout;
+        }
+        child.style = nextStyle;
+        mutated?.push(child);
+      }
       const childHasHMargin = hasHorizontalMargin(child.style);
       if (stretchScrollColumn && !childHasHMargin && BLOCK_STRETCH_TAGS.has(child.tag) &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
@@ -637,8 +654,8 @@ export function createLayoutNormalizer({
         child.style = { flexDirection: 'column', fullWidth: true, minWidth: 0, ...child.style };
       }
       const blockFullWidth = !parentStyle?.flexDirection && parentStyle?.fullWidth === true;
-      if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') &&
-          child.tag === 'div' && !child.style?.flexDirection && !child.style?.contents && !child.style?.hidden &&
+      if (!isRawGrid && parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') &&
+          (child.tag === 'div' || child.tag === 'input') && !child.style?.flexDirection && !child.style?.contents && !child.style?.hidden &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
           child.style?.position !== 'absolute' && (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
         if (!child.style?.fullWidth && !childHasHMargin) {
@@ -654,7 +671,8 @@ export function createLayoutNormalizer({
           }
         }
       }
-      if (((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span', 'button'].includes(child.tag)) ||
+      if (!isRawGrid &&
+          ((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span', 'button'].includes(child.tag)) ||
           (blockFullWidth && child.tag === 'div')) &&
           !childHasHMargin &&
           (child.style?.flexDirection === 'row' || child.style?.flexDirection === 'column') &&

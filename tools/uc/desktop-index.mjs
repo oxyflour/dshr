@@ -7,8 +7,8 @@ import { inspectDesktopArchive } from '../dsh/desktop-asar.mjs';
 export function desktopIndex(path) {
   const bytes = readFileSync(path);
   const sha256 = data => createHash('sha256').update(data).digest('hex');
-  if (sha256(bytes) !== 'dcba596dba0a2658307a1565ff0bce2b01303d826e6b8fe52d977cff6eda4e96') {
-    throw new Error('Unexpected Desktop 0.3.0-rc.5 archive');
+  if (sha256(bytes) !== 'd2be2659c803b0e228b45b58b3cfd4db1bf015e3885ac298a288ec99a401f5d4') {
+    throw new Error('Unexpected Desktop 0.4.0-rc.2 archive');
   }
   return inspectDesktopArchive(path, archive => {
     const base = archive.contentOffset;

@@ -12,7 +12,7 @@ export function createMessageQuote(host) {
   const session = { removed: false, subagent: null };
   const useSession = select => select(session);
   host.load({ quotes: { name: '@deepseek-ai/dsh-message-quotes',
-    digest: '5b6371351989a579bba2095b39ef34ccc4cdb8519c9e8e08a64c9e4ac8f8df12' } }).get('quotes').apply({
+    digest: '1f6f40c0a1573d92467995649e7cf64430103c494ecfe1d5834ae5b5ba0bb8af' } }).get('quotes').apply({
     slots, locale, sessions: { binding: id => id === host.current?.session
       ? { session: { getSnapshot: () => session } } : undefined },
     effect: run => run(), uiConversation: { userText: { register() {} },

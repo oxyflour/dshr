@@ -87,7 +87,7 @@ async fn selection(
     static DIRECTORY: std::sync::OnceLock<Vec<Client<'static>>> = std::sync::OnceLock::new();
     let directory = DIRECTORY.get_or_init(|| {
         serde_json::from_str(include_str!(
-            "../../../desktop/compat/client-registry-0.3.json"
+            "../../../desktop/compat/client-registry-0.4.json"
         ))
         .expect("locked client directory")
     });

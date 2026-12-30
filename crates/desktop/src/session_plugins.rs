@@ -20,6 +20,10 @@ impl SessionResourceTarget {
         })
     }
 
+    pub(super) fn from_scope(view: WeakEntity<Conversation>, scope: TurnScope) -> Self {
+        Self { view, scope }
+    }
+
     pub(super) fn open(&self, file: FilePreview, cx: &mut App) {
         let _ = self.view.update(cx, |this, cx| {
             this.open_workspace_sidebar(&self.scope, file, cx)

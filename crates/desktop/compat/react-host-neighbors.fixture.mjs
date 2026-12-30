@@ -10,21 +10,21 @@ process.noAsar = true;
 const host = createReactHost(process.argv[2], message => process.stdout.write(JSON.stringify(message) + '\n'));
 const clients = host.load({
   skill: skillClientDigest,
-  'permission-presets': '794dda3df2e36361eb961fac12ed02f0a1805ac16c2bff81661a08f1a8962233',
-  goal: '9e5a666378d68f1dc4330f175e5974b8a615cd9540559141ca18584150b9c6ca',
+  'permission-presets': 'fdf6b1f718b0a83bf26ef4abf3bbf019968bd62a2552993aa2f4323c68a2cd60',
+  goal: '9fb805f9cabaa48493928d536b4ea125656992ba404a3d417cdee9f29fc36d4f',
   attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
 });
-const trigger = host.load({ 'model-selection': 'b3e2d7acd1255f644720a0f330bf054f07f2a19f08329d9e42d85d2deff420b9', 'input-trigger': 'b045fa7871c394613c9b62bb2726ea04c65b6b68a0360ce89014060cbc68e208' },
+const trigger = host.load({ 'model-selection': 'd218636acc56e81a8f1062cc0bcf46611970138640949adf6878adeb52adc363', 'input-trigger': '63e0a84552065b369aa25d40c97edaed89ee37db85a50c6e5a36164dec94fd66' },
   { services: { '@deepseek-ai/cordis': { Service: class {} } } });
 for (const [name, client] of trigger) clients.set(name, client);
 const menu = jobMenu(host);
-clients.set('jobs', host.load({ jobs: 'f2b6b1af957b757fd1ff61b0f50dddf5202322d42ae5f865c5eab1aec2dc5a30' }, {
+clients.set('jobs', host.load({ jobs: '79f836df004a2843f5f86d265cce4d429172808a1ad5e040ec6873d2c8b66b2b' }, {
   services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: menu.render, jsxs: menu.render } },
   components: { MenuSurface: menu.MenuSurface },
 }).get('jobs'));
 const pages = host.load({
-  'settings-general': '7881236256d3af79432c84d69cb96b93182325d05ab9a98ff0193553aa7362e0',
-  'plugin-manager': 'b4a3d1f97ec1fc0b7a13ed8ab77d896388617bd885acf3ce89d08c754713bc8e',
+  'settings-general': '2eefc721bfb3404ccbdc93d9611aa419640897673eb42714cbb0248a5fe98ce9',
+  'plugin-manager': '01fd3ab4efacefa2b5ee26cb81bcf930d5dfeb818414395327611114177fe3bf',
 }, {
   components: { ConnectionIndicator: () => null, useModalLayer: () => {} },
 });

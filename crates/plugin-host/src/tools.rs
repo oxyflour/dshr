@@ -59,7 +59,7 @@ pub(crate) fn locked_packages_present(installation: &Path, mut packages: Vec<&st
         let package = installation.join("node_modules").join(name);
         let path = package.join("package.json");
         let version = if name == "@deepseek-ai/cordis" {
-            "4.2.1"
+            "4.3.0"
         } else {
             DSH_VERSION
         };

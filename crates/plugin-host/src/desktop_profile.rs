@@ -91,6 +91,7 @@ impl DesktopRegistrations {
         json!({
             "!ctx.get('profileContext')": false,
             "ctx.get('profileContext')?.name !== 'desktop'": false,
+            "ctx.get('profileContext')?.name !== 'desktop' && (ctx.get('profileContext')?.name !== 'web' || !ctx.get('profileContext')?.runtimeVersion)": false,
             "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
                 !self.0.has_primary_runtime(),
             "process.platform === 'win32'": cfg!(windows),

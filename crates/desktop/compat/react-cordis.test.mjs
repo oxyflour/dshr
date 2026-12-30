@@ -154,8 +154,8 @@ test('locked Cordis timer and theme services own their effects until the Client 
   };
   const owner = { pluginId: 'services', packageId: 'v1', pluginRunId: 'run1' };
   const half = { ...owner, name: 'Services fixture', agentId: 'owner', code: `
-    return { inject: ['slots', 'theme', 'timer'], async apply(ctx) {
-      await ctx.timer.timeout(20);
+    return { inject: ['slots', 'theme', 'std:timer'], async apply(ctx) {
+      await ctx.std.timer.timeout(20);
       let changes = 0;
       ctx.on('theme/change', () => changes++);
       const earlier = ctx.theme.overrideTokens('first', { '--fixture': { light: '#010101', dark: '#101010' } });
@@ -189,7 +189,7 @@ test('locked Cordis timer and theme services own their effects until the Client 
   assert.equal((await request(2, 'retract', owner)).ok, true);
 
   const witness = { pluginId: 'witness', packageId: 'v2', pluginRunId: 'run2', name: 'Teardown fixture', agentId: 'owner', code: `
-    return { inject: ['slots', 'theme', 'timer'], apply(ctx) {
+    return { inject: ['slots', 'theme', 'std:timer'], apply(ctx) {
       ctx.slots.register({ name: 'tool.view.cordis', key: 'self' }, () => React.createElement('span', null,
         ctx.theme.getTheme().active.tokens['--fixture'] ?? 'original theme'));
       ctx.timeout(async () => { await host.call('witness'); }, 300);

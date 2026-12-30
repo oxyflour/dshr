@@ -11,7 +11,7 @@ const empty = [];
 
 export function installConfigForms(host, context) {
   context.plugin(host.load({
-    settings: 'ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6',
+    settings: '2fd0248b91df73239f2d094330f7e401860e4095556069917181da1ff8218611',
   }, { services: { '@deepseek-ai/cordis': { Service } }, globals: { structuredClone } }).get('settings'));
 }
 
@@ -134,7 +134,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
   }
 
   const client = host.load({
-    'settings-general': '7881236256d3af79432c84d69cb96b93182325d05ab9a98ff0193553aa7362e0',
+    'settings-general': '2eefc721bfb3404ccbdc93d9611aa419640897673eb42714cbb0248a5fe98ce9',
   }, {
     components: { ConnectionIndicator: () => null, useModalLayer: noop },
     services: {
@@ -146,6 +146,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
   client.apply({
     slots, locale, shortcuts: { catalog, register: () => noop },
     remote: { $host: { isLoopback: false } },
+    reflect: { provide: () => noop },
     // Only the launcher belongs to this host. The opened settings surface
     // continues to own its category, updates, and modal state.
     remoteAccess: { whenAccess: (action, run) => action === 'settings/describe' ? run() : noop },

@@ -18,7 +18,7 @@ const licenses = ['@gpuix/react', 'react', 'react-reconciler']
   .join('\n');
 
 function desktopArchive() {
-  const desktop = process.env.DSHR_DESKTOP_DSH || resolve(source, '../../../target/debug/dsh-0.3.0-rc.5/DeepSeek Harness.exe');
+  const desktop = process.env.DSHR_DESKTOP_DSH || resolve(source, '../../../target/debug/dsh-0.4.0-rc.2/DeepSeek Harness.exe');
   return resolve(dirname(desktop), 'resources/app.asar');
 }
 
@@ -51,7 +51,7 @@ const lockedTimer = {
     builder.onResolve({ filter: /^@deepseek-ai\/cordis-plugin-timer$/ }, () => ({ path: 'timer', namespace: 'dshr-cordis' }));
     builder.onLoad({ filter: /^timer$/, namespace: 'dshr-cordis' }, () => ({
       contents: lockedDesktopEntry('cordis-plugin-timer', 'lib/index.js',
-        'cf37f285b6ca581d30668e6dd55a465b3c29573a1b1377b9e37f759cc51c1820'),
+        '700b7ad5393c26ec212321b9512a37ad6606a18559e1fc3d92719fc8867a58eb'),
     }));
   },
 };
@@ -155,8 +155,8 @@ export async function bundleHostedClient(entry, outfile) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const embedded = resolve(source, 'react-libnode.bundle.cjs');
   const index = desktopIndex(desktopArchive());
-  writeFileSync(resolve(source, 'client-registry-0.3.json'), JSON.stringify(clientRegistry(desktopArchive(), index), null, 2) + '\n');
+  writeFileSync(resolve(source, 'client-registry-0.4.json'), JSON.stringify(clientRegistry(desktopArchive(), index), null, 2) + '\n');
   await bundleHostedClient('react-worker.mjs', resolve(source, 'react-approval.bundle.cjs'));
   await bundleHostedClient('react-libnode.mjs', embedded);
-  writeFileSync(resolve(source, 'desktop-index-0.3.json'), JSON.stringify(index, null, 2) + '\n');
+  writeFileSync(resolve(source, 'desktop-index-0.4.json'), JSON.stringify(index, null, 2) + '\n');
 }

@@ -5,13 +5,13 @@ import { pathToFileURL } from 'node:url';
 
 const require = createRequire(resolve(process.argv[1], 'package.json'));
 const dsh = require('@deepseek-ai/dsh/package.json').version;
-const cordis = '4.2.1';
+const cordis = '4.3.0';
 function locked(name, version = dsh) {
   const pkg = '@deepseek-ai/' + name;
   if (require(pkg + '/package.json').version !== version) throw Error(`${name} requires ${version}`);
   return pathToFileURL(require.resolve(pkg));
 }
-if (dsh !== '0.3.0-rc.5') throw Error('incorrect DSH release');
+if (dsh !== '0.4.0-rc.2') throw Error('incorrect DSH release');
 const credential = process.env.DSHR_MODEL_CREDENTIAL;
 delete process.env.DSHR_MODEL_CREDENTIAL;
 globalThis.console = new Console(process.stderr);

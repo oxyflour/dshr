@@ -98,7 +98,10 @@ const stockImports = {
   '@deepseek-ai/dsh-client-ui-primitives': {},
   '@deepseek-ai/dsh-client-ui-primitives/client': {},
   '@deepseek-ai/dsh-client-store': { defineStore: definition => definition },
-  '@deepseek-ai/cordis': { Context, Service },
+  '@deepseek-ai/cordis': {
+    Context, Service,
+    normalizeServiceName: name => name.includes('.') ? name.replaceAll('.', ':') : name,
+  },
 };
 
 function stockClient(name) {
@@ -178,7 +181,7 @@ function openRunner() {
   const { DynamicCordisPackageRunner } = stockClient('@deepseek-ai/dsh-cordis-client-runner');
   const diagnostic = (agentId, pluginId, pluginRunId, failure) => ({ agentId, pluginId, pluginRunId, failure });
   return new DynamicCordisPackageRunner({
-    ctx: { get: name => ['slots', 'timer', 'theme'].includes(name) ? true : undefined },
+    ctx: { get: name => ['slots', 'timer', 'std:timer', 'theme'].includes(name) ? true : undefined },
     modules: { invalidate: id => modules.delete(id) },
     loader: {
       create({ name }) { fibers.set(name, mountFiber(modules.get(name)())); return name; },

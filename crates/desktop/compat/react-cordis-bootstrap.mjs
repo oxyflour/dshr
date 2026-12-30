@@ -1,7 +1,7 @@
 export const runnerPath = 'dsh/node_modules/@deepseek-ai/dsh-cordis-client-runner/lib/client.js';
-export const runnerDigest = '1cca836b0f03d6efc30433b5b27c07f1a9f787c371ec87772945d4e955cb044e';
+export const runnerDigest = '39f7aa6c8475a2a2eb266de38f464a6e134220e1330629f2b17132ea32727505';
 export const themePath = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js';
-export const themeDigest = 'af8d2242a50b78f50a02e6b2601b178c40e85e8ca2f65ae6e1b7f6bc18042617';
+export const themeDigest = 'b9cfc9104429db79a671dc1adbf0766a2c41771e022d1cd9626c339c182e83e2';
 export const preludeSource = `{
   const noop = () => {};
   globalThis.console = { error: noop, warn: noop, info: noop, log: noop, debug: noop };

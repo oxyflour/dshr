@@ -685,7 +685,7 @@ test('CSS audit reports skipped selectors, dropped properties, unparsed values, 
   const audited = createStyleEngine([], () => ctx, { audit: true });
   audited.addSheet([
     '.card::before{content:"";position:absolute}',
-    '.card{float:left;aspect-ratio:16/9;cursor:pointer;backdrop-filter:blur(8px);width:calc(100% * 50%);color:var(--missing-token)}',
+    '.card{float:left;aspect-ratio:16/9;cursor:pointer;user-select:none;backdrop-filter:blur(8px);width:calc(100% * 50%);color:var(--missing-token)}',
   ].join(''));
   const node = { id: 1, tag: 'div', classes: ['card'], attrs: {} };
   audited.beginFrame();
@@ -699,8 +699,9 @@ test('CSS audit reports skipped selectors, dropped properties, unparsed values, 
   assert.ok(report.skippedSelectors.some(item => item.reason === 'pseudo-element'));
   assert.ok(report.droppedProperties.some(item => item.property === 'float' && item.category === 'layout'));
   assert.ok(!report.droppedProperties.some(item => item.property === 'aspect-ratio'));
+  assert.ok(!report.droppedProperties.some(item => item.property === 'cursor'));
   assert.ok(report.droppedProperties.some(item => item.property === 'backdrop-filter' && item.category === 'visual'));
-  assert.ok(report.droppedProperties.some(item => item.property === 'cursor' && item.category === 'benign'));
+  assert.ok(report.droppedProperties.some(item => item.property === 'user-select' && item.category === 'benign'));
   assert.ok(report.unparsedValues.some(item => item.property === 'width'));
   assert.ok(report.unresolvedVars.some(item => item.name === '--missing-token'));
 });
@@ -909,4 +910,199 @@ test('CSS Phase 1 & 2 handle FileDiff max-content tracks, font shorthand, em/ch/
   assert.equal(indent.paddingLeft, 35);
   assert.ok(Math.abs(indent.marginRight - 8.4) < 0.01);
   assert.ok(Math.abs(indent.minHeight - 19.6) < 0.01);
+});
+
+test('1-column grid, :has() selectors, and calc(100cqw + ...) behave per CSS spec', () => {
+  const css = createStyleEngine([':root{--plugin-page-inset:24px}']);
+  css.addSheet(`
+    .columns { grid-template-columns: minmax(0, 1fr) 260px; align-items: start; display: grid; }
+    .columns[data-compact="true"] { grid-template-columns: minmax(0, 1fr); }
+    .pageBody { padding: 0 var(--plugin-page-inset); width: calc(100cqw + 2 * var(--plugin-page-inset)); }
+    .pageBody:has(>.myWorkspace, >.tabPanel) { overflow: hidden; padding-bottom: 0; }
+    .card:has(button) { border: 1px solid #334455; }
+  `);
+
+  const compactCols = css.matchRules({
+    tag: 'div',
+    classes: ['columns'],
+    attrs: { 'data-compact': 'true' },
+  });
+  assert.equal(compactCols.flexDirection, 'column', '1-column grid must stay column flex even when grid-template-columns precedes display: grid');
+  assert.equal(compactCols.fullWidth, true);
+  assert.equal(compactCols.gridTemplateColumnsRaw, 'minmax(0, 1fr)', '1-column grid must keep gridTemplateColumnsRaw for cssLayout');
+
+  const pageBody = css.matchRules({
+    tag: 'div',
+    classes: ['pageBody'],
+    attrs: {},
+    getChildren: () => [{ tag: 'div', classes: ['myWorkspace'], attrs: {}, children: [] }],
+  });
+  assert.equal(pageBody.fullWidth, true, 'width: calc(100cqw + ...) must map to fullWidth');
+  assert.equal(pageBody.clip, true, ':has(>.myWorkspace, >.tabPanel) must match direct child');
+  assert.equal(pageBody.paddingBottom, 0);
+
+  const plainBody = css.matchRules({
+    tag: 'div',
+    classes: ['pageBody'],
+    attrs: {},
+    getChildren: () => [{ tag: 'div', classes: ['other'], attrs: {}, children: [] }],
+  });
+  assert.equal(plainBody.paddingBottom, undefined, ':has() must not match when child does not match');
+
+  const cardWithBtn = css.matchRules({
+    tag: 'div',
+    classes: ['card'],
+    attrs: {},
+    getChildren: () => [{
+      tag: 'div', classes: ['inner'], attrs: {},
+      children: [{ tag: 'button', classes: [], attrs: {}, children: [] }],
+    }],
+  });
+  assert.equal(cardWithBtn.borderWidth, 1, 'descendant :has(button) must match nested button');
+
+  const cardWithoutBtn = css.matchRules({
+    tag: 'div',
+    classes: ['card'],
+    attrs: {},
+    getChildren: () => [{ tag: 'span', classes: [], attrs: {}, children: [] }],
+  });
+  assert.equal(cardWithoutBtn.borderWidth, undefined);
+
+  css.addSheet(`
+    .section:not(:has(>.body>[data-activities])) { display: none; }
+    .mask:has(+.shortcut) { opacity: 0.5; }
+  `);
+  const activeSection = css.matchRules({
+    tag: 'section',
+    classes: ['section'],
+    attrs: {},
+    getChildren: () => [{
+      tag: 'div', classes: ['body'], attrs: {},
+      children: [{ tag: 'div', classes: [], attrs: { 'data-activities': '' }, children: [] }],
+    }],
+  });
+  assert.equal(activeSection.hidden, undefined, 'multi-step :has(>.body>[data-activities]) must keep section visible');
+  const emptySection = css.matchRules({
+    tag: 'section',
+    classes: ['section'],
+    attrs: {},
+    getChildren: () => [{
+      tag: 'div', classes: ['body'], attrs: {},
+      children: [{ tag: 'div', classes: [], attrs: {}, children: [] }],
+    }],
+  });
+  assert.equal(emptySection.hidden, true, ':not(:has(>.body>[data-activities])) must hide section when missing');
+  const renderTimeSection = css.matchRules({
+    tag: 'section',
+    classes: ['section'],
+    attrs: {},
+  });
+  assert.equal(renderTimeSection.hidden, undefined, 'render-time match without children must defer :has() rules so elements are not unmounted prematurely');
+  const mask = css.matchRules({
+    tag: 'span',
+    classes: ['mask'],
+    attrs: {},
+    getChildren: () => [{ tag: 'span', classes: ['shortcut'], attrs: {}, children: [] }],
+  });
+  assert.equal(mask.opacity, undefined, 'sibling relative :has(+.shortcut) must not match descendants');
+});
+
+test('synthetic grid fullWidth clears on 0fr override and flex-row parents while preserving explicit width: 100%', () => {
+  const css = createStyleEngine([], () => ({ viewportWidth: 1280 }));
+  css.addSheet(`
+    .collapse { display: grid; grid-template-columns: 1fr; overflow-x: clip; }
+    .collapse[data-collapsed] { grid-template-columns: 0fr; }
+    .explicit { display: grid; width: 100%; grid-template-columns: 1fr; }
+    .explicit[data-collapsed] { grid-template-columns: 0fr; }
+  `);
+
+  const expanded = css.matchRules({ tag: 'span', classes: ['collapse'], attrs: {} });
+  assert.equal(expanded.fullWidth, true);
+  assert.equal(expanded.gridTemplateColumnsRaw, '1fr');
+
+  const collapsed = css.matchRules({ tag: 'span', classes: ['collapse'], attrs: { 'data-collapsed': '' } });
+  assert.equal(collapsed.fullWidth, undefined, '0fr override must clear synthetic grid fullWidth');
+  assert.equal(collapsed.gridTemplateColumnsRaw, '0fr');
+
+  const explicitCollapsed = css.matchRules({ tag: 'span', classes: ['explicit'], attrs: { 'data-collapsed': '' } });
+  assert.equal(explicitCollapsed.fullWidth, true, 'explicit width: 100% must survive 0fr override');
+
+  const autoGridChild = {
+    id: 1,
+    tag: 'span',
+    style: {
+      ...expanded,
+      cssLayout: {
+        tag: 'span',
+        display: 'grid',
+        gridTemplateColumns: '1fr',
+        width: { kind: 'percent', value: 1 },
+      },
+    },
+    children: [],
+  };
+  const explicitGridChild = {
+    id: 2,
+    tag: 'span',
+    style: {
+      ...css.matchRules({ tag: 'span', classes: ['explicit'], attrs: {} }),
+      cssLayout: {
+        tag: 'span',
+        display: 'grid',
+        gridTemplateColumns: '1fr',
+        width: { kind: 'percent', value: 1 },
+      },
+    },
+    children: [],
+  };
+  const mutated = [];
+  css.applyChildren([], [autoGridChild, explicitGridChild], () => [], [], { flexDirection: 'row' }, undefined, mutated);
+  assert.equal(autoGridChild.style.fullWidth, undefined, 'flex-row parent must strip synthetic fullWidth');
+  assert.equal(autoGridChild.style.cssLayout.width, undefined, 'flex-row parent must strip synthetic cssLayout.width');
+  assert.equal(explicitGridChild.style.fullWidth, true, 'flex-row parent must preserve explicit width: 100%');
+  assert.deepEqual(explicitGridChild.style.cssLayout.width, { kind: 'percent', value: 1 });
+  assert.equal(mutated.includes(autoGridChild), true);
+  assert.equal(mutated.includes(explicitGridChild), false);
+
+  const innerSpan = { id: 3, tag: 'span', style: { displayMode: 'flex', flexDirection: 'row', minWidth: 0 }, children: [] };
+  css.applyChildren([], [innerSpan], () => [], [], expanded);
+  assert.equal(innerSpan.style.fullWidth, undefined, 'raw grid parent must not stamp fullWidth onto span children');
+});
+
+test('plugin stylesheet :root custom properties resolve clamp width and right offset', () => {
+  const css = createStyleEngine([], () => ({ viewportWidth: 1600, dark: false }));
+  css.addSheet(`
+    :root { --panel-clear: 40px; --panel-edge: 8px; --panel-min-width: 300px; }
+    .panel {
+      top: 12px;
+      right: var(--panel-edge);
+      width: clamp(var(--panel-min-width), calc(var(--missing, 0px) - var(--panel-clear) - var(--panel-edge)), 360px);
+      position: absolute;
+      overflow-y: auto;
+    }
+  `);
+  const style = css.matchRules({ tag: 'aside', classes: ['panel'], attrs: {} });
+  assert.equal(style.right, 8, 'right: var(--panel-edge) must resolve to 8');
+  assert.equal(style.width, 300, 'width: clamp(...) must resolve to --panel-min-width (300)');
+  assert.equal(style.fullWidth, undefined, 'resolved explicit clamp width must not fall back to fullWidth');
+});
+
+test('CSS cursor keyword parsing supports var() and auto clearing', () => {
+  const css = createStyleEngine([], () => ({ viewportWidth: 1600, dark: false }));
+  css.addSheet(`
+    :root { --grip-cursor: col-resize; }
+    .ptr { cursor: pointer; }
+    .def { cursor: default; }
+    .txt { cursor: text; }
+    .grip { cursor: var(--grip-cursor); }
+    .cross { cursor: crosshair !important; }
+    .reset { cursor: pointer; }
+    .reset.auto { cursor: auto; }
+  `);
+  assert.equal(css.matchRules({ tag: 'div', classes: ['ptr'], attrs: {} }).cursor, 'pointer');
+  assert.equal(css.matchRules({ tag: 'div', classes: ['def'], attrs: {} }).cursor, 'default');
+  assert.equal(css.matchRules({ tag: 'div', classes: ['txt'], attrs: {} }).cursor, 'text');
+  assert.equal(css.matchRules({ tag: 'div', classes: ['grip'], attrs: {} }).cursor, 'col-resize');
+  assert.equal(css.matchRules({ tag: 'div', classes: ['cross'], attrs: {} }).cursor, 'crosshair');
+  assert.equal(css.matchRules({ tag: 'div', classes: ['reset', 'auto'], attrs: {} }).cursor, undefined);
 });

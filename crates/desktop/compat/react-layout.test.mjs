@@ -40,10 +40,24 @@ test('session panel switches between docked and overlay across viewport resize',
   send({ kind: 'show', snapshot });
   const wide = await next(frame => frame.kind === 'frame' && aside(frame) && nodes(aside(frame)).some(node => node.text?.includes('Helper')));
   assert.equal(toggleButton(wide)?.title, '隐藏会话面板');
+  const toggleBtn = toggleButton(wide);
+  const glyphSpan = toggleBtn.children.find(n => n.style?.gridTemplateColumnsRaw === '1fr');
+  const collapsedSpan = toggleBtn.children.find(n => n.style?.gridTemplateColumnsRaw === '0fr');
+  assert(glyphSpan, 'session panel toggle should include 1fr glyph collapse span');
+  assert(collapsedSpan, 'session panel toggle should include 0fr collapsed part span');
+  assert.equal(glyphSpan.style.fullWidth, undefined, '1fr glyph collapse span must not inherit synthetic fullWidth in flex-row button');
+  assert.equal(glyphSpan.style.cssLayout?.width, undefined, '1fr glyph collapse span must not set cssLayout.width: 100%');
+  assert.equal(collapsedSpan.style.fullWidth, undefined, '0fr collapsed part span must not inherit synthetic fullWidth');
+  assert.equal(glyphSpan.children[0]?.style?.fullWidth, undefined, 'inner icon wrapper span must not inherit synthetic fullWidth');
   assert(
     nodes(aside(wide)).some(node => node.text?.includes('history workspace')),
     'session panel environment section must render ProjectRow workspace name',
   );
+  const dockedPanel = find(wide, node => node.seat === 'session.panel');
+  assert(dockedPanel, 'docked session.panel aside must be rendered');
+  assert.equal(dockedPanel.style.width, 300, 'docked session.panel must resolve clamp width to 300px');
+  assert.equal(dockedPanel.style.right, 8, 'docked session.panel must resolve right to --panel-edge (8px)');
+  assert.equal(dockedPanel.style.fullWidth, undefined, 'docked session.panel must not fall back to fullWidth');
 
   send({ kind: 'viewport', viewportWidth: 720, viewportHeight: 800 });
   const narrow = await next(frame => frame.kind === 'frame' && toggleButton(frame)?.title === '显示会话面板');
@@ -68,6 +82,10 @@ test('session panel switches between docked and overlay across viewport resize',
   const narrowClosed = await next(frame => frame.kind === 'frame' && toggleButton(frame)?.title === '显示会话面板' && !nodes(aside(frame) ?? {}).some(node => node.text?.includes('Helper')));
   event(toggleButton(narrowClosed), 'click');
   const narrowOpen = await next(frame => frame.kind === 'frame' && toggleButton(frame)?.title === '隐藏会话面板' && nodes(aside(frame) ?? {}).some(node => node.text?.includes('Helper')));
+  const overlayPanel = find(narrowOpen, node => node.seat === 'session.panel');
+  assert(overlayPanel, 'overlay session.panel aside must be rendered');
+  assert.equal(overlayPanel.style.width, 280, 'overlay session.panel must be 280px wide');
+  assert.equal(overlayPanel.style.right, 8, 'overlay session.panel must resolve right to --panel-edge (8px)');
   event(toggleButton(narrowOpen), 'click');
   const narrowDismissed = await next(frame => frame.kind === 'frame' && toggleButton(frame)?.title === '显示会话面板' && !nodes(aside(frame) ?? {}).some(node => node.text?.includes('Helper')));
   assert.equal(toggleButton(narrowDismissed)?.title, '显示会话面板');

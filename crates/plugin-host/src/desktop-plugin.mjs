@@ -2,7 +2,7 @@ const manifest = require(resolve(process.argv[1], '../package.json'));
 const desktopRelease = require(resolve(process.argv[1], 'desktop-runtime.json')).release;
 if (manifest.name !== '@deepseek-ai/dsh-desktop' || manifest.version !== dsh
     || desktopRelease.version !== dsh || desktopRelease.hostProtocolVersion !== 5
-    || manifest.dshBuildCommit !== '2166715e06e8545311716ac63f070f8ee8edcb19') {
+    || manifest.dshBuildCommit !== '327753d5d26552086d3a6d962d16abc45eea6434') {
   throw Error('Unexpected Desktop release');
 }
 function moduleUrl(name) {

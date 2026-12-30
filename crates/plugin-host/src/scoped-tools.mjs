@@ -195,7 +195,7 @@ function createScopedTools(loadDsh, createScope) {
         const scope = await promptScope();
         try {
           const upstream = await loadDsh('dsh-tool-workspace-dependencies');
-          if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== '0.3.0-rc.5') {
+          if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== '0.4.0-rc.2') {
             throw Error('the primary runtime does not match the locked Desktop');
           }
           for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-registry-native']) {

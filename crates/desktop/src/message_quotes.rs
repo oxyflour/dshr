@@ -1,12 +1,14 @@
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
-    App, Entity, HighlightStyle, MouseButton, Pixels, Point, StyledText, TextLayout, WeakEntity,
-    prelude::*,
+    App, Entity, HighlightStyle, MouseButton, Pixels, Point, WeakEntity, prelude::*,
 };
 use rok_ui::prelude::ActiveTheme;
 
-use super::Conversation;
+use super::{
+    Conversation,
+    markdown_view::{MarkdownText, MarkdownTextLayout},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct TextPosition {
@@ -44,7 +46,7 @@ impl Selection {
 
 struct TextBlock {
     text: String,
-    layout: TextLayout,
+    layout: MarkdownTextLayout,
     preceding_breaks: usize,
 }
 
@@ -70,16 +72,9 @@ impl SelectionSurface {
         highlights: Vec<(Range<usize>, HighlightStyle)>,
         preceding_breaks: usize,
         cx: &App,
-    ) -> StyledText {
-        let styled = StyledText::new(text.clone());
+    ) -> MarkdownText {
         let length = text.len();
-        let mut blocks = self.blocks.borrow_mut();
-        let index = blocks.len();
-        blocks.push(TextBlock {
-            text,
-            layout: styled.layout().clone(),
-            preceding_breaks,
-        });
+        let index = self.blocks.borrow().len();
         let selected = self
             .owner
             .read_with(cx, |view, _| {
@@ -93,7 +88,13 @@ impl SelectionSurface {
             }
             None => highlights,
         };
-        styled.with_highlights(highlights)
+        let md_text = MarkdownText::new(text.clone(), highlights);
+        self.blocks.borrow_mut().push(TextBlock {
+            text,
+            layout: md_text.layout().clone(),
+            preceding_breaks,
+        });
+        md_text
     }
 
     pub(super) fn suppress_link(&self, cx: &App) -> bool {
@@ -240,7 +241,7 @@ mod tests {
         for (text, preceding_breaks) in [("🎈甲", 0), ("乙", 0), ("丙后", 2)] {
             surface.blocks.borrow_mut().push(TextBlock {
                 text: text.into(),
-                layout: StyledText::new(text).layout().clone(),
+                layout: MarkdownText::new(text.into(), Vec::new()).layout().clone(),
                 preceding_breaks,
             });
         }

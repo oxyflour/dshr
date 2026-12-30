@@ -13,12 +13,12 @@ use serde_json::Value;
 
 use patch::EntryTree;
 
-pub(crate) const DSH_VERSION: &str = "0.3.0-rc.5";
+pub(crate) const DSH_VERSION: &str = "0.4.0-rc.2";
 
 pub(crate) fn supported_pair(hello: &Value) -> bool {
     matches!(
         (hello["dsh"].as_str(), hello["cordis"].as_str()),
-        (Some(DSH_VERSION), Some("4.2.1"))
+        (Some(DSH_VERSION), Some("4.3.0"))
     )
 }
 pub const SESSION_REFERENCE_PLUGIN: (&str, &str) =

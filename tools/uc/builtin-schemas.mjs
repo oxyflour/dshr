@@ -7,10 +7,10 @@ import { cache, root } from './source.mjs';
 import { createOfficeHandlers } from '../../crates/plugin-host/src/office.mjs';
 import { createTeamHandlers } from '../../crates/plugin-host/src/team.mjs';
 
-const req = createRequire(join(cache, 'rc5/package.json'));
+const req = createRequire(join(cache, 'rc402/package.json'));
 const load = name => {
   const id = '@deepseek-ai/dsh-' + name;
-  assert.equal(req(id + '/package.json').version, '0.3.0-rc.5');
+  assert.equal(req(id + '/package.json').version, '0.4.0-rc.2');
   return req(id);
 };
 const { projectToolSchema } = load('tools');
@@ -82,7 +82,7 @@ try {
   }, async op => assert.fail(op));
   assert.deepEqual(result.schemas.map(tool => tool.name), ['run_code']);
   assert.match(result.instructions.join(''), /only tool you can call directly/);
-  assert.match(result.instructions.join(''), /body of an async TypeScript function/);
+  assert.match(result.instructions.join(''), /Writing code for run_code/);
   assert.match(result.instructions.join(''), /skill/);
   assert.doesNotMatch(result.instructions.join(''), /document_render/);
   assert.match(result.officeInstructions.join(''), /document_render/);

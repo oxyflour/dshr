@@ -61,7 +61,8 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     sidebarRightTabs: { register: unsubscribe }, configForms: { get: noop, whileServed: unsubscribe }, fileDrag: { actions: fileDrag },
     resources: { source: () => shown.getSnapshot()?.resource ?? createSnapshotStore({ status: 'none' }) },
     remote: { workspaceFiles: {
-      async read(session, path, { offset }, signal) {
+      async read(session, location, { offset }, signal) {
+        const path = typeof location === 'string' ? location : location?.path;
         const owner = shown.getSnapshot();
         if (!owner || session !== host.current?.session || path !== owner.resourcePath || signal.aborted) {
           return Promise.resolve(unavailable);
@@ -74,7 +75,8 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
           Number(position) === result.value.offset ? total : total + cost(page), 0);
         return displayed + cost(result.value) <= 800 * 1024 ? result : frameLimit;
       },
-      async readBytes(session, path, _options, signal) {
+      async readBytes(session, location, _options, signal) {
+        const path = typeof location === 'string' ? location : location?.path;
         const owner = shown.getSnapshot();
         if (!owner || session !== host.current?.session || path !== owner.resourcePath || signal.aborted) return unavailable;
         const result = await request(owner, { image: true });
@@ -112,7 +114,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
       ] });
     },
   };
-  host.load({ 'sidebar-documentpreview': 'dcf3d10477c8a5128b7a4538c01a3e0dd75a540da0bb5b4e2bb1c38a57a067c9' },
+  host.load({ 'sidebar-documentpreview': '14803e1b3b27f104c9f9175a5bfdf2163bdb16d8ca84436f8b84cd44a0c0064c' },
     { components, globals: { File: PreviewFile, URL: PreviewURL } }).get('sidebar-documentpreview').apply(ctx, {
       office: { get: () => undefined }, excel: { get: () => undefined },
       newFilePreview: { get: () => false, subscribe: () => () => {} },
@@ -229,6 +231,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
         owner.bodies.set(body, services);
       }
       return { ...services, useTabInfo, useResource: resource, useContextMenu, sessionId: view.session,
+        useProjection: (_key, select) => select ? select(undefined) : undefined,
         useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }) };
     } });
     return jsx('div', { 'data-dshr-portal': !docked, 'aria-label': owner.title,
@@ -249,6 +252,8 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
       ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, flexDirection: 'column', heightFraction: 1, minHeight: 0, clip: true }, children:
         owner.workbook ? jsx(Workbook, { owner, resource }) : owner.paged ? jsx(Pages, { owner, resource }) :
         jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
+          useSession: select => select({ cwd: view.workspace }),
+          useProjection: (_key, select) => select ? select(undefined) : undefined,
           useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }),
           useDirectoryPreviews: select => select(false),
           useDocumentPreviews: select => select(definitions), renderSlot, renderFactorySlot: noop,

@@ -1108,7 +1108,7 @@ fn development_distribution() -> Option<PathBuf> {
     #[cfg(debug_assertions)]
     {
         let exe = env::current_exe().ok()?;
-        let directory = exe.parent()?.join("dsh-0.3.0-rc.5");
+        let directory = exe.parent()?.join("dsh-0.4.0-rc.2");
         if !directory.is_dir() {
             return None;
         }
