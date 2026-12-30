@@ -52,9 +52,19 @@ if ([BitConverter]::ToUInt16($libnodeBytes, 0) -ne 0x5a4d -or
     [BitConverter]::ToUInt16($libnodeBytes, [BitConverter]::ToInt32($libnodeBytes, 60) + 4) -ne 0x8664) {
     throw 'Expected a Windows x64 libnode.dll.'
 }
+$official = (Resolve-Path -LiteralPath $OfficialDesktop).Path
+$officialResources = Join-Path (Split-Path -Parent $official) 'resources'
+foreach ($req in @('app.asar', 'app.asar.unpacked', 'runtime')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $officialResources $req))) {
+        throw "Missing required standalone Desktop resource: $officialResources\$req"
+    }
+}
 $nodeLicenseSource = Join-Path $binaries $payload.NodeLicense
 if (-not (Test-Path -LiteralPath $nodeLicenseSource -PathType Leaf)) {
     $nodeLicenseSource = Join-Path $repo 'target\libnode-v24.10.0\node-v24.10.0\LICENSE'
+}
+if (-not (Test-Path -LiteralPath $nodeLicenseSource -PathType Leaf)) {
+    $nodeLicenseSource = Join-Path $officialResources 'runtime\primary-runtime\dependencies\node\LICENSE'
 }
 if (-not (Test-Path -LiteralPath $nodeLicenseSource -PathType Leaf)) {
     throw 'Missing Node.js LICENSE for NODE-LICENSE.txt.'
@@ -85,9 +95,19 @@ $manifest = Join-Path $repo 'crates\desktop\dshr.manifest'
 $application = Join-Path $stage $payload.CliExe
 & $manifestTool '-nologo' "-inputresource:$application;#1" '-manifest' $manifest "-outputresource:$application;#1"
 if ($LASTEXITCODE -ne 0) { throw 'Could not merge the application console manifest.' }
-$official = (Resolve-Path -LiteralPath $OfficialDesktop).Path
 & node (Join-Path $PSScriptRoot 'desktop-preview-assets.mjs') $official $stage
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage the pinned Desktop ripgrep.' }
+$stageResources = Join-Path $stage 'resources'
+New-Item -ItemType Directory -Path $stageResources -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $officialResources 'app.asar') -Destination (Join-Path $stageResources 'app.asar') -Force
+Copy-Item -LiteralPath (Join-Path $officialResources 'app.asar.unpacked') -Destination (Join-Path $stageResources 'app.asar.unpacked') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $officialResources 'runtime') -Destination (Join-Path $stageResources 'runtime') -Recurse -Force
+foreach ($forbiddenName in @('DeepSeek Harness.exe', 'libcef.dll')) {
+    $found = @(Get-ChildItem -LiteralPath $stage -Filter $forbiddenName -Recurse -File -ErrorAction SilentlyContinue)
+    if ($found.Count -gt 0) {
+        throw "Forbidden binary found in MSI staging directory: $($found[0].FullName)"
+    }
+}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-preview\README.md') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $repo 'crates\agent-core\src\fs_search\read-language-license.txt') -Destination (Join-Path $stage $payload.LanguageLicense)
 Copy-Item -LiteralPath (Join-Path $repo 'crates\agent-core\src\fs_search\mutation\jsdiff-license.txt') -Destination (Join-Path $stage $payload.JsdiffLicense)
@@ -102,8 +122,72 @@ function InstallerGuid([string]$name) {
     } finally { $sha.Dispose() }
 }
 
+$resourceDirs = [Collections.Generic.List[object[]]]::new()
+$resourceDirIds = @{}
+$resourceComponents = [Collections.Generic.List[object[]]]::new()
+$resourceFiles = [Collections.Generic.List[object[]]]::new()
+$resourceDdfLines = [Collections.Generic.List[string]]::new()
+
+$stageFull = (Resolve-Path -LiteralPath $stage).Path
+$resourcesRoot = (Resolve-Path -LiteralPath $stageResources).Path
+$nextDirNum = 1
+$nextCompNum = 1
+$nextFileNum = 1
+
+function Register-ResourceDir([string]$fullPath) {
+    if ($resourceDirIds.ContainsKey($fullPath)) {
+        return $resourceDirIds[$fullPath]
+    }
+    $id = ('D{0:D4}' -f $script:nextDirNum)
+    $script:nextDirNum++
+    $resourceDirIds[$fullPath] = $id
+    if ($fullPath -eq $resourcesRoot) {
+        $parentId = 'INSTALLFOLDER'
+        $name = 'resources'
+    } else {
+        $parentPath = Split-Path -Parent $fullPath
+        $parentId = Register-ResourceDir $parentPath
+        $name = Split-Path -Leaf $fullPath
+    }
+    $resourceDirs.Add(@($id, $parentId, $name))
+    return $id
+}
+
+$null = Register-ResourceDir $resourcesRoot
+$allResourceDirs = @($resourcesRoot) + @(
+    Get-ChildItem -LiteralPath $resourcesRoot -Directory -Recurse |
+        Sort-Object FullName |
+        Select-Object -ExpandProperty FullName
+)
+foreach ($dirPath in $allResourceDirs) {
+    $dirId = Register-ResourceDir $dirPath
+    $dirFiles = @(Get-ChildItem -LiteralPath $dirPath -File | Sort-Object Name)
+    if ($dirFiles.Count -eq 0) { continue }
+    $compId = ('C{0:D4}' -f $nextCompNum)
+    $nextCompNum++
+    $relDir = if ($dirPath -eq $resourcesRoot) { 'resources' } else { $dirPath.Substring($stageFull.Length + 1) }
+    $resourceComponents.Add(@($compId, $dirId, $relDir))
+    foreach ($rf in $dirFiles) {
+        $fileId = ('F{0:D5}' -f $nextFileNum)
+        $nextFileNum++
+        $relFile = $rf.FullName.Substring($stageFull.Length + 1)
+        if ($rf.Name -match '[\t\r\n\|<>?*:;\"]') {
+            throw "Unsupported MSI filename character in $relFile"
+        }
+        $resourceFiles.Add(@($fileId, $compId, $rf.Name, $rf.Length))
+        $escapedRel = $relFile.Replace('%', '%%')
+        $resourceDdfLines.Add(('"{0}" {1}' -f $escapedRel, $fileId))
+    }
+}
+
+$totalFileCount = $payload.Count + $resourceFiles.Count
+if ($totalFileCount -gt 32767) {
+    throw "MSI File.Sequence (I2) limit exceeded: $totalFileCount files."
+}
+
 $cabinet = 'dshr.cab'
 $directive = Join-Path $stage 'payload.ddf'
+$ddf = [Collections.Generic.List[string]]::new()
 @(
     '.OPTION EXPLICIT'
     '.Set Cabinet=ON'
@@ -116,10 +200,14 @@ $directive = Join-Path $stage 'payload.ddf'
     '.Set RptFileName=nul'
     ".Set CabinetNameTemplate=$cabinet"
     '.Set DiskDirectoryTemplate=.'
-    foreach ($entry in $payload.GetEnumerator()) {
-        '"{0}" {1}' -f $entry.Value, $entry.Key
-    }
-) | Set-Content -LiteralPath $directive -Encoding Ascii
+) | ForEach-Object { $ddf.Add($_) }
+foreach ($entry in $payload.GetEnumerator()) {
+    $ddf.Add(('"{0}" {1}' -f $entry.Value, $entry.Key))
+}
+foreach ($line in $resourceDdfLines) {
+    $ddf.Add($line)
+}
+[IO.File]::WriteAllLines($directive, $ddf, [Text.Encoding]::Ascii)
 Push-Location -LiteralPath $stage
 try {
     & (Join-Path $env:SystemRoot 'System32\makecab.exe') /V0 /F 'payload.ddf' | Out-Null
@@ -148,11 +236,16 @@ Import-InstallerTable 'Property' @('Property','Value') @('s72','l0') @('Property
     @('ProductCode',$productCode), @('ProductVersion',$Version), @('UpgradeCode',$upgradeCode),
     @('ARPNOMODIFY','1'), @('SecureCustomProperties','DSHROLDPRODUCTS;DSHRNEWERPRODUCT;INSTALLFOLDER')
 )
-Import-InstallerTable 'Directory' @('Directory','Directory_Parent','DefaultDir') @('s72','S72','l255') @('Directory') @(
+$directoryRows = [Collections.Generic.List[object[]]]::new()
+@(
     @('TARGETDIR','','SourceDir'), @('LocalAppDataFolder','TARGETDIR','.'),
     @('LocalPrograms','LocalAppDataFolder','Programs'), @('INSTALLFOLDER','LocalPrograms','DSHR'),
     @('ProgramMenuFolder','TARGETDIR','.'), @('PersonalFolder','TARGETDIR','.')
-)
+) | ForEach-Object { $directoryRows.Add($_) }
+foreach ($rd in $resourceDirs) {
+    $directoryRows.Add($rd)
+}
+Import-InstallerTable 'Directory' @('Directory','Directory_Parent','DefaultDir') @('s72','S72','l255') @('Directory') $directoryRows
 Import-InstallerTable 'Feature' @('Feature','Feature_Parent','Title','Description','Display','Level','Directory_','Attributes') @('s38','S38','L64','L255','I2','i2','S72','i2') @('Feature') @(
     ,@('Desktop','',$productName,'',1,1,'INSTALLFOLDER',0)
 )
@@ -169,6 +262,17 @@ foreach ($entry in $payload.GetEnumerator()) {
     $featureComponents.Add(@('Desktop', $id))
     $registry.Add(@($id, 1, 'Software\DSHR\DesktopInstaller', $id, '[INSTALLFOLDER]', $id))
     $files.Add(@($id, $id, $file.Name, $file.Length, '', '', 16384, ($files.Count + 1)))
+}
+foreach ($rc in $resourceComponents) {
+    $compId = $rc[0]
+    $dirId = $rc[1]
+    $relDir = $rc[2]
+    $components.Add(@($compId, (InstallerGuid "component/res/$relDir"), $dirId, 260, '', $compId))
+    $featureComponents.Add(@('Desktop', $compId))
+    $registry.Add(@($compId, 1, 'Software\DSHR\DesktopInstaller', $compId, '[INSTALLFOLDER]', $compId))
+}
+foreach ($rf in $resourceFiles) {
+    $files.Add(@($rf[0], $rf[1], $rf[2], $rf[3], '', '', 16384, ($files.Count + 1)))
 }
 # Keep the installation-directory lookup used by the two-executable MSI.
 $registry.Add(@('LegacyDesktopDirectory',1,'Software\DSHR\DesktopInstaller','DesktopExe','[INSTALLFOLDER]','CliExe'))
@@ -248,6 +352,7 @@ New-Item -ItemType Directory -Path $ready -Force | Out-Null
 foreach ($relativePath in $payload.Values) {
     Copy-Item -LiteralPath (Join-Path $stage $relativePath) -Destination (Join-Path $ready $relativePath)
 }
+Copy-Item -LiteralPath $stageResources -Destination (Join-Path $ready 'resources') -Recurse -Force
 if (Test-Path -LiteralPath $preview) {
     $current = Get-Item -LiteralPath $preview -Force
     if (!$current.PSIsContainer -or $current.FullName -ne $preview -or

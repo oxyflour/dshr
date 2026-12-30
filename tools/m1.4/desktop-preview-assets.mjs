@@ -2,15 +2,22 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { inspectDesktopArchive, readLockedDesktopRelease } from '../dsh/desktop-asar.mjs';
+import { inspectDesktopArchive, readDesktopRelease } from '../dsh/desktop-asar.mjs';
 
 const [executable, stage] = process.argv.slice(2);
 assert.ok(executable && stage, 'Pass the locked Desktop executable and MSI staging directory');
+const registry = JSON.parse(readFileSync(new URL('../uc/registry.json', import.meta.url), 'utf8'));
+const pin = registry.candidate ?? registry.active;
+const expectedVersion = pin.tag.replace(/^dsh-v/, '');
 const archive = join(dirname(resolve(executable)), 'resources', 'app.asar');
 const ripgrep = 'dsh/node_modules/@vscode/ripgrep-win32-x64';
 inspectDesktopArchive(archive, (asar) => {
-  readLockedDesktopRelease(asar);
-  assert.equal(asar.readJson('package.json').dshBuildCommit, '3f85d888b1297107937d9bd5b853f7e733e179a4');
+  const release = readDesktopRelease(asar);
+  assert.equal(release.desktop.version, expectedVersion);
+  assert.equal(release.bundledCli.version, expectedVersion);
+  assert.equal(release.release.hostProtocolVersion, 5);
+  assert.equal(release.release.nodeVersion, '24.22.3');
+  assert.equal(asar.readJson('package.json').dshBuildCommit, '327753d5d26552086d3a6d962d16abc45eea6434');
   const binary = `${ripgrep}/bin/rg.exe`;
   const path = join(`${archive}.unpacked`, ...binary.split('/'));
   const bytes = readFileSync(path);

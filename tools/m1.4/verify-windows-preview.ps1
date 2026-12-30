@@ -54,7 +54,8 @@ function Check-Installed($product) {
     }
     $files = @('dshr.exe','dshr-rg.exe','RIPGREP-LICENSE.txt','RUST-THIRD-PARTY-NOTICES.txt','README.md')
     if ($product.Unified) {
-        $files += @('libnode.dll','NODE-LICENSE.txt')
+        $files += @('libnode.dll','NODE-LICENSE.txt','resources\app.asar','resources\runtime\primary-runtime\runtime.json')
+        if (-not (Test-Path -LiteralPath (Join-Path $targetFolder 'resources\app.asar.unpacked') -PathType Container)) { throw 'Missing resources\app.asar.unpacked' }
         if (Test-Path -LiteralPath (Join-Path $targetFolder 'dshr-desktop.exe')) { throw 'The former desktop executable is still installed.' }
         if (Test-Path -LiteralPath (Join-Path $targetFolder 'DeepSeek Harness.exe')) { throw 'Official DeepSeek Harness.exe must not be installed.' }
         if (Test-Path -LiteralPath (Join-Path $targetFolder 'libcef.dll')) { throw 'CEF libcef.dll must not be installed; external browsing uses system WebView2.' }
@@ -78,6 +79,7 @@ function Open-InstalledDesktop($phase, $product, $route = 'shortcut') {
         $env:DSHR_DESKTOP_HOME = $dataFolder
         $env:DSHR_DESKTOP_SCRIPT = $script
         if ($OfficialDesktop) { $env:DSHR_DESKTOP_DSH = (Resolve-Path -LiteralPath $OfficialDesktop).Path }
+        else { $env:DSHR_DESKTOP_DSH = $null }
         $exe = Desktop-Executable $product
         $start = [Diagnostics.ProcessStartInfo]::new($(if ($route -eq 'shortcut') { $shortcut } else { $exe }))
         $start.UseShellExecute = ($route -ne 'profile')
